@@ -52,10 +52,14 @@ void main() {
     final root = await gitFixture({
       '.specstone/config.yaml': shippedPinsConfig(),
     });
+    final config = File('${root.path}/.specstone/config.yaml');
+    final before = config.readAsStringSync();
     _lockedPack();
     final (:runner, :out, :err) = writeRunner(root);
 
     expect(await runner.run(['migrate', '--json', '--add', 'locked']), 78);
+
+    expect(config.readAsStringSync(), before);
 
     expect(err.toString(), contains('"code": "pack_unreadable"'));
     expect(err.toString(), contains('~/.specstone/packs/locked/pack.yaml'));

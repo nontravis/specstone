@@ -161,24 +161,56 @@ LoadedPack loadShippedPackManifest(String name, Map<String, Uint8List> files) {
 ///
 /// The pack folder is `~/.specstone/packs/<name>`; faults print it as that
 /// path with `/` separators. Call [LoadedPack.parseDocTypes] later to parse
-/// its doc-type files.
+/// its doc-type files. A file or folder of the pack that the system will not
+/// read, here or in a later parse, is `pack_unreadable` at that path.
 LoadedPack loadPersonalPackManifest(String name, Directory home) {
   final displayFolder = '$_personalPacksFolder/$name';
   final folder = Directory.fromUri(home.uri.resolve('.specstone/packs/$name/'));
-  return LoadedPack._(
-    manifest: _packManifest(
-      displayFolder,
-      _manifestBytes(folder, displayFolder),
-    ),
-    kind: LayerKind.personal,
-    displayFolder: displayFolder,
-    paths: [
-      ..._topLevelPaths(folder),
-      ..._patternPaths(folder),
-      ..._subfolderPaths(folder, _frozenFolder),
-    ],
-    files: _DiskFiles(folder),
-    read: (path) => readPlanInput(File.fromUri(folder.uri.resolve(path))),
+  TemplateFault unreadable(FileSystemException error) =>
+      _unreadablePack(error, folder, displayFolder);
+  try {
+    return LoadedPack._(
+      manifest: _packManifest(displayFolder, _manifestBytes(folder)),
+      kind: LayerKind.personal,
+      displayFolder: displayFolder,
+      paths: [
+        ..._topLevelPaths(folder),
+        ..._patternPaths(folder),
+        ..._subfolderPaths(folder, _frozenFolder),
+      ],
+      files: _DiskFiles(folder),
+      read: (path) {
+        try {
+          return readPlanInput(File.fromUri(folder.uri.resolve(path)));
+        } on FileSystemException catch (error) {
+          throw unreadable(error);
+        }
+      },
+    );
+  } on FileSystemException catch (error) {
+    throw unreadable(error);
+  }
+}
+
+/// Returns `pack_unreadable` for [error], a failed read under the pack
+/// [folder] that faults print as [displayFolder], at the path that failed.
+TemplateFault _unreadablePack(
+  FileSystemException error,
+  Directory folder,
+  String displayFolder,
+) {
+  final root = folder.uri.toFilePath();
+  final failed = error.path ?? '';
+  final inside = failed.startsWith(root)
+      ? failed.substring(root.length).replaceAll(r'\', '/')
+      : '';
+  final trimmed = inside.endsWith('/')
+      ? inside.substring(0, inside.length - 1)
+      : inside;
+  return TemplateFault(
+    FaultCode.packUnreadable,
+    'cannot be read: ${error.osError?.message ?? error.message}',
+    file: trimmed.isEmpty ? displayFolder : '$displayFolder/$trimmed',
   );
 }
 
@@ -328,20 +360,19 @@ PackManifest _packManifest(String displayFolder, Uint8List? bytes) {
 
 /// Returns the manifest bytes of the pack [folder], null when absent.
 ///
-/// A manifest that exists but cannot be read is `pack_unreadable` at
-/// [displayFolder]'s `pack.yaml`, with the system's reason as its message.
-Uint8List? _manifestBytes(Directory folder, String displayFolder) {
+/// A manifest the system will not read throws its [FileSystemException].
+Uint8List? _manifestBytes(Directory folder) {
   final manifest = File.fromUri(folder.uri.resolve(packManifestName));
-  if (!manifest.existsSync()) return null;
-  try {
-    return readPlanInput(manifest);
-  } on FileSystemException catch (error) {
-    throw TemplateFault(
-      FaultCode.packUnreadable,
-      'the file cannot be read: ${error.osError?.message ?? error.message}',
-      file: '$displayFolder/$packManifestName',
-    );
+  if (!manifest.existsSync()) {
+    // `existsSync` is false for a file a missing permission hides too; only
+    // a path that is truly absent has no manifest.
+    try {
+      manifest.lengthSync();
+    } on PathNotFoundException {
+      return null;
+    }
   }
+  return readPlanInput(manifest);
 }
 
 /// Returns the doc-type names of [paths] in code point order.
