@@ -42,7 +42,7 @@ import 'package:specstone_core/src/rendering/render_fault.dart'
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
 
 export 'package:specstone_core/src/document_writing/moved_paths.dart'
-    show movedPath, relativeHref;
+    show movedPath, relativeDocHref, relativeHref;
 
 /// The [TypedName] of each doc whose Name changes, by the DocPath the doc has
 /// before the moves.

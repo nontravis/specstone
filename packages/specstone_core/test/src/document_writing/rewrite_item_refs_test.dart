@@ -184,6 +184,23 @@ void main() {
     expect(answer.json['mentions'], isEmpty);
   });
 
+  test('an item link in a record reaches the moved item across the project root', () async {
+    final root = await _project(
+      shop: [_inv(3)],
+      cart: _twelve,
+      extra: {
+        ...nestedRecords(),
+        cartRecord:
+            '${nestedRecords()[cartRecord]}\nSee [INV-3](../../../../docs/$shopDomain#invariants).\n',
+      },
+    );
+    _move(root, ['rulebook:shop#INV-3']);
+    expect(
+      readDoc(root, cartRecord),
+      endsWith('See [INV-13](../../../../docs/$cartDomain#invariants).\n'),
+    );
+  });
+
   test("a bare ID the rewrite leaves on a renumbered edge case's own line prints a mentions line", () async {
     final root = await _project(
       extra: {

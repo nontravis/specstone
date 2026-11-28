@@ -2,7 +2,7 @@ import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_link.dart'
     show DocTarget, resolveDocLink;
 import 'package:specstone_core/src/document_writing/rewrite_refs.dart'
-    show LinkPlace, relativeHref, withLinkPlaces;
+    show LinkPlace, relativeDocHref, withLinkPlaces;
 import 'package:specstone_core/src/setup_migration/heading_ledger.dart';
 import 'package:specstone_core/src/setup_migration/merge_doc_step.dart'
     show FoldedDocs;
@@ -132,7 +132,7 @@ _Fate _lostFate(
         place: LinkPlace(
           path: landing.docPath == target
               ? null
-              : relativeHref(docPath, landing.docPath),
+              : relativeDocHref(docPath, landing.docPath),
           dropsAnchor: true,
         ),
       );
@@ -157,7 +157,7 @@ _Fate? _movedFate(
     place: LinkPlace(
       path: landing.docPath == target
           ? null
-          : (isHere ? '' : relativeHref(docPath, landing.docPath)),
+          : (isHere ? '' : relativeDocHref(docPath, landing.docPath)),
       anchor: slug == null || slug == anchor ? null : Uri.encodeComponent(slug),
     ),
   );

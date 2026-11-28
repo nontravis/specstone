@@ -732,6 +732,40 @@ void main() {
     expect(readDoc(root, cartAddFr), contains('2. E02 — A missing item'));
   });
 
+  test("a record's link to a moved heading block reaches it across the project root", () async {
+    const fr =
+        '---\ntraced_from:\n  - S1\nverify_method: test\n---\n\n'
+        '# Check the stock\n\n## Statement\n$checkStockStatement\n\n'
+        '## Edge cases\n1. E01 — A sold-out item → refused.\n\n'
+        '## Rationale\n### Background\nStock is finite.\n\n'
+        '## Verification\nTest: a sold-out item is refused.\n';
+    const dropFr =
+        'prds/features/f02_shop/f01_cart/us01_add_item/fr02_drop_stock.md';
+    const toFrs =
+        '../../../../docs/prds/features/f02_shop/f01_cart/us01_add_item';
+    final root = await writeNestedProject(
+      extra: {
+        ...nestedRecords(),
+        'docs/$cartAddFr': fr,
+        'docs/$dropFr': fr.replaceFirst(
+          '## Rationale\n### Background\nStock is finite.\n\n',
+          '## Rationale\nStock goes.\n\n',
+        ),
+        cartRecord:
+            '${nestedRecords()[cartRecord]}\n'
+            'See [Background]($toFrs/fr01_check_stock.md#background).\n',
+      },
+    );
+    _apply(
+      root,
+      'fr:shop/cart/add_item/check_stock#rationale/background -> fr:shop/cart/add_item/drop_stock\n',
+    );
+    expect(
+      readDoc(root, cartRecord),
+      endsWith('See [Background]($toFrs/fr02_drop_stock.md#background).\n'),
+    );
+  });
+
   group('an address of a doc a new line creates', () {
     test('in short form names that doc', () async {
       final root = await _project();
