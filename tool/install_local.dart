@@ -143,8 +143,9 @@ Future<void> _requireShim(String ref, String commit) async {
 /// Returns the dev Version of [commit]: `<MAJOR>.<MINOR+1>.0-dev.<N>`.
 ///
 /// MAJOR and MINOR are the highest Version tag's merged into [commit], and N is
-/// the count of merge commits on its first-parent chain after the lowest tag of
-/// that MAJOR.MINOR. Refuses when no `v<Version>` tag is merged into it.
+/// the count of commits after the lowest tag of that MAJOR.MINOR on the
+/// first-parent chain up to [commit]'s fork point from `develop`. Refuses when
+/// no `v<Version>` tag is merged into it.
 Future<String> _devVersionOf(String commit) async {
   final tags = <String, ReleaseVersion>{};
   for (final name in LineSplitter.split(
@@ -174,13 +175,31 @@ Future<String> _devVersionOf(String commit) async {
   final count = await _git([
     'rev-list',
     '--first-parent',
-    '--merges',
     '--count',
-    'refs/tags/${line.key}..$commit',
+    'refs/tags/${line.key}..${await _forkPointOf(commit)}',
   ]);
   // A BigInt, since a Version field is a digit string of any length.
   final nextMinor = BigInt.parse(base.minor) + BigInt.one;
   return '${base.major}.$nextMinor.0-dev.$count';
+}
+
+/// Returns where [commit] leaves the local `develop`, else [commit] itself.
+///
+/// That is [commit] when `develop` holds it. With no local `develop`, or none
+/// sharing history with [commit], the commit's own chain counts.
+Future<String> _forkPointOf(String commit) async {
+  const develop = 'refs/heads/$_defaultRef';
+  final tip = await _git(
+    ['rev-parse', '--verify', '--quiet', '$develop^{commit}'],
+    okExits: const {0, 1},
+  );
+  if (tip.isEmpty) return commit;
+  // Exit 1: no common ancestor.
+  final base = await _git(
+    ['merge-base', commit, develop],
+    okExits: const {0, 1},
+  );
+  return base.isEmpty ? commit : base;
 }
 
 /// Sets `specstoneVersion` in the `version.dart` of [export] to [version].
