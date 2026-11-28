@@ -23,6 +23,7 @@ import '../../helpers/index_fixture.dart';
 import '../../helpers/nested_fixture.dart';
 import '../../helpers/pick_modes.dart';
 import '../../helpers/skill_doc_fixture.dart';
+import '../../helpers/software_design_system.dart';
 
 const _feature = 'docs/prds/features/f01_login/FEATURE.md';
 const _fr =
@@ -2440,10 +2441,14 @@ void main() {
 
     /// Writes the implement files of a story whose docs fill one read, so the
     /// parts after them move to the refs file.
-    Future<_WrittenRefs> writtenMoved({Set<String> imported = const {}}) async {
+    Future<_WrittenRefs> writtenMoved({
+      Set<String> imported = const {},
+      Map<String, String> files = const {},
+    }) async {
       const half = 15000;
       final project = await writeNestedProject(
         extra: {
+          ...files,
           'docs/$cartAdd':
               '# Agent adds an item\n\n## Use Case\nAdd it.\n${_lineOf(half)}\n',
           'docs/$cartAddFr':
@@ -2509,6 +2514,31 @@ void main() {
           everyElement(endsWith(moved)),
         );
       }
+    });
+
+    test('a group above a joined part that the fill moves carries the moved mark', () async {
+      const group = 'specs/design_system/components/buttons/GROUP.md';
+      final _WrittenRefs(:lines, :answer) = await writtenMoved(
+        files: {
+          '.specstone/config.yaml': softwareDesignSystemConfig(),
+          'docs/$group': '# Buttons\n\n## Purpose\n\nGroups the buttons.\n',
+          'docs/specs/design_system/components/buttons/primary.md':
+              '---\nlifecycle: stable\nfeature: shop/cart\n---\n\n# Button\n\n'
+              '## Purpose\n\nWrites one line.\n\n## When to use\n\nOften.\n\n'
+              '## Props\n\nNone.\n\n## Examples\n\nOne.\n\n'
+              '## Accessibility\n\nMeets the bar.\n',
+        },
+      );
+      final entry = answer.refs!.entries.singleWhere(
+        (e) => e.doc.docPath == group,
+      );
+      expect(entry.summary, isTrue);
+      expect(entry.moved, isTrue);
+      final head = lines.takeWhile((line) => line.startsWith('- '));
+      expect(
+        head.singleWhere((line) => line.contains('(component_group)')),
+        endsWith(moved),
+      );
     });
 
     test('a stub of an imported doc stays in its Split file and is never marked moved', () async {
@@ -2696,6 +2726,61 @@ void main() {
       expect(docsOf(answer.refs!), isNot(contains(joined)), reason: '$targets');
     }
   });
+
+  const buttonsGroup = 'specs/design_system/components/buttons/GROUP.md';
+
+  /// The implement answer, split, of `shop/cart/add_item` where one component
+  /// naming `shop/cart` brings its group above it.
+  Future<ContextAnswer> groupAnswer() async {
+    final index = await nestedIndexWith({
+      '.specstone/config.yaml': softwareDesignSystemConfig(),
+      'docs/$buttonsGroup': '# Buttons\n\n## Purpose\n\nGroups the buttons.\n',
+      'docs/specs/design_system/components/buttons/primary.md':
+          '---\nlifecycle: stable\nfeature: shop/cart\n---\n\n# Button\n\n'
+          '## Purpose\n\nWrites one line.\n\n## When to use\n\nOften.\n\n'
+          '## Props\n\nNone.\n\n## Examples\n\nOne.\n\n'
+          '## Accessibility\n\nMeets the bar.\n',
+    });
+    return answerContext(
+      index,
+      pickBundle(
+        index,
+        ['shop/cart/add_item'],
+        BundleMode.implement,
+        noProject: false,
+      ),
+      targets: ['shop/cart/add_item'],
+      split: true,
+    );
+  }
+
+  test(
+    'the split keeps a group above a joined part read-first, as a summary doc',
+    () async {
+      final answer = await groupAnswer();
+      final readFirst = answer.readFirst.entries.where(
+        (e) => e.kind == BundleEntryKind.doc && e.doc.docPath == buttonsGroup,
+      );
+      expect(readFirst.map((e) => e.summary), [true]);
+      expect(
+        answer.refs!.entries.where((e) => e.doc.docPath == buttonsGroup),
+        isEmpty,
+      );
+    },
+  );
+
+  test(
+    'a read-first file that keeps a group ends with the summary next-step line',
+    () async {
+      final answer = await groupAnswer();
+      expect(
+        answer.readFirst.text.trimRight(),
+        endsWith(
+          'Read a summary doc whole with: specstone context <name> --for implement',
+        ),
+      );
+    },
+  );
 
   group('a stub in a saved bundle', () {
     const techStack = 'specs/TECH_STACK.md';

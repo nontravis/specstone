@@ -65,20 +65,20 @@ logs/
 benchmarks/
 
 # ---------------------------------------------------------------------------
-# AI agent artifacts and private docs: never pushed to this public repo
+# AI agent artifacts and private docs: never pushed to this public repo.
+# Each examples/*/project/ is a real Specstone project, so it keeps the agent files `specstone migrate` writes.
 # ---------------------------------------------------------------------------
 .claude/
+!examples/*/project/.claude/
 /.agents/
 /.codex/
 /.cursor/
-examples/*/project/.agents/
-examples/*/project/.codex/
-examples/*/project/.cursor/
-examples/*/project/.specstone/AGENT.md
 CLAUDE.md
+!examples/*/project/CLAUDE.md
 CLAUDE.local.md
 .claude.local.md
 AGENTS.md
+!examples/*/project/AGENTS.md
 .mcp.local.json
 .superpowers/
 .playwright-mcp/

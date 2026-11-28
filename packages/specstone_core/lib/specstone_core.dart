@@ -140,6 +140,8 @@ export 'src/setup_migration/init_project.dart' show InitRequest, runInit;
 export 'src/setup_migration/migrate_fault.dart'
     show MigrateFault, MigrateFaultCode, MigrateUsageError;
 export 'src/setup_migration/migrate_run.dart' show MigrateRequest, runMigrate;
+export 'src/setup_migration/pack_list.dart'
+    show PackList, PackListEntry, listPacks;
 export 'src/setup_migration/stale_project.dart' show staleProjectLine;
 export 'src/setup_migration/trust_roots.dart' show TrustRequest, runTrust;
 export 'src/shipped_generators.dart' show shippedGenerators;

@@ -916,9 +916,9 @@ sections:
         'fields: [{id: links, bundle_with: false}]',
       ).fields.singleWhere((f) => f.id == 'links');
 
-      expect(added.fields.last.bundleWith, isTrue);
-      expect(kept.bundleWith, isTrue);
-      expect(replaced.bundleWith, isFalse);
+      expect(added.fields.last.bundleWith?.toJson(), isTrue);
+      expect(kept.bundleWith?.toJson(), isTrue);
+      expect(replaced.bundleWith?.toJson(), isFalse);
     });
 
     test('bundle_with on an output_ref field is ignored', () {

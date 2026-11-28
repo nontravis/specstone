@@ -18,7 +18,8 @@ const projectConfigPath = '.specstone/config.yaml';
 
 const _specstoneFolder = '.specstone';
 
-const _coreName = 'prd-core';
+/// The pack every project pins, which no `extends` line names.
+const corePackName = 'prd-core';
 const _codeRootKey = 'code_root';
 const _targetsKey = 'targets';
 const _reservedTargetName = 'refs';
@@ -217,10 +218,10 @@ final class ProjectConfig {
         key: 'packs.$name',
       );
     }
-    if (!pins.containsKey(_coreName)) {
+    if (!pins.containsKey(corePackName)) {
       throw TemplateFault(
         FaultCode.prdCoreMissing,
-        'the packs must pin $_coreName',
+        'the packs must pin $corePackName',
         file: projectConfigPath,
         key: 'packs',
       );

@@ -4934,4 +4934,177 @@ void main() {
       expect(readDoc(root, fr12), before);
     });
   });
+
+  group('a doc address link in a written body', () {
+    const criteria = 'user_story:login/email_login#acceptance_criteria';
+    const lead = 'user_story:login/email_login#_lead';
+    const useCase = 'user_story:login/email_login#use_case';
+    const address = 'user_story:login/reset_password#acceptance_criteria';
+    const link = '[Reset]($address)';
+
+    Future<void> expectRefusedWith(
+      Directory root,
+      String target,
+      String text,
+      List<String> parts, {
+      bool replace = false,
+      bool holdsPath = true,
+    }) async {
+      final before = readDoc(root, story1);
+      Object? caught;
+      try {
+        writeIn(
+          root,
+          (s) => answerSet(
+            s,
+            SetRequest.parse(
+              target,
+              base: sectionBase(root, target),
+              replace: replace,
+            ),
+            text,
+            generators: noGenerators,
+          ),
+        );
+      } on IndexFault catch (fault) {
+        caught = fault;
+        expect(fault.code, IndexFaultCode.argumentInvalid);
+        for (final part in parts) {
+          expect(fault.message, contains(part));
+        }
+        expect(fault.message.contains('.md'), holdsPath);
+      }
+      expect(caught, isA<IndexFault>());
+      expect(readDoc(root, story1), before);
+    }
+
+    for (final (label, target, text, replace) in [
+      ('section body', criteria, '\n$link\n', false),
+      ('lead', lead, '$link\n', false),
+      (
+        'replace new passage',
+        useCase,
+        '==> old <==\nSign in with an email.\n==> new <==\n$link\n',
+        true,
+      ),
+    ]) {
+      test(
+        'a $label holding a doc address link is argument_invalid naming its relative path, the doc untouched',
+        () async {
+          final root = await writeWriteProject();
+          await expectRefusedWith(root, target, text, [
+            address,
+            '../us03_reset_password/USER_STORY.md#acceptance-criteria',
+          ], replace: replace);
+        },
+      );
+    }
+
+    test(
+      'a doc address that names no doc is refused naming it unresolved',
+      () async {
+        final root = await writeWriteProject();
+        await expectRefusedWith(
+          root,
+          criteria,
+          '\n[Gone](user_story:login/nope)\n',
+          ['no doc carries user_story:login/nope'],
+          holdsPath: false,
+        );
+      },
+    );
+
+    test('a path, anchor, web, or mail link, a typed link text, and a typed href in code are written', () async {
+      final root = await writeWriteProject();
+      const body =
+          '\n[Reset](../us03_reset_password/USER_STORY.md)\n'
+          '[Use](#use-case)\n'
+          '[Web](https://example.com)\n'
+          '[Mail](mailto:a@example.com)\n'
+          '[user_story:login/reset_password](../us03_reset_password/USER_STORY.md)\n'
+          '`[Code](user_story:login/reset_password)`\n\n'
+          '```\n[Fenced](user_story:login/reset_password)\n```\n';
+      writeIn(
+        root,
+        (s) => answerSet(
+          s,
+          req(criteria, sectionBase(root, criteria)),
+          body,
+          generators: noGenerators,
+        ),
+      );
+      expect(
+        readDoc(root, story1),
+        contains('[Fenced](user_story:login/reset_password)'),
+      );
+      expect(readDoc(root, story1), contains('[Web](https://example.com)'));
+    });
+
+    test(
+      'a replace holding a doc address link in its old passage only is written',
+      () async {
+        final root = await writeWriteProject();
+        final held = readDoc(root, story1).replaceFirst(
+          'Sign in with an email.',
+          'Sign in with [x](user_story:a/b).',
+        );
+        docFile(root, story1).writeAsStringSync(held);
+        writeIn(
+          root,
+          (s) => answerSet(
+            s,
+            SetRequest.parse(
+              useCase,
+              base: sectionBase(root, useCase),
+              replace: true,
+            ),
+            '==> old <==\n[x](user_story:a/b)\n==> new <==\n[x](../p.md)\n',
+            generators: noGenerators,
+          ),
+        );
+        expect(readDoc(root, story1), contains('Sign in with [x](../p.md).'));
+      },
+    );
+
+    for (final (label, text, parts, holdsPath) in [
+      (
+        'missing key',
+        '\n[x](user_story:login/reset_password#nope)\n',
+        ['../us03_reset_password/USER_STORY.md', 'holds no section nope'],
+        true,
+      ),
+      (
+        'ambiguous address',
+        '\n[x](feature:login)\n',
+        [
+          'feature:login',
+          'names 2 docs',
+          'docs/prds/features/f01_login/FEATURE.md, docs/prds/features/f03_login/FEATURE.md',
+        ],
+        true,
+      ),
+      (
+        'own address',
+        '\n[x](user_story:login/email_login)\n',
+        ['names the doc that holds it'],
+        false,
+      ),
+    ]) {
+      test('a $label is refused with its own reason', () async {
+        final root = await writeWriteProject(
+          extra: {
+            'docs/prds/features/f03_login/FEATURE.md':
+                '---\ndraft: true\n---\n\n# Login\n\n## Problem\n\nx\n',
+          },
+        );
+        await expectRefusedWith(
+          root,
+          criteria,
+          text,
+          parts,
+          holdsPath: holdsPath,
+        );
+      });
+    }
+  });
 }

@@ -1,4 +1,5 @@
 import 'package:specstone_core/src/doc_model/reference_grammar.dart';
+import 'package:specstone_core/src/index_query/bundle.dart' show BundleMode;
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/doc_mentions.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
@@ -296,18 +297,33 @@ Iterable<IndexedDoc> _carrying(
 /// Returns the docs each `bundle_with` field of [holder] names, in field
 /// order, each once.
 ///
+/// A null [inwardIn] keeps every field that joins (the outward join); a mode
+/// keeps the fields whose inward modes hold its wire.
+///
 /// A value resolves among the docs of the field's `doc_types` alone, so one
 /// that names a doc of another type, such as a story, names none, and a field
 /// with no `doc_types` names none.
-List<IndexedDoc> linkedDocsOf(DocIndex index, IndexedDoc holder) {
+List<IndexedDoc> linkedDocsOf(
+  DocIndex index,
+  IndexedDoc holder, {
+  BundleMode? inwardIn,
+}) {
   final seen = <String>{};
   return [
     for (final field in _docRefFields(index, holder))
-      if ((field.bundleWith ?? false) && (field.docTypes?.isNotEmpty ?? false))
+      if (_joinsIn(field, inwardIn) && (field.docTypes?.isNotEmpty ?? false))
         for (final value in holder.valuesOf(field.id))
           for (final named in _carrying(index, field, value))
             if (seen.add(named.docPath)) named,
   ];
+}
+
+bool _joinsIn(MergedField field, BundleMode? inwardIn) {
+  final bundleWith = field.bundleWith;
+  if (bundleWith == null) return false;
+  return inwardIn == null
+      ? bundleWith.joins
+      : bundleWith.inwardModes.contains(inwardIn.wire);
 }
 
 /// Returns the one line per reference of [refs], or `- none` when empty.

@@ -27,6 +27,23 @@ void main() {
       expect(text, shippedPinsConfig(shippedPinsDefaultPacks, const []));
     });
 
+    test('configText writes prd-core first, then the other pins in code point '
+        'order', () {
+      PackVersion version() => PackVersion.parse('1.0.0', file: 'f', key: 'k');
+
+      final text = configText({
+        'marketing': version(),
+        'prd-core': version(),
+        'agent-skills': version(),
+      });
+
+      expect(
+        text,
+        'packs:\n  prd-core: 1.0.0\n  agent-skills: 1.0.0\n'
+        '  marketing: 1.0.0\n',
+      );
+    });
+
     group('configText code_root', () {
       final pins = {
         'prd-core': PackVersion.parse('1.2.3', file: 'f', key: 'k'),

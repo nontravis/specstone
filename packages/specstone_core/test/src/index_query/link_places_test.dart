@@ -345,6 +345,41 @@ void main() {
       expect([for (final text in places.texts) text.text], ['E02']);
     });
 
+    test('a target opening with a type-shaped scheme is kept as an address '
+        'link, with its line and the target as written', () {
+      final places = linkPlacesOf(
+        'See [Format](channel:newsletter#format).\n',
+        docPath: 'x.md',
+        firstLine: 1,
+      )!;
+
+      expect(places.addressLinks, [
+        const LinkPlace(
+          target: 'channel:newsletter#format',
+          line: 1,
+          shown: 'channel:newsletter#format',
+          anchor: null,
+        ),
+      ]);
+      expect(places.docLinks, isEmpty);
+      expect(places.fileLinks, isEmpty);
+    });
+
+    test('a web address and an underscore-id target stay out of the address '
+        'links', () {
+      final places = linkPlacesOf(
+        '[a](https://x.dev) [b](user_story:shop/cart/add_item)\n',
+        docPath: 'x.md',
+        firstLine: 1,
+      )!;
+
+      expect(places.addressLinks, isEmpty);
+      expect(
+        [for (final place in places.fileLinks) place.shown],
+        ['user_story:shop/cart/add_item'],
+      );
+    });
+
     test('each link class carries its '
         'line, shown text, and decoded anchor', () {
       final places = linkPlacesOf(

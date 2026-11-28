@@ -88,6 +88,27 @@ Future<_Case> _case(
   return _Case(project, home, packs, acmePin: acmePin);
 }
 
+MigrateFault _refusalOf(void Function() run) {
+  try {
+    run();
+  } on MigrateFault catch (fault) {
+    return fault;
+  }
+  fail('expected a MigrateFault');
+}
+
+/// The ids of the doc types the shipped `agent-skills` pack defines.
+Set<String> _agentSkillsTypes(TemplateResolver resolver) => {
+  for (final type
+      in resolver
+          .resolveCarried(
+            packNames: ['agent-skills', 'prd-core', 'software-tech'],
+            homeDirectory: null,
+          )
+          .docTypes)
+    if (type.pack == 'agent-skills') type.id,
+};
+
 MigrateFault _refusal(_Case fixture) {
   try {
     fixture.run();
@@ -98,6 +119,127 @@ MigrateFault _refusal(_Case fixture) {
 }
 
 void main() {
+  test('a layer file, a shared.yaml line, and a project doc type on a removed '
+      "pack's type each dangle", () async {
+    final project = await writeTree({
+      '.specstone/templates/skill.yaml':
+          'sections: [{id: gone, required: true}]\n',
+      '.specstone/templates/agent.yaml': 'path: specs/agents/{slug}.md\nsections: [{id: gone, required: true}]\n',
+      '.specstone/templates/shared.yaml':
+          'shared_lines:\n'
+          '  - {id: tone, text: Be brief., for_doc_types: [skill]}\n'
+          '  - {id: other, text: Be kind., for_doc_types: [agent]}\n',
+      '.specstone/templates/house.yaml':
+          'description: House skills.\npath: specs/house/{slug}.md\n'
+          'extends: skill\n',
+    });
+    final resolver = TemplateResolver();
+    final left = ['prd-core', 'software-tech'];
+    final available = resolver.availableManifests(left, homeDirectory: null);
+
+    final fault = _refusalOf(
+      () => refuseDanglingOverrides(
+        loadProjectTemplates(project),
+        target: resolver.resolveCarried(packNames: left, homeDirectory: null),
+        targetVersions: {
+          for (final entry in available.entries) entry.key: entry.value.version,
+        },
+        upgrades: const [],
+        sharedLines: loadProjectSharedLines(project),
+        removedDocTypes: _agentSkillsTypes(resolver),
+      ),
+    );
+
+    expect(fault.code, MigrateFaultCode.overrideDangling);
+    expect(
+      [
+        for (final entry in [fault, ...fault.more]) (entry.file, entry.key),
+      ],
+      [
+        ('.specstone/templates/agent.yaml', null),
+        ('.specstone/templates/house.yaml', 'extends'),
+        ('.specstone/templates/shared.yaml', 'shared_lines.tone.for_doc_types'),
+        (
+          '.specstone/templates/shared.yaml',
+          'shared_lines.other.for_doc_types',
+        ),
+        ('.specstone/templates/skill.yaml', null),
+      ],
+    );
+  });
+
+  test('with no removed type known, a layer, a shared.yaml line, and a project '
+      'doc type on a type the pins left lack dangle; a path: layer defines its '
+      'own', () async {
+    final project = await writeTree({
+      '.specstone/templates/skill.yaml':
+          'sections: [{id: gone, required: true}]\n',
+      '.specstone/templates/agent.yaml': 'path: specs/agents/{slug}.md\nsections: [{id: gone, required: true}]\n',
+      '.specstone/templates/shared.yaml':
+          'shared_lines:\n'
+          '  - {id: tone, text: Be brief., for_doc_types: [skill]}\n'
+          '  - {id: other, text: Be kind., for_doc_types: [agent]}\n',
+      '.specstone/templates/house.yaml':
+          'description: House skills.\npath: specs/house/{slug}.md\n'
+          'extends: skill\n',
+    });
+    final resolver = TemplateResolver();
+    final left = ['prd-core', 'software-tech'];
+    final available = resolver.availableManifests(left, homeDirectory: null);
+
+    final fault = _refusalOf(
+      () => refuseDanglingOverrides(
+        loadProjectTemplates(project),
+        target: resolver.resolveCarried(packNames: left, homeDirectory: null),
+        targetVersions: {
+          for (final entry in available.entries) entry.key: entry.value.version,
+        },
+        upgrades: const [],
+        sharedLines: loadProjectSharedLines(project),
+      ),
+    );
+
+    expect(fault.code, MigrateFaultCode.overrideDangling);
+    expect(
+      [
+        for (final entry in [fault, ...fault.more]) (entry.file, entry.key),
+      ],
+      [
+        ('.specstone/templates/house.yaml', 'extends'),
+        ('.specstone/templates/shared.yaml', 'shared_lines.tone.for_doc_types'),
+        ('.specstone/templates/skill.yaml', null),
+      ],
+    );
+  });
+
+  test('a layer that writes id, path, and description on a removed '
+      "pack's type dangles too", () async {
+    final project = await writeTree({
+      '.specstone/templates/agent.yaml':
+          'id: agent\ndescription: Mine.\npath: specs/agents/{slug}.md\n',
+    });
+    final resolver = TemplateResolver();
+    final left = ['prd-core', 'software-tech'];
+    final available = resolver.availableManifests(left, homeDirectory: null);
+
+    final fault = _refusalOf(
+      () => refuseDanglingOverrides(
+        loadProjectTemplates(project),
+        target: resolver.resolveCarried(packNames: left, homeDirectory: null),
+        targetVersions: {
+          for (final entry in available.entries) entry.key: entry.value.version,
+        },
+        upgrades: const [],
+        removedDocTypes: _agentSkillsTypes(resolver),
+      ),
+    );
+
+    expect(fault.code, MigrateFaultCode.overrideDangling);
+    expect(fault.file, '.specstone/templates/agent.yaml');
+    expect(fault.key, isNull);
+    expect(fault.more, isEmpty);
+  });
+
   test('an override naming a section the new '
       'version lacks and no step renames refuses', () async {
     final fault = _refusal(

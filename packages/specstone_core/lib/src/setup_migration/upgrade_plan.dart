@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:specstone_core/src/consistency_check/tree_rules.dart'
+    show checkedFoldersOf, isInCheckedFolder;
 import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_anchors.dart'
     show anchorsOfBody;
@@ -57,6 +59,7 @@ import 'package:specstone_core/src/setup_migration/move_rewrites.dart';
 import 'package:specstone_core/src/setup_migration/path_moves.dart';
 import 'package:specstone_core/src/setup_migration/project_files.dart';
 import 'package:specstone_core/src/setup_migration/relink_links.dart';
+import 'package:specstone_core/src/setup_migration/removed_pack_docs.dart';
 import 'package:specstone_core/src/setup_migration/run_plan.dart';
 import 'package:specstone_core/src/setup_migration/stamp_pass.dart';
 import 'package:specstone_core/src/setup_migration/tree_move.dart';
@@ -140,14 +143,26 @@ const _matrixRowsChange = 'fold matrix rows';
 ///
 /// Each of [addedPacks], sorted with no repeat, joins the pins at the version
 /// its pack carries: the `packs:` form is checked first, then the merged set
-/// with the added packs loads, so a refused add prints nothing. Throws a
-/// `TemplateFault` `unknown_value` at `packs` for a form the add cannot write.
+/// with the added packs loads, so a refused add prints nothing. Each of
+/// [removedPacks], pinned and sorted with no repeat, leaves the pins: the run
+/// plans over the pins left, so a layer file, shared line, or extending doc
+/// type that names a type the pins left lack dangles. A removed pack is
+/// loaded only to name its doc types, inside the plan's input collection: a
+/// layer file on one of them dangles whatever it writes. A removed pack that
+/// does not load names none, and the pins-left rule alone applies, so it can
+/// still be removed. With a removed pack, each doc as the steps leave it that
+/// the pins left type to no doc type, or whose section or field key its doc
+/// type there does not declare, throws one `MigrateUsageError` naming them
+/// all, before the plan prints. Throws a `TemplateFault` `unknown_value` at
+/// `packs` for a form the add or remove cannot write, the add's message when
+/// the run holds an add.
 RunPlan planUpgradeRun(
   Directory root, {
   required TemplateResolver templates,
   required Directory? homeDirectory,
   required GeneratorRegistry<DocIndex> generators,
   List<String> addedPacks = const [],
+  List<String> removedPacks = const [],
   RegenerationIndex? regenerationIndex,
 }) {
   final inputs = PlanInputs(root);
@@ -159,6 +174,7 @@ RunPlan planUpgradeRun(
         templates: templates,
         homeDirectory: homeDirectory,
         addedPacks: addedPacks,
+        removedPacks: removedPacks,
         generators: generators,
         regenerationIndex: index,
         inputs: inputs,
@@ -178,13 +194,23 @@ RunPlan _upgradeRunOf(
   required TemplateResolver templates,
   required Directory? homeDirectory,
   required List<String> addedPacks,
+  required List<String> removedPacks,
   required GeneratorRegistry<DocIndex> generators,
   required RegenerationIndex regenerationIndex,
   required PlanInputs inputs,
 }) {
   final config = ProjectConfig.read(root);
-  final pins = config.pins;
-  if (addedPacks.isNotEmpty) _requirePacksWritable(root);
+  final removedPins = [
+    for (final pack in removedPacks)
+      RemovedPin(pack: pack, version: config.pins[pack]!),
+  ];
+  final pins = {
+    for (final MapEntry(:key, :value) in config.pins.entries)
+      if (!removedPacks.contains(key)) key: value,
+  };
+  if (addedPacks.isNotEmpty || removedPacks.isNotEmpty) {
+    _requirePacksWritable(root, isAdd: addedPacks.isNotEmpty);
+  }
   final addedManifests = templates.availableManifests(
     addedPacks,
     homeDirectory: homeDirectory,
@@ -211,6 +237,14 @@ RunPlan _upgradeRunOf(
     },
   );
   final projectSharedLines = loadProjectSharedLines(root);
+  final removedTypes = removedPacks.isEmpty
+      ? const RemovedDocTypes()
+      : removedDocTypesOf(
+          templates,
+          keptPins: pins.keys.toList(),
+          removedPacks: removedPacks,
+          homeDirectory: homeDirectory,
+        );
   refuseDanglingOverrides(
     overrides,
     target: targetSet,
@@ -220,6 +254,7 @@ RunPlan _upgradeRunOf(
     },
     upgrades: upgrades,
     sharedLines: projectSharedLines,
+    removedDocTypes: removedTypes.ids,
   );
 
   final steps = [for (final upgrade in upgrades) ...upgrade.steps];
@@ -664,6 +699,36 @@ RunPlan _upgradeRunOf(
       ),
     );
   }
+  if (removedPacks.isNotEmpty) {
+    // Only a doc `check` judges, or one a removed pack typed, can refuse.
+    final checkedFolders = checkedFoldersOf(finalSet);
+    bool isJudged(String docPath) =>
+        isInCheckedFolder(checkedFolders, docPath) ||
+        removedTypes.typesPath(docPath);
+    // A doc whose bytes do not read and a kept type declares is skipped, as a
+    // run with no remove skips it.
+    bool isUnreadableLeft(String docPath) =>
+        matcher.match(docPath) is! MatchedDocType ||
+        removedTypes.typesPath(docPath);
+    final entries = <String, String>{
+      for (final path in docPaths)
+        if (originals[path] == null && isJudged(path) && isUnreadableLeft(path))
+          path: ?undeclaredEntryOf(path, null, matcher.match(path)),
+      for (final work in works)
+        if (!work.isCreate &&
+            (work.docType != null || isJudged(work.plannedPath)))
+          work.plannedPath: ?undeclaredEntryOf(
+            work.plannedPath,
+            work.lf,
+            matcher.match(work.plannedPath),
+          ),
+    };
+    final byPath = entries.entries.toList()
+      ..sort((a, b) => compareCodePoints(a.key, b.key));
+    refuseUndeclaredDocs(removedPacks, [
+      for (final MapEntry(:value) in byPath) value,
+    ]);
+  }
   // A heading's final anchor is known only once every doc took its steps.
   final anchors = ledger.resolve({
     for (final work in works) work.plannedPath: work.lf,
@@ -819,6 +884,7 @@ RunPlan _upgradeRunOf(
     root,
     upgrades,
     addedPins: addedPins,
+    removedPins: removedPins,
     agentFileRoots: agentFiles.addedRoots.isEmpty
         ? null
         : agentFiles.agentFileRoots,
@@ -830,7 +896,10 @@ RunPlan _upgradeRunOf(
       agentFiles,
       config,
       isConfigWritten:
-          upgrades.isNotEmpty || addedPins.isNotEmpty || !agentFiles.isEmpty,
+          upgrades.isNotEmpty ||
+          addedPins.isNotEmpty ||
+          removedPins.isNotEmpty ||
+          !agentFiles.isEmpty,
     ),
   );
 
@@ -874,6 +943,9 @@ RunPlan _upgradeRunOf(
   final added = [
     for (final pin in addedPins) '${pin.pack} ${pin.version} (added)',
   ];
+  final removed = [
+    for (final pin in removedPins) '${pin.pack} ${pin.version} (removed)',
+  ];
 
   final mentions = _staleMentionsOf(
     root,
@@ -882,10 +954,12 @@ RunPlan _upgradeRunOf(
     docPaths: docPaths,
     moves: moves,
   );
-  final arePinsUnchanged = upgrades.isEmpty && addedPins.isEmpty;
+  final arePinsUnchanged =
+      upgrades.isEmpty && addedPins.isEmpty && removedPins.isEmpty;
   final treeMovesTo = treeMoves.isEmpty ? null : firstTarget;
   final headerParts = [
     ...added,
+    ...removed,
     ...upgraded,
     if (treeMovesTo != null) 'spec tree to $treeMovesTo',
   ];
@@ -929,6 +1003,7 @@ RunPlan _upgradeRunOf(
       if (agentFiles.line.isNotEmpty) agentFiles.line,
       ?mentionsLine(mentions),
       for (final line in added) '$projectConfigPath: $line',
+      for (final line in removed) '$projectConfigPath: $line',
       if (upgrades.isNotEmpty) '$projectConfigPath: ${pinned.join(', ')}',
       if (agentFiles.addedGroups.isNotEmpty) addedGroupsLine,
     ],
@@ -948,6 +1023,7 @@ RunPlan _upgradeRunOf(
       steps: stepLines,
       mentions: mentions,
       addedPins: addedPins,
+      removedPins: removedPins,
       typedByAdd: [...typedByAdd]..sort(compareCodePoints),
       matrixRows: matrixFold?.json,
       keptLayers: keptLayers,
@@ -1804,20 +1880,22 @@ final class _DocWork {
 }
 
 /// Returns the rewrite of `config.yaml` that moves the pins of [upgrades],
-/// appends [addedPins], and sets `agent_file_roots` to [agentFileRoots],
-/// `agent_file_groups` to [agentFileGroups], and `agent_files_version` to
-/// [agentFilesVersion] when each is not null, every other byte kept, or null
-/// when none changes.
+/// drops [removedPins], appends [addedPins], and sets `agent_file_roots` to
+/// [agentFileRoots], `agent_file_groups` to [agentFileGroups], and
+/// `agent_files_version` to [agentFilesVersion] when each is not null, every
+/// other byte kept, or null when none changes.
 PlannedRewrite? _configRewriteOf(
   Directory root,
   List<PackUpgrade> upgrades, {
   required List<AddedPin> addedPins,
+  required List<RemovedPin> removedPins,
   required List<String>? agentFileRoots,
   required List<String>? agentFileGroups,
   required ReleaseVersion? agentFilesVersion,
 }) {
   if (upgrades.isEmpty &&
       addedPins.isEmpty &&
+      removedPins.isEmpty &&
       agentFileRoots == null &&
       agentFileGroups == null &&
       agentFilesVersion == null) {
@@ -1833,6 +1911,7 @@ PlannedRewrite? _configRewriteOf(
         replacement: '${upgrade.target}',
       ),
   ]);
+  text = withPinsRemoved(text, [for (final pin in removedPins) pin.pack]);
   text = withPinsAppended(text, addedPins);
   if (agentFileRoots != null) text = _withAgentFileRoots(text, agentFileRoots);
   if (agentFileGroups != null) {
@@ -1846,7 +1925,8 @@ PlannedRewrite? _configRewriteOf(
     text: DocFileText.written(original, text),
     before: original.hash,
     changes: [
-      if (upgrades.isNotEmpty || addedPins.isNotEmpty) 'pins',
+      if (upgrades.isNotEmpty || addedPins.isNotEmpty || removedPins.isNotEmpty)
+        'pins',
       if (agentFileRoots != null) _agentFileRootsKey,
       if (agentFileGroups != null) _agentFileGroupsKey,
       if (agentFilesVersion != null) _agentFilesVersionKey,
@@ -1867,16 +1947,21 @@ _PacksForm? _packsFormOf(YamlMap packs) => switch (packs.style) {
 };
 
 /// Throws `unknown_value` at `packs` when the config of [root] holds `packs:`
-/// in a form [withPinsAppended] cannot write.
-void _requirePacksWritable(Directory root) {
+/// in a form [withPinsAppended] or [withPinsRemoved] cannot write.
+///
+/// The message is the add's when [isAdd], else the remove's.
+void _requirePacksWritable(Directory root, {required bool isAdd}) {
   final original = DocFileText.read(readProjectConfigBytes(root));
   final packs =
       (loadYamlNode(original.lf) as YamlMap).nodes['packs']! as YamlMap;
   if (_packsFormOf(packs) != null) return;
   throw TemplateFault(
     FaultCode.unknownValue,
-    'migrate --add writes a packs block map or a one-line flow map; add the '
-    'pin by hand',
+    isAdd
+        ? 'migrate --add writes a packs block map or a one-line flow map; add '
+              'the pin by hand'
+        : 'migrate --remove drops a pin from a packs block map or a one-line '
+              'flow map; remove the pin by hand',
     file: projectConfigPath,
     key: 'packs',
   );
@@ -1912,6 +1997,79 @@ String withPinsAppended(String lf, List<AddedPin> pins) {
     case null:
       throw ArgumentError.value(lf, 'lf', 'packs is not a writable map');
   }
+}
+
+/// Returns [lf] with the `packs:` entry of each of [packs] dropped, every other
+/// byte kept.
+///
+/// A block map loses the entry's whole line. A flow map on one line loses the
+/// entry and one `, ` beside it: the one after it, or the one before the last
+/// entry.
+String withPinsRemoved(String lf, List<String> packs) {
+  var text = lf;
+  for (final pack in packs) {
+    text = _withPinRemoved(text, pack);
+  }
+  return text;
+}
+
+String _withPinRemoved(String lf, String pack) {
+  final packs = (loadYamlNode(lf) as YamlMap).nodes['packs']! as YamlMap;
+  final entries = packs.nodes.entries.toList();
+  final at = entries.indexWhere(
+    (entry) => (entry.key as YamlNode).value == pack,
+  );
+  if (at == -1) return lf;
+  return switch (_packsFormOf(packs)) {
+    _PacksForm.block => _blockEntryRemoved(lf, entries, at),
+    _PacksForm.flow => _flowEntryRemoved(lf, entries, at),
+    null => throw ArgumentError.value(lf, 'lf', 'packs is not a writable map'),
+  };
+}
+
+/// Returns [lf] without the whole line of the block map entry [at] of
+/// [entries]; a last line with no newline takes the newline before it.
+String _blockEntryRemoved(
+  String lf,
+  List<MapEntry<dynamic, YamlNode>> entries,
+  int at,
+) {
+  final keyStart = (entries[at].key as YamlNode).span.start.offset;
+  final lineStart = lf.lastIndexOf('\n', keyStart - 1) + 1;
+  var valueEnd = entries[at].value.span.end.offset;
+  if (valueEnd > 0 && lf[valueEnd - 1] == '\n') valueEnd -= 1;
+  final newline = lf.indexOf('\n', valueEnd);
+  if (newline != -1) return lf.replaceRange(lineStart, newline + 1, '');
+  return lf.replaceRange(lineStart == 0 ? 0 : lineStart - 1, lf.length, '');
+}
+
+/// Returns [lf] without the one-line flow map entry [at] of [entries] and one
+/// `, ` beside it: the one after it, or the one before the last entry.
+String _flowEntryRemoved(
+  String lf,
+  List<MapEntry<dynamic, YamlNode>> entries,
+  int at,
+) {
+  final keyStart = (entries[at].key as YamlNode).span.start.offset;
+  if (at < entries.length - 1) {
+    final nextStart = (entries[at + 1].key as YamlNode).span.start.offset;
+    return lf.replaceRange(keyStart, nextStart, '');
+  }
+  return lf.replaceRange(
+    _flowValueEnd(lf, entries[at - 1].value),
+    _flowValueEnd(lf, entries[at].value),
+    '',
+  );
+}
+
+/// Returns the offset just past the text of the flow map value [node], before
+/// the spaces a plain scalar's span runs through.
+int _flowValueEnd(String lf, YamlNode node) {
+  var end = node.span.end.offset;
+  while (lf[end - 1] == ' ') {
+    end -= 1;
+  }
+  return end;
 }
 
 /// Returns [text] with the `agent_file_roots` entry set to [roots]: replaced

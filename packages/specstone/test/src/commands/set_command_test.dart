@@ -1182,6 +1182,22 @@ void main() {
       },
     );
   });
+  test(
+    'set of a body that links a doc address exits 64 naming the relative path',
+    () async {
+      final root = await writeWriteProject();
+      const target = 'user_story:login/email_login#acceptance_criteria';
+      final before = readDoc(root, story1);
+      final run = await _set(root, [
+        target,
+        '--base',
+        getDoc(root, target)['base']! as String,
+      ], stdin: '[Reset](user_story:login/reset_password)\n');
+      expect(run.status, 64);
+      expect(run.err, contains('../us03_reset_password/USER_STORY.md'));
+      expect(readDoc(root, story1), before);
+    },
+  );
 }
 
 /// What one `set` run exited with and printed.

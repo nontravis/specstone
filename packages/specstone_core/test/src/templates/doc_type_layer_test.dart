@@ -196,7 +196,37 @@ void main() {
         'fields: [{id: a, type: doc_ref, bundle_with: true}, '
         '{id: b, type: doc_ref, bundle_with: false}, {id: c, type: doc_ref}]',
       );
-      expect(layer.fields.map((f) => f.bundleWith), [true, false, null]);
+      expect(layer.fields.map((f) => f.bundleWith?.toJson()), [
+        true,
+        false,
+        null,
+      ]);
+    });
+
+    test('a bundle_with list reads its modes in written order, and true '
+        'joins inward in design alone', () {
+      final layer = _parse(
+        'fields: [{id: a, type: doc_ref, bundle_with: [design, implement]}, '
+        '{id: b, type: doc_ref, bundle_with: true}]',
+      );
+      final [list, flag] = layer.fields.map((f) => f.bundleWith!).toList();
+      expect(list.toJson(), ['design', 'implement']);
+      expect(
+        () => (list.toJson() as List<String>).add('query'),
+        throwsUnsupportedError,
+      );
+      expect(list.inwardModes, {'design', 'implement'});
+      expect(flag.inwardModes, {'design'});
+    });
+
+    test('a bundle_with list with a mode outside the three, or with no '
+        'entry, is unknown_value at the field key', () {
+      for (final value in ['[design, build]', '[]']) {
+        expect(
+          () => _parse('fields: [{id: a, type: doc_ref, bundle_with: $value}]'),
+          throwsA(_fault(FaultCode.unknownValue, key: 'fields[0].bundle_with')),
+        );
+      }
     });
 
     test('a non-boolean bundle_with on a field is unknown_value at its '

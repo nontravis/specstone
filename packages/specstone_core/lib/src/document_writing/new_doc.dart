@@ -101,6 +101,12 @@ ReadAnswer answerNew(
   if (text.isNotEmpty) {
     refuseNamingLine(toLf(text), 'the text');
     _refuseApprovedMark(toLf(text));
+    refuseDocAddressLinks(
+      session.index,
+      docPathOf: () => place.docPathAt(place.highestOnDisk(session) + 1),
+      lf: Doc.parse(toLf(text)).afterFrontmatter,
+      subject: 'the text',
+    );
   }
   final given = text.isEmpty
       ? skeletonOf(docType, place.title)

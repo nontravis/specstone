@@ -775,6 +775,68 @@ void main() {
         {'specs/agents/cart_reviewer.md': (cartFeature, JoinDirection.inward)},
       );
     });
+
+    /// The `about` field of the agent doc, listing design and implement.
+    const aboutLayer = {
+      '.specstone/templates/agent.yaml':
+          'fields:\n  - id: about\n    type: doc_ref\n'
+          '    bundle_with: [design, implement]\n    doc_types:\n'
+          '      - feature\n',
+    };
+
+    Map<String, String> aboutAgent(String slug, String feature) => {
+      'docs/specs/agents/$slug.md':
+          '---\nabout:\n  - $feature\n---\n\n'
+          '# $slug\n\n## Role\n\nReviews a diff.\n',
+    };
+
+    test('an implement code bundle joins the holders a field listing implement names', () async {
+      final project = await openNested({
+        '.specstone/config.yaml': skillPinsConfig(),
+        ...aboutLayer,
+        ...aboutAgent('cart_reviewer', 'shop/cart'),
+        ...aboutAgent('pay_reviewer', 'shop/pay'),
+      });
+
+      final b = project.implement(cartFile);
+
+      expect(
+        {
+          for (final MapEntry(:key, :value) in b.linkedDocs.entries)
+            key: (value.anchorPath, value.direction),
+        },
+        {'specs/agents/cart_reviewer.md': (cartFeature, JoinDirection.inward)},
+      );
+    });
+
+    test('an implement code bundle of a spec-matched path joins the holders naming its feature', () async {
+      const cartView = 'app/lib/cart_view.dart';
+      final project = await openNested({
+        '.specstone/config.yaml': skillPinsConfig(),
+        ...aboutLayer,
+        cartView: 'class CartView {}\n',
+        cartRecord:
+            "---\nstatuses:\n  - 'add_item:implemented'\n"
+            "  - 'add_item/check_stock:implemented'\n"
+            "  - 'drop_item:implemented'\nimplements:\n"
+            "  - 'add_item/check_stock:$cartFile:Cart'\n"
+            'covers:\n  - $cartFile\n  - $cartView\n'
+            '---\n\n# Cart implementation\n',
+        ...aboutAgent('cart_reviewer', 'shop/cart'),
+        ...aboutAgent('pay_reviewer', 'shop/pay'),
+        ...aboutAgent('shop_reviewer', 'shop'),
+      });
+
+      final b = project.implement(cartView);
+
+      expect(
+        {
+          for (final MapEntry(:key, :value) in b.linkedDocs.entries)
+            key: (value.anchorPath, value.direction),
+        },
+        {'specs/agents/cart_reviewer.md': (cartFeature, JoinDirection.inward)},
+      );
+    });
   });
   test(
     'a code path given through a symbolic link to the project resolves inside it',
@@ -1181,6 +1243,51 @@ void main() {
         }
       },
     );
+    test('a group a project-root match names outward gains no second, summary copy', () async {
+      const group = 'specs/design_system/components/buttons/GROUP.md';
+      const part = 'specs/design_system/components/buttons/primary.md';
+      final project = await openSkillProject(
+        files: {
+          ...loginRecords,
+          '.specstone/config.yaml': shippedPinsConfig([
+            'prd-core',
+            'software-tech',
+            'agent-skills',
+            'software-design-system',
+          ]),
+          '.specstone/templates/skill.yaml':
+              'fields:\n  - id: parts\n    type: doc_ref\n'
+              '    bundle_with: true\n    doc_types:\n      - component_group\n',
+          'docs/$skillDoc':
+              skillDocFile([
+                'app/lib/src/login/',
+              ])['docs/$skillDoc']!.replaceFirst(
+                '---\ncovers:',
+                '---\nparts:\n  - buttons\ncovers:',
+              ),
+          skillFile: skillText,
+          'docs/$group': '# Buttons\n\n## Purpose\n\nGroups the buttons.\n',
+          'docs/$part':
+              '---\nlifecycle: stable\nfeature: login\n---\n\n# Button\n\n'
+              '## Purpose\n\nWrites one line.\n\n## When to use\n\nOften.\n\n'
+              '## Props\n\nNone.\n\n## Examples\n\nOne.\n\n'
+              '## Accessibility\n\nMeets the bar.\n',
+        },
+      );
+
+      final bundle = project.pick(
+        'app/lib/src/login/credential_validator.dart',
+      );
+
+      expect(bundle.linkedDocs[part]?.direction, JoinDirection.inward);
+      expect(bundle.linkedDocs[group]?.direction, JoinDirection.outward);
+      expect(bundle.joinedAbovePaths, isEmpty);
+      expect(bundle.summaryOnly, isNot(contains(group)));
+      final printed = [
+        for (final doc in bundle.printOrder(project.session.index)) doc.docPath,
+      ];
+      expect(printed.where((path) => path == group), hasLength(1));
+    });
     test('the longest project-root entry wins', () async {
       final project = await openSkillProject(
         files: {
@@ -1549,7 +1656,12 @@ final class _NestedProject {
   final Directory root;
 
   /// Returns the design bundle of [given], a path from [root].
-  Bundle design(String given) => pickCodeBundle(
+  Bundle design(String given) => _pick(given, BundleMode.design);
+
+  /// Returns the implement bundle of [given], a path from [root].
+  Bundle implement(String given) => _pick(given, BundleMode.implement);
+
+  Bundle _pick(String given, BundleMode mode) => pickCodeBundle(
     session.index,
     resolveCodePath(
       given,
@@ -1559,7 +1671,7 @@ final class _NestedProject {
       projectRoot: session.project.projectRoot,
       reachedFromProjectRoot: (_) => false,
     ),
-    BundleMode.design,
+    mode,
     noProject: false,
   );
 }

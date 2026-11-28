@@ -7,6 +7,7 @@ import 'package:specstone_core/src/templates/models/merged_field.dart';
 import 'package:specstone_core/src/templates/models/merged_section.dart';
 import 'package:specstone_core/src/templates/models/required_when_lint.dart';
 
+export 'package:specstone_core/src/templates/models/bundle_with.dart';
 export 'package:specstone_core/src/templates/models/catalog_lint.dart';
 export 'package:specstone_core/src/templates/models/diagram_lint.dart';
 export 'package:specstone_core/src/templates/models/field_caps.dart';

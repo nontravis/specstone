@@ -125,12 +125,13 @@ List<AppendedPart> followLinks(
 }) {
   if (bundle.mode == BundleMode.query) return const [];
   final walk = _Walk(index, bundle);
+  final summaryOnly = bundle.summaryOnly;
   for (final doc in bundle.printOrder(index)) {
     final pieces = ancestorPieceRanges[doc.docPath];
     if (pieces != null) {
       walk.addAncestor(doc, pieces);
     } else {
-      walk.addPrinted(doc, summary: bundle.summaryOnly.contains(doc.docPath));
+      walk.addPrinted(doc, summary: summaryOnly.contains(doc.docPath));
     }
   }
   return walk.run();
@@ -198,7 +199,7 @@ final class _Walk {
     _markStubbed(doc);
     if (summary) {
       _summarized.add(doc.docPath);
-      _queuePrinted(view, view.summaryRanges(bundle.mode));
+      _queuePrinted(view, view.summaryRanges);
     } else {
       _whole.add(doc.docPath);
       _queue.add(_Printed(view: view, ranges: view.wholeRanges(bundle.mode)));
@@ -427,7 +428,6 @@ final class _Walk {
       view.doc,
       view.content,
       view.type,
-      bundle.mode,
       null,
       keyHeadings: true,
     );
@@ -439,7 +439,7 @@ final class _Walk {
         text: print.text,
       ),
       view,
-      view.summaryRanges(bundle.mode),
+      view.summaryRanges,
     );
   }
 
@@ -699,8 +699,8 @@ final class _DocView {
 
   /// Returns the ranges of the summary sections a summary of the doc prints,
   /// a `summary_rows` section's narrowed to its cut.
-  List<LineRange> summaryRanges(BundleMode mode) => [
-    for (final section in summarySectionsOf(content, type, mode))
+  List<LineRange> get summaryRanges => [
+    for (final section in summarySectionsOf(content, type))
       cutRangeAt(_indexOf(section)),
   ];
 

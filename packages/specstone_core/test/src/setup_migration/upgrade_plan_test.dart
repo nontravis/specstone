@@ -54,6 +54,7 @@ import 'package:specstone_core/src/templates/template_resolver.dart';
 import 'package:specstone_core/src/version.dart';
 import 'package:specstone_test_support/specstone_test_support.dart';
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 import '../../helpers/git_repo.dart' show commitAll, git, hasGit;
 import '../../helpers/legacy_fixture.dart' show commitRepo;
@@ -3870,6 +3871,22 @@ RunPlan _planAdding(Directory project, List<String> adds) => planUpgradeRun(
   generators: shippedGenerators(),
 );
 
+/// Plans the upgrade of [project] with [removes] dropped and [adds] pinned.
+RunPlan _planRemoving(
+  Directory project,
+  List<String> removes, {
+  List<String> adds = const [],
+  Directory? home,
+  TemplateResolver? templates,
+}) => planUpgradeRun(
+  _canonical(project),
+  templates: templates ?? TemplateResolver(),
+  homeDirectory: home,
+  addedPacks: adds,
+  removedPacks: removes,
+  generators: shippedGenerators(),
+);
+
 /// The `config.yaml` text [plan] writes, less the `agent_files_version` line
 /// every run that writes the config sets.
 String _configWrittenBy(RunPlan plan) => _rewriteAt(
@@ -4361,6 +4378,331 @@ void _addedPinsTests() {
             FaultCode.unknownValue,
           ),
         ),
+      );
+    });
+  });
+
+  group('removed pins', () {
+    final versions = shippedPackVersions();
+    final core = versions['prd-core']!;
+    final tech = versions['software-tech']!;
+    final skills = versions['agent-skills']!;
+    final marketing = versions['marketing']!;
+
+    Future<Directory> project(String config) =>
+        writeTree({_configPath: config});
+
+    final skillsConfig = shippedPinsConfig([
+      'agent-skills',
+      'prd-core',
+      'software-tech',
+    ]);
+
+    test('a removed pin leaves the config as it was but the removed block map '
+        'line', () async {
+      final root = await project(
+        '${_groupsBlock}packs:\n  prd-core: $core\n'
+        '  # above\n\n  agent-skills: $skills # note\n\n  # below\n'
+        '  software-tech: $tech\n',
+      );
+
+      final plan = _planRemoving(root, const ['agent-skills']);
+
+      expect(
+        _configWrittenBy(plan),
+        '${_groupsBlock}packs:\n  prd-core: $core\n'
+        '  # above\n\n\n  # below\n  software-tech: $tech\n',
+      );
+    });
+
+    test('a block map entry on the last line with no newline takes the newline '
+        'before it', () {
+      expect(
+        withPinsRemoved('packs:\n  prd-core: $core\n  agent-skills: $skills', [
+          'agent-skills',
+        ]),
+        'packs:\n  prd-core: $core',
+      );
+      expect(
+        withPinsRemoved('packs:\n  agent-skills: $skills\n  prd-core: $core', [
+          'agent-skills',
+        ]),
+        'packs:\n  prd-core: $core',
+      );
+    });
+
+    group('a removed pin drops its flow map entry', () {
+      for (final (:label, :config, :expected) in [
+        (
+          label: 'first',
+          config:
+              'packs: {agent-skills: $skills, prd-core: $core, '
+              'software-tech: $tech}\n',
+          expected: 'packs: {prd-core: $core, software-tech: $tech}\n',
+        ),
+        (
+          label: 'middle',
+          config:
+              'packs: {prd-core: $core, agent-skills: $skills, '
+              'software-tech: $tech}\n',
+          expected: 'packs: {prd-core: $core, software-tech: $tech}\n',
+        ),
+        (
+          label: 'last',
+          config:
+              'packs: {prd-core: $core, software-tech: $tech, '
+              'agent-skills: $skills}\n',
+          expected: 'packs: {prd-core: $core, software-tech: $tech}\n',
+        ),
+      ]) {
+        test(label, () async {
+          final root = await project('$_groupsBlock$config');
+
+          final plan = _planRemoving(root, const ['agent-skills']);
+
+          final written = _configWrittenBy(plan);
+          expect(written, '$_groupsBlock$expected');
+          final packs = (loadYaml(written) as YamlMap)['packs'] as YamlMap;
+          expect(packs.keys, ['prd-core', 'software-tech']);
+        });
+      }
+    });
+
+    group('a removed pin keeps every other byte of the config', () {
+      for (final (:label, :config, :removes, :adds, :expected) in [
+        (
+          label: 'CRLF line endings',
+          config:
+              '${_groupsCrlf}packs:\r\n  prd-core: $core\r\n'
+              '  agent-skills: $skills\r\n  software-tech: $tech\r\n'
+              'verification_coverage: false\r\n',
+          removes: const ['agent-skills'],
+          adds: const <String>[],
+          expected:
+              '${_groupsCrlf}packs:\r\n  prd-core: $core\r\n'
+              '  software-tech: $tech\r\nverification_coverage: false\r\n',
+        ),
+        (
+          label: 'a four-space indent',
+          config:
+              '${_groupsBlock}packs:\n    prd-core: $core\n'
+              '    agent-skills: $skills\n    software-tech: $tech\n',
+          removes: const ['agent-skills'],
+          adds: const <String>[],
+          expected:
+              '${_groupsBlock}packs:\n    prd-core: $core\n'
+              '    software-tech: $tech\n',
+        ),
+        (
+          label: 'a quoted key',
+          config:
+              '${_groupsBlock}packs:\n  prd-core: $core\n'
+              '  "agent-skills": $skills\n  software-tech: $tech\n',
+          removes: const ['agent-skills'],
+          adds: const <String>[],
+          expected:
+              '${_groupsBlock}packs:\n  prd-core: $core\n'
+              '  software-tech: $tech\n',
+        ),
+        (
+          label: 'two removes in one text',
+          config:
+              '${_groupsBlock}packs:\n  prd-core: $core\n'
+              '  agent-skills: $skills\n  marketing: $marketing\n'
+              '  software-tech: $tech\n',
+          removes: const ['agent-skills', 'marketing'],
+          adds: const <String>[],
+          expected:
+              '${_groupsBlock}packs:\n  prd-core: $core\n'
+              '  software-tech: $tech\n',
+        ),
+        (
+          label: 'an add and a remove in one written config',
+          config:
+              '${_groupsBlock}packs:\n  prd-core: $core\n'
+              '  agent-skills: $skills\n  software-tech: $tech\n',
+          removes: const ['agent-skills'],
+          adds: const ['marketing'],
+          expected:
+              '${_groupsBlock}packs:\n  prd-core: $core\n'
+              '  software-tech: $tech\n  marketing: $marketing\n',
+        ),
+      ]) {
+        test(label, () async {
+          final root = await project(config);
+
+          final plan = _planRemoving(root, removes, adds: adds);
+
+          expect(_configWrittenBy(plan), expected);
+        });
+      }
+    });
+
+    test('a packs form the remove cannot write refuses unknown_value at '
+        'packs', () async {
+      final root = await project(
+        'packs: {\n  prd-core: $core,\n  agent-skills: $skills,\n'
+        '  software-tech: $tech\n}\n',
+      );
+
+      expect(
+        () => _planRemoving(root, const ['agent-skills']),
+        throwsA(
+          isA<TemplateFault>()
+              .having((f) => f.code, 'code', FaultCode.unknownValue)
+              .having((f) => f.file, 'file', _configPath)
+              .having((f) => f.key, 'key', 'packs')
+              .having(
+                (f) => f.message,
+                'message',
+                'migrate --remove drops a pin from a packs block map or a '
+                    'one-line flow map; remove the pin by hand',
+              ),
+        ),
+      );
+    });
+
+    test('an add and a remove over a packs form neither writes print the '
+        "add's unknown_value message", () async {
+      final root = await project(
+        'packs: {\n  prd-core: $core,\n  agent-skills: $skills,\n'
+        '  software-tech: $tech\n}\n',
+      );
+
+      expect(
+        () => _planRemoving(
+          root,
+          const ['agent-skills'],
+          adds: const ['marketing'],
+        ),
+        throwsA(
+          isA<TemplateFault>()
+              .having((f) => f.code, 'code', FaultCode.unknownValue)
+              .having(
+                (f) => f.message,
+                'message',
+                'migrate --add writes a packs block map or a one-line flow '
+                    'map; add the pin by hand',
+              ),
+        ),
+      );
+    });
+
+    test('the plan prints the removed pin line and header, and lists '
+        'removedPins', () async {
+      final root = await project(skillsConfig);
+
+      final plan = _planRemoving(root, const ['agent-skills']);
+
+      expect(plan.header, 'pack upgrade: agent-skills $skills (removed)');
+      expect(
+        plan.toText(),
+        contains('  $_configPath: agent-skills $skills (removed)\n'),
+      );
+      expect(plan.toText(), isNot(contains('pins unchanged')));
+      expect(plan.lists.toJson()['removedPins'], [
+        {'pack': 'agent-skills', 'version': skills},
+      ]);
+    });
+
+    test('a run with no remove holds no removedPins key', () async {
+      final root = await project(shippedPinsConfig());
+
+      expect(_planAt(root).lists.toJson(), isNot(contains('removedPins')));
+    });
+
+    test('an add and a remove in one run print the added line, then the '
+        'removed line, then the upgraded line', () async {
+      final fixture = await _fixture(docs: const {}, overrides: const {});
+      File('${fixture.project.path}/$_configPath')
+          .writeAsStringSync('$skillsConfig  acme: 1.0.0\n');
+
+      final plan = _planRemoving(
+        fixture.project,
+        const ['agent-skills'],
+        adds: const ['marketing'],
+        home: fixture.home,
+      );
+
+      expect(
+        plan.toText(),
+        contains(
+          '  $_configPath: marketing $marketing (added)\n'
+          '  $_configPath: agent-skills $skills (removed)\n'
+          '  $_configPath: acme 1.2.0\n',
+        ),
+      );
+      expect(
+        plan.header,
+        'pack upgrade: marketing $marketing (added), agent-skills $skills '
+        '(removed), acme 1.0.0 -> 1.2.0',
+      );
+    });
+
+    test("a layer that writes id, path, and description on a removed pack's "
+        'type refuses override_dangling', () async {
+      final root = await writeTree({
+        _configPath: skillsConfig,
+        '.specstone/templates/agent.yaml':
+            'id: agent\ndescription: Mine.\npath: specs/agents/{slug}.md\n',
+      });
+
+      expect(
+        () => _planRemoving(root, const ['agent-skills']),
+        throwsA(
+          isA<MigrateFault>()
+              .having((f) => f.code, 'code', MigrateFaultCode.overrideDangling)
+              .having((f) => f.file, 'file', '.specstone/templates/agent.yaml'),
+        ),
+      );
+    });
+
+    test('a removed personal pack whose folder is gone leaves a path: layer on '
+        'its type as a project doc type', () async {
+      final root = await writeTree({
+        _configPath: '$skillsConfig  acme: 1.0.0\n',
+        '.specstone/templates/runbook.yaml':
+            'id: runbook\ndescription: Mine.\n'
+            'path: prds/runbooks/{slug}/RUNBOOK.md\n',
+      });
+
+      final plan = _planRemoving(root, const [
+        'acme',
+      ], home: await writeTree(const {}));
+
+      expect(plan.toText(), contains('acme 1.0.0 (removed)'));
+    });
+
+    test('a removed personal pack plans no step line', () async {
+      final fixture = await _fixture(docs: const {}, overrides: const {});
+
+      final plan = _planRemoving(fixture.project, const [
+        'acme',
+      ], home: fixture.home);
+
+      expect(plan.lists.steps, isEmpty);
+      expect(plan.toText(), isNot(contains('rename_section')));
+      expect(plan.toText(), contains('(removed)'));
+    });
+
+    test('a remove beside a pin one release behind plans the removed line and '
+        'the upgraded line', () async {
+      final parts = core.split('.');
+      final ahead = '${parts[0]}.${int.parse(parts[1]) + 1}.0';
+      final root = await project(skillsConfig);
+
+      final plan = _planRemoving(root, const [
+        'agent-skills',
+      ], templates: resolverCarrying({'prd-core': ahead}));
+
+      expect(
+        plan.header,
+        'pack upgrade: agent-skills $skills (removed), prd-core $core -> '
+        '$ahead',
+      );
+      expect(
+        plan.toText(),
+        contains('  $_configPath: agent-skills $skills (removed)\n'),
       );
     });
   });

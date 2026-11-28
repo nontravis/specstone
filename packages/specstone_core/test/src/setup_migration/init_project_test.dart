@@ -13,6 +13,7 @@ import 'package:specstone_core/src/setup_migration/migrate_fault.dart';
 import 'package:specstone_core/src/setup_migration/project_root.dart';
 import 'package:specstone_core/src/templates/project_config.dart';
 import 'package:specstone_core/src/templates/shipped_pack_files.dart';
+import 'package:specstone_core/src/templates/template_fault.dart';
 import 'package:specstone_core/src/templates/template_resolver.dart';
 import 'package:specstone_core/src/version.dart';
 import 'package:test/test.dart';
@@ -45,15 +46,18 @@ const _draftPaths = [
 Future<(int, List<String>)> _run(
   Directory root, {
   List<String>? warnings,
+  List<String> packs = const [],
+  Directory? home,
 }) async {
   final out = StringBuffer();
   final status = await runInit(
     InitRequest(
       workingDirectory: root,
-      homeDirectory: testHome(),
+      homeDirectory: home ?? testHome(),
       templates: TemplateResolver(),
       out: out,
       warn: (warnings ?? <String>[]).add,
+      packs: packs,
     ),
   );
   return (status, out.toString().split('\n')..removeLast());
@@ -83,6 +87,30 @@ String _configLine() {
       'prd-core ${versions['prd-core']}, '
       'software-tech ${versions['software-tech']}';
 }
+
+/// The `created .specstone/config.yaml:` line for [packs], in the order given.
+String _pinsLine(List<String> packs) {
+  final versions = shippedPackVersions();
+  return 'created .specstone/config.yaml: '
+      '${[for (final pack in packs) '$pack ${versions[pack]}'].join(', ')}';
+}
+
+/// The names `packs:` of the config at [root] pins, by name.
+Set<String> _pinned(Directory root) =>
+    ProjectConfig.read(root).pins.keys.toSet();
+
+/// Matches a `pack_not_found` fault for [pack], as the add's row gives it.
+Matcher _packNotFound(String pack) => throwsA(
+  isA<TemplateFault>()
+      .having((f) => f.code, 'code', FaultCode.packNotFound)
+      .having((f) => f.file, 'file', '.specstone/config.yaml')
+      .having((f) => f.key, 'key', 'packs.$pack')
+      .having(
+        (f) => f.message,
+        'message',
+        'no shipped or personal pack named $pack',
+      ),
+);
 
 String _read(Directory root, String relative) =>
     File.fromUri(root.uri.resolve(relative)).readAsStringSync();
@@ -1069,5 +1097,280 @@ void main() {
       Directory('${tree.path}/repo/code/.specstone').existsSync(),
       isFalse,
     );
+  });
+
+  group('init --pack', () {
+    const fiveDrafts = [
+      'created docs/prds/PROJECT.md (draft)',
+      'created docs/prds/GOAL.md (draft)',
+      'created docs/prds/GLOSSARY.md (draft)',
+      'created docs/prds/FEATURES.md (draft)',
+      'created docs/prds/GNFR.md (draft)',
+    ];
+
+    test('init with --pack marketing pins prd-core and marketing and writes 5 '
+        'drafts', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+
+      final (status, lines) = await _run(root, packs: ['marketing']);
+
+      expect(status, 0);
+      expect(_pinned(root), {'prd-core', 'marketing'});
+      expect(
+        File('${root.path}/docs/specs/TECH_STACK.md').existsSync(),
+        isFalse,
+      );
+      expect(
+        Directory('${root.path}/docs/specs/marketing').existsSync(),
+        isFalse,
+      );
+      expect(
+        lines.where((line) => line.endsWith('(draft)')).toList(),
+        fiveDrafts,
+      );
+      expect(lines, contains(_pinsLine(['prd-core', 'marketing'])));
+    });
+
+    test('init with --pack personal-branding pins its base and prints the '
+        'extends line', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+
+      final (_, lines) = await _run(root, packs: ['personal-branding']);
+
+      final pins = ['prd-core', 'marketing', 'personal-branding'];
+      final versions = shippedPackVersions();
+      expect(
+        _read(root, '.specstone/config.yaml'),
+        startsWith(
+          'packs:\n${[for (final p in pins) '  $p: ${versions[p]}\n'].join()}',
+        ),
+      );
+      final config = lines.indexOf(_pinsLine(pins));
+      expect(config, isNonNegative);
+      expect(
+        lines[config + 1],
+        'pinned marketing ${shippedPackVersions()['marketing']}: '
+        'personal-branding extends it',
+      );
+      expect(lines[config + 2], _trustLine);
+    });
+
+    test('init with --pack prd-core pins prd-core alone', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+
+      final (_, lines) = await _run(root, packs: ['prd-core']);
+
+      expect(_pinned(root), {'prd-core'});
+      expect(
+        lines.where((line) => line.endsWith('(draft)')).toList(),
+        fiveDrafts,
+      );
+      expect(lines.where((line) => line.startsWith('pinned ')), isEmpty);
+    });
+
+    test('a repeated --pack and a named prd-core pin once and print no '
+        'extends line', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+
+      final (_, lines) = await _run(
+        root,
+        packs: ['marketing', 'marketing', 'prd-core'],
+      );
+
+      expect(lines, contains(_pinsLine(['prd-core', 'marketing'])));
+      expect(lines.where((line) => line.startsWith('pinned ')), isEmpty);
+    });
+
+    test('init with --pack software-design-system pins software-tech as its '
+        'base and writes six drafts', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+
+      final (_, lines) = await _run(root, packs: ['software-design-system']);
+
+      expect(_pinned(root), {
+        'prd-core',
+        'software-design-system',
+        'software-tech',
+      });
+      expect(lines.where((line) => line.endsWith('(draft)')).toList(), [
+        ...fiveDrafts,
+        'created docs/specs/TECH_STACK.md (draft)',
+      ]);
+      expect(
+        Directory('${root.path}/docs/specs/design_system').existsSync(),
+        isFalse,
+      );
+      expect(
+        lines,
+        contains(
+          'pinned software-tech ${shippedPackVersions()['software-tech']}: '
+          'software-design-system extends it',
+        ),
+      );
+    });
+
+    test('an unknown --pack refuses pack_not_found and leaves the folder as it '
+        'was', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+      final before = _bytesUnder(root);
+
+      await expectLater(
+        () => _run(root, packs: ['marketing', 'nope']),
+        _packNotFound('nope'),
+      );
+
+      expect(_bytesUnder(root), before);
+    });
+
+    test('a personal pack extending a pack nothing carries refuses '
+        'extends_target_unknown, as migrate --add does', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+      final home = await writeTree({
+        '.specstone/packs/acme/pack.yaml':
+            'name: acme\nversion: 1.0.0\nextends: ghost\n',
+      });
+      final before = _bytesUnder(root);
+
+      await expectLater(
+        () => _run(root, packs: ['acme'], home: home),
+        throwsA(
+          isA<TemplateFault>()
+              .having((f) => f.code, 'code', FaultCode.extendsTargetUnknown)
+              .having(
+                (f) => f.file,
+                'file',
+                '~/.specstone/packs/acme/pack.yaml',
+              )
+              .having((f) => f.key, 'key', 'extends'),
+        ),
+      );
+
+      expect(_bytesUnder(root), before);
+    });
+
+    test('a personal chain pins each base, and the extender is the pack that '
+        'reaches it', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+      final home = await writeTree({
+        '.specstone/packs/a/pack.yaml': 'name: a\nversion: 1.0.0\nextends: b\n',
+        '.specstone/packs/b/pack.yaml':
+            'name: b\nversion: 2.0.0\nextends: marketing\n',
+      });
+
+      final (_, lines) = await _run(root, packs: ['a'], home: home);
+
+      expect(_pinned(root), {'prd-core', 'a', 'b', 'marketing'});
+      expect(lines.where((line) => line.startsWith('pinned ')).toList(), [
+        'pinned b 2.0.0: a extends it',
+        'pinned marketing ${shippedPackVersions()['marketing']}: b extends it',
+      ]);
+    });
+
+    test(
+      'two unknown --pack names refuse the first miss in name order',
+      () async {
+        final root = await writeTree({'keep.txt': 'x\n'});
+
+        await expectLater(
+          () => _run(root, packs: ['zed', 'nope']),
+          _packNotFound('nope'),
+        );
+      },
+    );
+
+    test('a folder holding the config refuses config_exists before an unknown '
+        '--pack', () async {
+      final root = await writeTree({
+        '.specstone/config.yaml': shippedPinsConfig(),
+      });
+
+      await expectLater(
+        () => _run(root, packs: ['nope']),
+        throwsA(
+          isA<MigrateFault>().having(
+            (f) => f.code,
+            'code',
+            MigrateFaultCode.configExists,
+          ),
+        ),
+      );
+    });
+
+    group('through an untrusted docs link', () {
+      final skipped = Platform.isWindows
+          ? 'a link needs a privilege on Windows'
+          : null;
+
+      Future<Directory> clone() async {
+        final base = Directory(
+          (await writeTree({
+            'victim/docs/prds/keep.md': '# Keep\n',
+            'clone/keep.txt': '',
+          })).resolveSymbolicLinksSync(),
+        );
+        createRelativeLink('${base.path}/clone/docs', '../victim/docs');
+        return Directory('${base.path}/clone');
+      }
+
+      test(
+        'an unknown --pack refuses pack_not_found, not output_not_writable',
+        () async {
+          final code = await clone();
+
+          await expectLater(
+            () => _run(code, packs: ['nope']),
+            _packNotFound('nope'),
+          );
+        },
+        skip: skipped,
+      );
+
+      test('a broken personal doc type file refuses with its load fault, not '
+          'output_not_writable', () async {
+        final code = await clone();
+        final home = await writeTree({
+          '.specstone/packs/acme/pack.yaml':
+              'name: acme\nversion: 1.0.0\nextends: prd-core\n',
+          '.specstone/packs/acme/runbook.yaml': 'id: runbook\nbogus_key: 1\n',
+        });
+
+        await expectLater(
+          () => _run(code, packs: ['acme'], home: home),
+          throwsA(
+            isA<TemplateFault>().having(
+              (f) => f.code,
+              'code',
+              FaultCode.unknownKey,
+            ),
+          ),
+        );
+        expect(
+          File('${code.path}/.specstone/config.yaml').existsSync(),
+          isFalse,
+        );
+      }, skip: skipped);
+    });
+
+    test('a personal pack with an invalid version refuses with its load '
+        'fault', () async {
+      final root = await writeTree({'keep.txt': 'x\n'});
+      final home = await writeTree({
+        '.specstone/packs/acme/pack.yaml': 'name: acme\nversion: 1.0\n',
+      });
+      final before = _bytesUnder(root);
+
+      await expectLater(
+        () => _run(root, packs: ['acme'], home: home),
+        throwsA(
+          isA<TemplateFault>().having(
+            (f) => f.code,
+            'code',
+            FaultCode.packVersionInvalid,
+          ),
+        ),
+      );
+
+      expect(_bytesUnder(root), before);
+    });
   });
 }

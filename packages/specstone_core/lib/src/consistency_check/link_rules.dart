@@ -10,6 +10,9 @@ import 'package:specstone_core/src/doc_model/doc_link.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart';
 import 'package:specstone_core/src/doc_model/reference_grammar.dart'
     show acceptanceSectionId, readDocAddress;
+import 'package:specstone_core/src/index_query/cite_resolution.dart'
+    show IndexCiteTree;
+import 'package:specstone_core/src/index_query/doc_address_href.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/doc_mentions.dart'
     show pathsWrittenIn;
@@ -67,6 +70,7 @@ Iterable<Finding> checkDocLinks(CheckContext context, IndexedDoc doc) sync* {
   yield* _missingAnchors(context, doc);
   yield* _missingItems(context, doc);
   yield* _staleLinkTexts(context, doc);
+  yield* _docAddressLinks(context, doc);
   yield* _selfLinks(context, doc);
   yield* _missingFileLinks(context, doc);
   yield* _outsideLinks(context, doc);
@@ -352,6 +356,78 @@ Iterable<Finding> _staleLinkTexts(CheckContext context, IndexedDoc doc) sync* {
   }
 }
 
+/// The tree each check run resolves doc address links against, built once per
+/// run.
+final _addressTrees = Expando<IndexCiteTree>();
+
+/// Returns whether the target [place] shows reads as an address of the merged
+/// set, so only `link_doc_address` reads it.
+bool _isAddressLink(CheckContext context, LinkPlace place) =>
+    docAddressHrefOf(place.shown, context.index.set) != null;
+
+/// Yields a finding per link of [doc] whose target reads as a doc address of
+/// the merged set, the underscore-id form, which opens no scheme, included.
+///
+/// The fix is the relative path of the one doc the address names, its `#key`
+/// as that section's heading anchor; an address that names no doc or two or
+/// more gives none.
+Iterable<Finding> _docAddressLinks(CheckContext context, IndexedDoc doc) sync* {
+  final facts = context.contentOf(doc).lineFacts;
+  final places = [
+    for (final place in facts.addressLinks)
+      if (_isAddressLink(context, place)) place,
+    for (final place in facts.fileLinks)
+      if (_isAddressLink(context, place)) place,
+  ];
+  if (places.isEmpty) return;
+  final tree = _addressTrees[context] ??= IndexCiteTree(
+    context.index,
+    contentOf: context.contentOf,
+  );
+  for (final place in places) {
+    final address = docAddressHrefOf(place.shown, context.index.set)!;
+    final what = 'link target ${place.shown} is a doc address';
+    final (message, keys) = switch (fixOfAddressHref(
+      tree,
+      doc.docPath,
+      address,
+    )) {
+      AddressHrefPath(:final path, missingKey: final key?) => (
+        '$what, which opens nothing, and the doc it names holds no section '
+            '$key; write $path',
+        <String, Object>{'fix': path},
+      ),
+      AddressHrefPath(:final path) => (
+        '$what, which opens nothing; write $path',
+        <String, Object>{'fix': path},
+      ),
+      AddressHrefAmbiguous(:final docPaths) => () {
+        final targetPaths = docPaths.map(projectPathOfDocPath).toList();
+        return (
+          '$what that names ${countWord(docPaths.length)} docs: '
+              '${targetPaths.join(', ')}; write a link to the one it means',
+          <String, Object>{'targetPaths': targetPaths},
+        );
+      }(),
+      AddressHrefSelf() => (
+        '$what that names the doc that holds it',
+        const <String, Object>{},
+      ),
+      AddressHrefUnresolved() => (
+        '$what that names no doc',
+        const <String, Object>{},
+      ),
+    };
+    yield context.finding(
+      doc,
+      FindingKind.linkDocAddress,
+      line: place.line,
+      message: message,
+      keys: {'value': place.shown, ...keys},
+    );
+  }
+}
+
 /// Yields a finding per link of [doc] to [doc] itself with no `#`; a `#`
 /// alone names the doc's top.
 Iterable<Finding> _selfLinks(CheckContext context, IndexedDoc doc) sync* {
@@ -405,6 +481,7 @@ Iterable<Finding> _missingFileLinks(
   final separator = Platform.pathSeparator;
   final base = isRecordsDocPath(doc.docPath) ? '' : docsFolderName;
   for (final place in context.linesOf(doc).fileLinks) {
+    if (_isAddressLink(context, place)) continue;
     if (_isOutsideFileLink(context, doc, place.target)) continue;
     final names = place.target.split('/');
     final onDisk = [
@@ -455,6 +532,7 @@ Iterable<Finding> _outsideLinks(CheckContext context, IndexedDoc doc) sync* {
     );
   }
   for (final place in lines.fileLinks) {
+    if (_isAddressLink(context, place)) continue;
     yield* _outsideFinding(
       context,
       doc,

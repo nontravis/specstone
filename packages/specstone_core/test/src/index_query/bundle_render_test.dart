@@ -4275,6 +4275,103 @@ void main() {
       expect(first, lessThan(printed.indexOf('specs/agents/reviewer.md')));
       expect(printed[first + 1], cartFeature);
     });
+
+    /// The layer of `kit`, `kit_group`, and `kit_part`, the part joining in
+    /// [partModes].
+    Map<String, String> kitLayer(String partModes) => {
+      '.specstone/templates/kit.yaml':
+          'id: kit\ndescription: A kit.\npath: specs/kits/{slug}/KIT.md\n'
+          'sections:\n  - id: purpose\n    header: Purpose\n'
+          '    summary: true\n    description: What the kit is.\n',
+      '.specstone/templates/kit_group.yaml':
+          'id: kit_group\ndescription: A kit group.\nparent: kit\n'
+          'path: specs/kits/{slug}/{slug}/GROUP.md\n'
+          'sections:\n  - id: purpose\n    header: Purpose\n'
+          '    summary: true\n    description: What the group is.\n'
+          '  - id: notes\n    header: Notes\n    query: true\n'
+          '    description: Notes.\n',
+      '.specstone/templates/kit_part.yaml':
+          'id: kit_part\ndescription: A kit part.\nparent: kit_group\n'
+          'path: specs/kits/{slug}/{slug}/{slug}.md\n'
+          'fields:\n  - id: feature\n    type: doc_ref\n'
+          '    doc_types: [feature]\n    bundle_with: $partModes\n'
+          'sections:\n  - id: purpose\n    header: Purpose\n'
+          '    summary: true\n    description: What the part is.\n',
+    };
+
+    Map<String, String> kitDocs() => {
+      'docs/specs/kits/k/KIT.md': '# Kit\n\n## Purpose\n\nShares tokens.\n',
+      for (final group in ['g1', 'g2']) ...{
+        'docs/specs/kits/k/$group/GROUP.md':
+            '# Group $group\n\n## Purpose\n\nGroups $group.\n\n'
+            '## Notes\n\nA note of $group.\n',
+        'docs/specs/kits/k/$group/p${group.substring(1)}.md':
+            '---\nfeature: shop/cart\n---\n\n# Part\n\n'
+            '## Purpose\n\nPart of $group.\n',
+      },
+    };
+
+    test(
+      'the docs above two joined parts print as summaries ahead of the first '
+      'part each holds, the kit ahead of its groups',
+      () async {
+        final i = await _holderIndex({
+          ...kitLayer('[design, implement]'),
+          ...kitDocs(),
+        });
+        final answer = answerFor(i, [
+          'shop/cart/add_item',
+        ], BundleMode.implement);
+        final printed = _printedDocs(answer);
+        final cart = i
+            .subtreeOf(i.at(cartFeature)!)
+            .map((d) => d.docPath)
+            .toSet();
+        final lastCart = printed.lastIndexWhere(cart.contains);
+        expect(printed.sublist(lastCart + 1, lastCart + 6), [
+          'specs/kits/k/KIT.md',
+          'specs/kits/k/g1/GROUP.md',
+          'specs/kits/k/g1/p1.md',
+          'specs/kits/k/g2/GROUP.md',
+          'specs/kits/k/g2/p2.md',
+        ]);
+        final summaries = {
+          for (final entry in answer.entries)
+            if (entry.kind == BundleEntryKind.doc && entry.summary)
+              entry.doc.docPath,
+        };
+        expect(summaries, {
+          'specs/kits/k/KIT.md',
+          'specs/kits/k/g1/GROUP.md',
+          'specs/kits/k/g2/GROUP.md',
+        });
+        for (final path in summaries) {
+          final line = namingLine(i.at(path)!, summary: true);
+          expect(line, endsWith(' · summary <=='));
+          expect(answer.text, contains(line));
+        }
+      },
+    );
+
+    test('a group above a part joined in a query bundle prints its summary '
+        'sections and none of its query sections', () async {
+      final i = await _holderIndex({...kitLayer('[query]'), ...kitDocs()});
+      final text = answerFor(i, ['shop/cart/add_item'], BundleMode.query).text;
+      for (final group in ['g1', 'g2']) {
+        final naming = namingLine(
+          i.at('specs/kits/k/$group/GROUP.md')!,
+          summary: true,
+        );
+        expect(
+          text,
+          contains(
+            '$naming\n# Group $group\n\n## Purpose {#purpose}\n\n'
+            'Groups $group.',
+          ),
+        );
+      }
+      expect(text, isNot(contains('## Notes')));
+    });
   });
   group('the read-first fill', () {
     const limit = readRangeTokenLimit;

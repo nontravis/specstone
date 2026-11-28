@@ -283,14 +283,21 @@ ContextAnswer _answerContext(
   final ordered = bundle.printOrder(index);
   final summaryOnly = bundle.summaryOnly;
   bool inSummary(IndexedDoc doc) => summaryOnly.contains(doc.docPath);
-  final wholePaths = _wholePathsOf(ordered, bundle);
+  final wholePaths = _wholePathsOf(ordered, bundle, summaryOnly);
   final ancestors = _ancestorSpecsOf(index, bundle, splits: splits);
   final citedBy = bundle.mode == BundleMode.design
       ? _citedByOf(index, bundle, ancestors, splits: splits)
       : null;
   final docPrints = [
     for (final doc in ordered)
-      _docPrintOf(index, bundle, doc, wholePaths, citedBy: citedBy),
+      _docPrintOf(
+        index,
+        bundle,
+        doc,
+        wholePaths,
+        summaryOnly,
+        citedBy: citedBy,
+      ),
   ];
   final docBlocks = [for (final print in docPrints) print.text];
   final patternParts = featurePatternParts(index, bundle, ordered);
@@ -322,6 +329,7 @@ ContextAnswer _answerContext(
               bundle,
               ordered[doc],
               wholePaths,
+              summaryOnly,
               citedBy: null,
               part: part,
             ),
@@ -462,11 +470,12 @@ DocPrint _docPrintOf(
   DocIndex index,
   Bundle bundle,
   IndexedDoc doc,
-  Set<String> wholePaths, {
+  Set<String> wholePaths,
+  Set<String> summaryOnly, {
   required CitedByIndex? citedBy,
   _MatrixPart part = _MatrixPart.whole,
 }) {
-  final summary = bundle.summaryOnly.contains(doc.docPath);
+  final summary = summaryOnly.contains(doc.docPath);
   final imported = bundle.isImported(doc);
   final isTarget = bundle.targetPaths.contains(doc.docPath);
   final matrixCut = _matrixCutOf(index, doc, bundle.mode, wholePaths);
@@ -602,7 +611,8 @@ List<_Piece> _readFirstPieces(
   required _Kept kept,
 }) {
   final ordered = bundle.printOrder(index);
-  final wholePaths = _wholePathsOf(ordered, bundle);
+  final summaryOnly = bundle.summaryOnly;
+  final wholePaths = _wholePathsOf(ordered, bundle, summaryOnly);
   final patternParts = featurePatternParts(index, bundle, ordered);
   return [
     ..._docSidePieces(
@@ -627,6 +637,7 @@ List<_Piece> _readFirstPieces(
           bundle,
           ordered[doc],
           wholePaths,
+          summaryOnly,
           citedBy: null,
           part: part,
         );
@@ -801,7 +812,9 @@ List<_Piece> _docSidePieces(
     final picked = ordered[doc];
     final summary = summaryOnly.contains(picked.docPath);
     final imported = bundle.isImported(picked);
-    final docTier = summary || ancestors.holds(picked)
+    final docTier =
+        (summary && !bundle.joinedAbovePaths.contains(picked.docPath)) ||
+            ancestors.holds(picked)
         ? null
         : _docTierOf(index, bundle, picked);
     // A stub is one fixed line: it stays in the file its tier gives, so the
@@ -816,7 +829,13 @@ List<_Piece> _docSidePieces(
     final holdsMatrix =
         splits &&
         tier != null &&
-        _holdsMatrixPart(index, bundle, picked, imported: imported);
+        _holdsMatrixPart(
+          index,
+          bundle,
+          picked,
+          summaryOnly,
+          imported: imported,
+        );
     final print = printOf(
       doc,
       holdsMatrix ? _MatrixPart.without : _MatrixPart.whole,
@@ -861,9 +880,10 @@ List<_Piece> _docSidePieces(
   return pieces;
 }
 
-/// Returns the fill tier of [doc], a doc [bundle] prints whole: must for a
-/// doc of a target subtree or a chain doc above one, null for a `bundle:`
-/// join of the refs file, else the tier of its join or kind.
+/// Returns the fill tier of [doc], a doc [bundle] prints whole or a summary
+/// doc above a joined holder: must for a doc of a target subtree or a chain doc
+/// above one, null for a `bundle:` join of the refs file, else the tier of its
+/// join or kind.
 int? _docTierOf(DocIndex index, Bundle bundle, IndexedDoc doc) {
   final path = doc.docPath;
   if (bundle.targetSubtreePaths.contains(path) ||
@@ -871,7 +891,10 @@ int? _docTierOf(DocIndex index, Bundle bundle, IndexedDoc doc) {
     return _mustTier;
   }
   if (bundle.joinsRefs(index, doc)) return null;
-  if (bundle.linkedDocs.containsKey(path)) return _linkedDocTier;
+  if (bundle.linkedDocs.containsKey(path) ||
+      bundle.joinedAbovePaths.contains(path)) {
+    return _linkedDocTier;
+  }
   if (bundle.joinedPaths.contains(path)) return _joinedDocTier;
   if (index.typeOf(doc)?.isRecordType ?? false) return _recordTier;
   return _wholeDocTier;
@@ -1378,7 +1401,6 @@ DocPrint _docBlock(
       doc,
       content,
       docType,
-      mode,
       citedBy,
       keyHeadings: true,
     ).afterLine(namingLine(doc, summary: true));
@@ -1435,13 +1457,14 @@ DocPrint _docBlock(
 bool _holdsMatrixPart(
   DocIndex index,
   Bundle bundle,
-  IndexedDoc doc, {
+  IndexedDoc doc,
+  Set<String> summaryOnly, {
   required bool imported,
 }) {
   final docType = index.typeOf(doc);
   if (imported ||
       bundle.mode != BundleMode.design ||
-      bundle.summaryOnly.contains(doc.docPath) ||
+      summaryOnly.contains(doc.docPath) ||
       docType == null) {
     return false;
   }
@@ -1467,11 +1490,15 @@ Set<int> _matrixCutOf(
     : matrixLinesOutOfScope(index, doc, wholePaths);
 
 /// Returns the DocPaths of the docs of [ordered] a bundle prints whole: all
-/// but the ones in [Bundle.summaryOnly] and the imported ones, which print as
+/// but the ones in [summaryOnly] and the imported ones, which print as
 /// a stub.
-Set<String> _wholePathsOf(List<IndexedDoc> ordered, Bundle bundle) => {
+Set<String> _wholePathsOf(
+  List<IndexedDoc> ordered,
+  Bundle bundle,
+  Set<String> summaryOnly,
+) => {
   for (final doc in ordered)
-    if (!bundle.summaryOnly.contains(doc.docPath) && !bundle.isImported(doc))
+    if (!summaryOnly.contains(doc.docPath) && !bundle.isImported(doc))
       doc.docPath,
 };
 

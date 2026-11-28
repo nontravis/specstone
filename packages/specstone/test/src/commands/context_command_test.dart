@@ -2880,6 +2880,46 @@ void main() {
     expect(at, isNonNegative);
     expect(naming[at + 1], startsWith('==> login (feature)'));
   });
+  test('an implement context of a story prints the holder whose bundle_with lists implement', () async {
+    final project = await writeReadProject(
+      extra: {
+        '.specstone/config.yaml': skillPinsConfig(),
+        '.specstone/templates/agent.yaml':
+            'fields:\n  - id: about\n    type: doc_ref\n'
+            '    bundle_with: [design, implement]\n    doc_types:\n'
+            '      - feature\n',
+        'docs/specs/agents/reviewer.md':
+            '---\nabout:\n  - login\n---\n\n'
+            '# reviewer\n\n## Role\n\nReviews a diff.\n',
+      },
+    );
+    final run = readRunner(project);
+    expect(
+      await run.runner.run([
+        'context',
+        'login/email_login',
+        '--for',
+        'implement',
+      ]),
+      0,
+      reason: run.err.toString(),
+    );
+    final lines = run.out.toString().split('\n');
+    final reviewerAt = lines.indexWhere(
+      (l) => l.startsWith('==> reviewer (agent)'),
+    );
+    expect(reviewerAt, isNonNegative);
+    final loginAts = [
+      for (final (at, line) in lines.indexed)
+        if (line.startsWith('==> login')) at,
+    ];
+    expect(loginAts, isNotEmpty);
+    expect(loginAts.every((at) => at < reviewerAt), isTrue);
+    expect(
+      lines.indexWhere((l) => l.startsWith('==> bundle: ')),
+      greaterThan(reviewerAt),
+    );
+  });
 
   group('context --groups', () {
     const first = 'login/email_login';

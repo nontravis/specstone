@@ -53,9 +53,19 @@ tests under `packages/specstone_core/test/packs/<name>/` and, where it fits, an 
 
 ## Examples
 
-A change that bumps a pack version runs `specstone migrate` in every `examples/*/project/` folder in the same change.
-Check them all with a CLI built from your checkout (the script needs `jq`):
+Each `examples/*/project/` is a real Specstone project and keeps the agent files `specstone migrate` writes. A change
+that bumps a pack version, or edits `packages/specstone_core/assets/agent/`, runs `specstone migrate` in every
+`examples/*/project/` folder in the same change.
+
+Build the CLI for that migrate, and for the check, from your checkout the way CI does:
 
 ```sh
-tool/check_examples.sh <path to the specstone binary>
+cd packages/specstone && dart build cli -t bin/specstone.dart -o <build folder>
+```
+
+Never migrate an example with a dev build from `tool/install_local.dart`: it stamps a higher Version than
+`version.dart` holds, and the CLI CI builds then refuses the example. Check them all (the script needs `jq`):
+
+```sh
+tool/check_examples.sh <build folder>/bundle/bin/specstone
 ```

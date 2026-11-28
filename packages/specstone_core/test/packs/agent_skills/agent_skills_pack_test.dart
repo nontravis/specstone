@@ -238,7 +238,7 @@ void main() {
       final set = await resolveAgentSkills();
       for (final type in ['skill', 'agent']) {
         final feature = fieldOf(prdCoreDocType(set, type), 'feature');
-        expect(feature.bundleWith, isTrue, reason: type);
+        expect(feature.bundleWith?.toJson(), isTrue, reason: type);
         expect(fieldOf(prdCoreDocType(set, type), 'covers').bundleWith, isNull);
       }
     });

@@ -90,7 +90,6 @@ DocPrint summaryPrintOf(
   IndexedDoc doc,
   DocContent content,
   MergedDocType? docType,
-  BundleMode mode,
   CitedByIndex? citedBy, {
   required bool keyHeadings,
 }) {
@@ -102,7 +101,7 @@ DocPrint summaryPrintOf(
   final cited = <CitedItem>[?docEntry];
   final sections = <SectionLine>[];
   var line = docLines.length + lineAfterBlocks(blocks);
-  for (final section in summarySectionsOf(content, docType, mode)) {
+  for (final section in summarySectionsOf(content, docType)) {
     final print = sectionPrintOf(
       doc,
       content,
@@ -178,10 +177,11 @@ SectionPrint sectionPrintOf(
 
 /// Returns the kept sections of a summary doc whose merged section is a
 /// summary section or sets `summary_rows`, in section order.
+///
+/// No mode cuts them: a `query` bundle's summary doc prints each of them too.
 List<IndexedSection> summarySectionsOf(
   DocContent content,
   MergedDocType? docType,
-  BundleMode mode,
 ) {
   final summaryIds = {
     for (final section in docType?.sections ?? const <MergedSection>[])
@@ -189,7 +189,7 @@ List<IndexedSection> summarySectionsOf(
         section.id,
   };
   return [
-    for (final section in keptSectionsOf(content, docType, mode))
+    for (final section in _keptWhere(content, docType, _hasContent))
       if (summaryIds.contains(section.key)) section,
   ];
 }
@@ -298,7 +298,19 @@ List<IndexedSection> keptSectionsOf(
   MergedDocType? docType,
   BundleMode mode, {
   bool isTarget = false,
-}) {
+}) => _keptWhere(
+  content,
+  docType,
+  (section, merged) =>
+      _passesQuery(merged, mode, isTarget: isTarget) &&
+      _hasContent(section, merged),
+);
+
+List<IndexedSection> _keptWhere(
+  DocContent content,
+  MergedDocType? docType,
+  bool Function(IndexedSection section, MergedSection? merged) keeps,
+) {
   final merged = {
     for (final section in docType?.sections ?? const <MergedSection>[])
       section.id: section,
@@ -306,7 +318,7 @@ List<IndexedSection> keptSectionsOf(
   final kept = <IndexedSection>[];
   final undefined = <IndexedSection>[];
   for (final section in content.sections) {
-    if (_kept(section, merged[section.key], mode, isTarget: isTarget)) {
+    if (keeps(section, merged[section.key])) {
       (merged.containsKey(section.key) ? kept : undefined).add(section);
     }
   }
@@ -318,15 +330,16 @@ List<IndexedSection> keptSectionsOf(
   return [...inTemplateOrder, ...undefined];
 }
 
-bool _kept(
-  IndexedSection section,
+/// Whether a bundle of [mode] keeps a section of [merged]: only a query
+/// section stays in `query`, unless [isTarget].
+bool _passesQuery(
   MergedSection? merged,
   BundleMode mode, {
   required bool isTarget,
-}) {
-  if (mode == BundleMode.query && !isTarget && merged?.query != true) {
-    return false;
-  }
+}) => mode != BundleMode.query || isTarget || merged?.query == true;
+
+/// Whether [section] holds more than its template, `N/A`, or nothing.
+bool _hasContent(IndexedSection section, MergedSection? merged) {
   final body = _commentFreeOf(section).trim();
   if (merged != null && body == _cleanTemplateOf(merged)) return false;
   return _isNotNa(body);

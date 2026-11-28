@@ -82,6 +82,7 @@ void main() {
       'link_target_missing',
       'link_outside_docs',
       'link_text_stale',
+      'link_doc_address',
       'markdown_unparsed',
       'doc_name_unresolved',
       'per_target_reference',

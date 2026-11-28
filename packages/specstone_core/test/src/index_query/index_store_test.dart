@@ -1273,15 +1273,58 @@ void main() {
     });
   });
 
-  test('is at layout 42, and rebuilds an index stamped 41, whose code-file '
-      'rows hold no number label texts', () async {
-    // D8: layout 42 stores each label candidate's text with the mentions.
+  for (final (change, order, kept) in [
+    (
+      'a stored doc left out of the order loses its tree row',
+      ['A.md'],
+      {'A.md'},
+    ),
+    (
+      'an order path no doc holds gains no tree row',
+      ['A.md', 'B.md', 'X.md'],
+      {'A.md', 'B.md'},
+    ),
+  ]) {
+    test('setTree: $change', () async {
+      final r = await root();
+      final store = IndexStore.open(r);
+      addTearDown(store.close);
+      store.write(() {
+        store
+          ..putDoc(parsed('A.md', '# A\n'))
+          ..putDoc(parsed('B.md', '# B\n'))
+          ..setTree(
+            parents: {'B.md': 'A.md'},
+            parentWarnings: const {},
+            order: ['A.md', 'B.md'],
+          );
+      });
+      store.write(
+        () => store.setTree(
+          parents: {'B.md': 'A.md'},
+          parentWarnings: const {},
+          order: order,
+        ),
+      );
+      final raw = sqlite3.open(file(r, indexFilePath).path);
+      addTearDown(raw.close);
+      expect({
+        for (final row in raw.select('SELECT doc_path FROM doc_tree'))
+          row['doc_path'] as String,
+      }, kept);
+    });
+  }
+
+  test('is at layout 44, and rebuilds an index stamped 43, whose line facts '
+      'hold no address links', () async {
+    // Layout 43 keeps the parents and the order in `doc_tree`; layout 44 adds
+    // `address_links` to the line facts.
     final r = await root();
     final store = IndexStore.open(r);
     addTearDown(store.close);
     const stamp = IndexStamp(binaryVersion: specstoneVersion, docTypes: 'x');
     store.write(() => store.reset(stamp));
-    expect(indexLayoutVersion, 42);
+    expect(indexLayoutVersion, 44);
     expect(store.readStamp(), stamp);
     final raw = sqlite3.open(file(r, indexFilePath).path);
     addTearDown(raw.close);
@@ -1302,6 +1345,8 @@ void main() {
       39,
       40,
       41,
+      42,
+      43,
     ]) {
       raw.execute('UPDATE meta SET layout = $layout');
       expect(store.readStamp(), isNull, reason: 'layout $layout');

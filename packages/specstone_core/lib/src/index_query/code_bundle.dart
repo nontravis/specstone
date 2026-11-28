@@ -148,7 +148,7 @@ Bundle pickCodeBundle(
   } else {
     switch (mode) {
       case BundleMode.implement:
-        _addImplement(index, bundle, traced, specMatch);
+        picks.addAll(_addImplement(index, bundle, traced, specMatch));
       case BundleMode.query:
         for (final doc in [...traced, ...specMatch]) {
           picks.add(
@@ -174,6 +174,7 @@ Bundle pickCodeBundle(
   bundle.join(index, noProject: noProject);
   joinLinkedDocs(index, bundle, picks);
   joinNamedBy(index, bundle, projectMatch);
+  joinDocsAbove(index, bundle);
   bundle.markImported(
     importedPaths,
     named: {
@@ -226,19 +227,20 @@ List<IndexedDoc> coveringDocsOf(DocIndex index, CodeLink link) {
 
 /// Adds the implement bundle of each traced doc, its printed story subtree and
 /// the chain above it marked, and each spec folder, its spec match docs
-/// marked.
+/// marked, and returns each traced doc's and spec match doc's own pick.
 ///
 /// With no traced doc, a spec match with a parent adds that parent's bundle,
-/// its chain marked.
-void _addImplement(
+/// its chain marked. A spec match doc's pick takes its nearest nesting doc as
+/// its top and itself as its subtree.
+List<TargetPicks> _addImplement(
   DocIndex index,
   Bundle bundle,
   List<IndexedDoc> traced,
   List<IndexedDoc> specMatch,
 ) {
-  for (final doc in traced) {
-    bundle.addTarget(index, doc, marksTarget: true);
-  }
+  final picks = [
+    for (final doc in traced) bundle.pickTarget(index, doc, forCode: true),
+  ];
   for (final match in specMatch) {
     final parent = index.parentOf(match);
     if (parent != null && traced.isEmpty) {
@@ -251,11 +253,20 @@ void _addImplement(
     }
     for (final doc in _specFolderOf(index, bundle, match)) {
       bundle.docPaths.add(doc.docPath);
-      if (_isSpecMatchDoc(index, doc)) {
-        bundle.targetSubtreePaths.add(doc.docPath);
-      }
+      if (!_isSpecMatchDoc(index, doc)) continue;
+      bundle.targetSubtreePaths.add(doc.docPath);
+      final top = bundle.nestingTopOf(index, doc).docPath;
+      picks.add(
+        TargetPicks(
+          topPath: top,
+          wholePaths: {top, doc.docPath},
+          summaryPaths: const {},
+          subtreePaths: {doc.docPath},
+        ),
+      );
     }
   }
+  return picks;
 }
 
 /// Returns the spec folder [match] gives: its parent's children of no chain

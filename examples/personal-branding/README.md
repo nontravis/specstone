@@ -39,8 +39,8 @@ approved these docs, and the targets in them are examples.
 3. A second session started cold and grounded itself for one story, `real_run_posts/follow_real_run`, with the
    `specstone-read-sdd` skill.
 
-The Specstone project sits in [project/](project/). It ships without agent folders, so `specstone check` there reports
-four "agent files are not offered yet" findings; CI ignores only those.
+The Specstone project sits in [project/](project/). It holds the agent files `specstone migrate` writes, and
+`specstone check` there reports no finding; CI fails when check finds anything or `migrate --dry-run` plans work.
 
 ## Open these first
 

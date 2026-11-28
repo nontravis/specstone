@@ -57,18 +57,24 @@ enum RunKind {
 /// then two or more code targets over a per-target doc at a one-target path
 /// (`treeMovesOf`), then a row the matrix fold pass folds, gives
 /// [RunKind.upgrade], otherwise [RunKind.none].
-/// [homeDirectory] is the personal pack home, or null. With [hasAdds], a
+/// [homeDirectory] is the personal pack home, or null. With [hasPinChanges], a
 /// run that would be [RunKind.none] or [RunKind.upgrade] is [RunKind.upgrade]
-/// whatever the pins and files hold; the refusals above still apply.
+/// whatever the pins and files hold; the refusals above still apply. A pin
+/// [removedPacks] names is never loaded or compared, so a pack whose folder
+/// is gone or does not load can still be removed.
 RunKind chooseRun(
   Directory root, {
   required TemplateResolver templates,
   required Directory? homeDirectory,
-  bool hasAdds = false,
+  bool hasPinChanges = false,
+  List<String> removedPacks = const [],
 }) {
   if (MoveJournal.pendingMigrate(root)) return RunKind.resume;
   final config = ProjectConfig.read(root);
-  final pins = config.pins;
+  final pins = {
+    for (final MapEntry(:key, :value) in config.pins.entries)
+      if (!removedPacks.contains(key)) key: value,
+  };
   final available = templates.availableManifests(
     pins.keys,
     homeDirectory: homeDirectory,
@@ -82,7 +88,7 @@ RunKind chooseRun(
     if (compare < 0) older = true;
   }
   requireAgentFilesNotNewer(config.agentFilesVersion, runningVersion);
-  if (older || hasAdds) return RunKind.upgrade;
+  if (older || hasPinChanges) return RunKind.upgrade;
   if (_hasDocOffLayout(root, templates, homeDirectory)) return RunKind.upgrade;
   if (_hasAgentFileDrift(root, templates, homeDirectory)) {
     return RunKind.upgrade;

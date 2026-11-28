@@ -27,6 +27,7 @@ import 'package:specstone_core/src/setup_migration/skill_agent_files.dart'
     show codexTrustLine, holdsCodexHooks;
 import 'package:specstone_core/src/setup_migration/upgrade_plan.dart';
 import 'package:specstone_core/src/templates/code_point_order.dart';
+import 'package:specstone_core/src/templates/pack_manifest.dart';
 import 'package:specstone_core/src/templates/project_config.dart';
 import 'package:specstone_core/src/templates/template_fault.dart';
 import 'package:specstone_core/src/templates/template_resolver.dart';
@@ -48,6 +49,7 @@ final class MigrateRequest {
     this.asJson = false,
     this.planHash,
     this.addedPacks = const [],
+    this.removedPacks = const [],
     this.runGit = runMigrateGit,
     this.warn = warnOnStderr,
     this.say = warnOnStderr,
@@ -92,6 +94,10 @@ final class MigrateRequest {
   /// reads them deduplicated, in code point order.
   final List<String> addedPacks;
 
+  /// The pack names `--remove` gave, in any order and with repeats; the run
+  /// reads them deduplicated, in code point order.
+  final List<String> removedPacks;
+
   /// Starts `git`; replaced in tests.
   final RunGit runGit;
 
@@ -128,11 +134,15 @@ final class MigrateRequest {
 /// journal the replay would refuse, and refuses `working_tree_dirty` while one
 /// has a step left; a journal with none left goes on to the git checks.
 ///
-/// With [MigrateRequest.addedPacks], the run is an upgrade, and the names are
-/// checked after the run kind and before the trust and git checks: a pending
-/// journal throws [MigrateUsageError], then, per name in
-/// code point order, an already pinned pack throws it and a pack no shipped
-/// pack or home folder carries throws `pack_not_found`.
+/// With [MigrateRequest.addedPacks] or [MigrateRequest.removedPacks], the run
+/// is an upgrade, and the names are checked after the run kind and before the
+/// trust and git checks: a pending journal throws [MigrateUsageError], then a
+/// name both lists give, then, per added name in code point order, an already
+/// pinned pack throws it and a pack no shipped pack or home folder carries
+/// throws `pack_not_found`, then, per removed name, `prd-core`, a pack not
+/// pinned, and a pack a pin left extends throw it. These checks never load a
+/// removed pin; the plan refuses, with [MigrateUsageError] before it prints, a
+/// doc the packs left do not declare (`planUpgradeRun`).
 ///
 /// Throws a `SpecstoneFault` for a run refused by the root, the git checks, or
 /// the plan, before anything prints. In text mode the terminal refusal, the
@@ -176,11 +186,19 @@ Future<int> _migrate(MigrateRequest request) async {
   final trust = _trustOf(root, linkFolder, request);
   requireSpecstoneFolder(root);
   _requirePinsAtFloor(request, root);
-  final added = _sortedUnique(request.addedPacks);
+  final changes = _PackChanges(
+    added: _sortedUnique(request.addedPacks),
+    removed: _sortedUnique(request.removedPacks),
+  );
   if (!MoveJournal.pendingMigrate(root) && MoveJournal.pending(root)) {
     // The name checks come before the replay and the git checks.
-    if (added.isNotEmpty) {
-      _checkAddedPacks(request, root, _chooseRun(request, root, added), added);
+    if (!changes.isEmpty) {
+      _checkPinChanges(
+        request,
+        root,
+        _chooseRun(request, root, changes),
+        changes,
+      );
     }
     final target = _targetOf(root, request, trust)..requireTrusted();
     if (request.dryRun) {
@@ -199,8 +217,8 @@ Future<int> _migrate(MigrateRequest request) async {
     requireGitWorkTree(root, request.runGit);
     if (!request.dryRun) requireCleanWorkTree(root, request.runGit);
   }
-  final kind = _chooseRun(request, root, added);
-  _checkAddedPacks(request, root, kind, added);
+  final kind = _chooseRun(request, root, changes);
+  _checkPinChanges(request, root, kind, changes);
   switch (kind) {
     case RunKind.none:
       _printPlan(request, _nothingToMigrate);
@@ -211,7 +229,7 @@ Future<int> _migrate(MigrateRequest request) async {
         request,
         root,
         linkFolder: linkFolder,
-        added: added,
+        changes: changes,
       );
     case RunKind.resume:
       return await _resume(request, root, trust);
@@ -234,37 +252,65 @@ void _requirePinsAtFloor(MigrateRequest request, Directory root) {
 RunKind _chooseRun(
   MigrateRequest request,
   Directory root,
-  List<String> added,
+  _PackChanges changes,
 ) => chooseRun(
   root,
   templates: request.templates,
   homeDirectory: request.homeDirectory,
-  hasAdds: added.isNotEmpty,
+  hasPinChanges: !changes.isEmpty,
+  removedPacks: changes.removed,
 );
 
 List<String> _sortedUnique(List<String> names) =>
     {...names}.toList()..sort(compareCodePoints);
 
-/// Refuses the [added] names a run cannot take, before any trust or git check.
+/// The names `--add` and `--remove` gave, sorted with no repeat.
+final class _PackChanges {
+  const new({required this.added, required this.removed});
+
+  final List<String> added;
+  final List<String> removed;
+
+  bool get isEmpty => added.isEmpty && removed.isEmpty;
+}
+
+/// Refuses the names of [changes] a run cannot take, before any trust or git
+/// check.
 ///
-/// A [RunKind.resume] [kind] throws [MigrateUsageError]; then, per name, a
-/// pinned pack throws it and a pack that nothing carries throws
-/// `pack_not_found`.
-void _checkAddedPacks(
+/// A [RunKind.resume] [kind] throws [MigrateUsageError]; then a name both
+/// lists give; then the added names, then the removed names, as
+/// [_checkAddedPacks] and [_checkRemovedPacks] give.
+void _checkPinChanges(
   MigrateRequest request,
   Directory root,
   RunKind kind,
-  List<String> added,
+  _PackChanges changes,
 ) {
-  if (added.isEmpty) return;
+  if (changes.isEmpty) return;
   if (kind == RunKind.resume) {
     throw MigrateUsageError(
       'finish the pending migrate run first: run specstone migrate',
     );
   }
-  final pins = ProjectConfig.read(root).pins;
+  for (final name in changes.added) {
+    if (changes.removed.contains(name)) {
+      throw MigrateUsageError('$name is in both --add and --remove');
+    }
+  }
+  final config = ProjectConfig.read(root);
+  _checkAddedPacks(request, config, changes.added);
+  _checkRemovedPacks(request, config, changes);
+}
+
+/// Throws, per [added] name, [MigrateUsageError] for a pinned pack and
+/// `pack_not_found` for a pack that nothing carries.
+void _checkAddedPacks(
+  MigrateRequest request,
+  ProjectConfig config,
+  List<String> added,
+) {
   for (final name in added) {
-    final pin = pins[name];
+    final pin = config.pins[name];
     if (pin != null) {
       throw MigrateUsageError(
         '$name is already pinned at $pin; run specstone migrate to upgrade it',
@@ -279,6 +325,54 @@ void _checkAddedPacks(
         'no shipped or personal pack named $name',
         file: projectConfigPath,
         key: 'packs.$name',
+      );
+    }
+  }
+}
+
+/// Refuses, per removed name of [changes] in order, `prd-core`, a pack
+/// [config] does not pin, and a pack a pin left after the run extends.
+///
+/// The pins left are the pins of [config] less the removed names, plus the
+/// added ones; a removed pin's manifest is never loaded. The docs the packs
+/// left cannot hold are refused by the plan.
+void _checkRemovedPacks(
+  MigrateRequest request,
+  ProjectConfig config,
+  _PackChanges changes,
+) {
+  if (changes.removed.isEmpty) return;
+  final left = {
+    ...config.pins.keys,
+    ...changes.added,
+  }.difference(changes.removed.toSet()).toList()..sort(compareCodePoints);
+  final manifests = request.templates.availableManifests(
+    left,
+    homeDirectory: request.homeDirectory,
+  );
+  for (final name in changes.removed) {
+    _requireRemovable(name, config, left, manifests);
+  }
+}
+
+/// Throws [MigrateUsageError] when [name] is `prd-core`, no pin of [config], or
+/// extended by a pack of [left], whose manifests are [manifests].
+void _requireRemovable(
+  String name,
+  ProjectConfig config,
+  List<String> left,
+  Map<String, PackManifest> manifests,
+) {
+  if (name == corePackName) {
+    throw MigrateUsageError('$name stays pinned in every project');
+  }
+  if (!config.pins.containsKey(name)) {
+    throw MigrateUsageError('$name is not pinned');
+  }
+  for (final pin in left) {
+    if (manifests[pin]!.extendsPack == name) {
+      throw MigrateUsageError(
+        '$pin extends $name; remove $pin too, or keep $name',
       );
     }
   }
@@ -337,7 +431,7 @@ Future<int> _plannedRun(
   MigrateRequest request,
   Directory root, {
   required Directory? linkFolder,
-  List<String> added = const [],
+  required _PackChanges changes,
 }) async {
   final trust = _trustOf(root, linkFolder, request);
   _preflight(request, root, trust, checksCleanTree: !request.dryRun);
@@ -345,7 +439,7 @@ Future<int> _plannedRun(
   // The shown plan and the plan before the apply read one index.
   final index = RegenerationIndex();
   try {
-    final plan = _planOf(request, root, added, index);
+    final plan = _planOf(request, root, changes, index);
     _nameSkipped(request, plan);
     final planText = plan.toText();
     if (request.dryRun) {
@@ -375,7 +469,7 @@ Future<int> _plannedRun(
       _requireSeenPlan(request, planText, plan.inputs);
     }
     requireCleanWorkTree(root, request.runGit);
-    final applied = _replanMatching(request, root, plan, added, index);
+    final applied = _replanMatching(request, root, plan, changes, index);
     final base = headSha(root, request.runGit);
     final steps = applied.journalSteps(base: base, projectRoot: root);
     MoveJournal(steps).run(
@@ -408,13 +502,13 @@ RunPlan _replanMatching(
   MigrateRequest request,
   Directory root,
   RunPlan shown,
-  List<String> added,
+  _PackChanges changes,
   RegenerationIndex index,
 ) {
   final recorder = PlanInputs(root);
   final RunPlan fresh;
   try {
-    fresh = recorder.collect(() => _planOf(request, root, added, index));
+    fresh = recorder.collect(() => _planOf(request, root, changes, index));
   } on FileSystemException catch (error) {
     throw _inputChanged(_fromRoot(root, error.path));
   } on TemplateFault catch (fault) {
@@ -478,13 +572,14 @@ void _nameSkipped(MigrateRequest request, RunPlan plan) {
 RunPlan _planOf(
   MigrateRequest request,
   Directory root,
-  List<String> added,
+  _PackChanges changes,
   RegenerationIndex index,
 ) => planUpgradeRun(
   root,
   templates: request.templates,
   homeDirectory: request.homeDirectory,
-  addedPacks: added,
+  addedPacks: changes.added,
+  removedPacks: changes.removed,
   generators: request.generators,
   regenerationIndex: index,
 );

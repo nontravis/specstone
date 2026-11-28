@@ -16,23 +16,29 @@ const _editThenMigrate = 'edit the override, then run specstone migrate again';
 /// field, or doc type that the upgrade target no longer defines, or when a
 /// `shared.yaml` line in [sharedLines] does.
 ///
-/// [target] is the listed packs at their target versions with no project
-/// layer. An entry is spared when a selected step in [upgrades] renames it. A
-/// layer that writes `path:` for a doc type no pack defines defines its own
-/// and is skipped; one for a pack doc type is still checked. A layer of a
-/// doc type in `target.foldedDocTypes` or `target.droppedDocTypes` is
-/// skipped, `path:` or not. A shared line dangles on its id when the target
-/// defines no line of that id and either it is no complete new entry or a
-/// selected `drop_shared_lines` step names the id; it dangles on each
-/// `for_doc_types` id that neither the target nor a layer that writes `path:`
-/// defines. The fault is the first dangling entry; `more` holds the rest in
-/// file order, then entry order.
+/// [target] is the packs the run leaves pinned, at their target versions, with
+/// no project layer; a pack the run removes is not among them. An entry is
+/// spared when a selected step in [upgrades] renames it. A layer of a doc
+/// type the target lacks dangles unless it writes `path:`, which defines its
+/// own type; one that does dangles on `extends` when it extends a type neither
+/// the target nor such a layer defines. A layer of a doc type in
+/// `target.foldedDocTypes` or `target.droppedDocTypes` is skipped. A shared
+/// line dangles on its id when the target defines no line of that id and
+/// either it is no complete new entry or a selected `drop_shared_lines` step
+/// names the id; it dangles on each `for_doc_types` id that neither the target
+/// nor a layer that writes `path:` defines. The fault is the first dangling
+/// entry; `more` holds the rest in file order, then entry order.
+///
+/// A doc type in [removedDocTypes], one a removed pack defines, never counts
+/// as a project's own: a layer file named by one of those ids dangles, whether
+/// it writes `id`, `path:`, or neither.
 void refuseDanglingOverrides(
   List<DocTypeLayer> overrides, {
   required MergedSet target,
   required Map<String, PackVersion> targetVersions,
   required List<PackUpgrade> upgrades,
   List<SharedLine> sharedLines = const [],
+  Set<String> removedDocTypes = const {},
 }) {
   final steps = [
     for (final upgrade in upgrades)
@@ -47,17 +53,27 @@ void refuseDanglingOverrides(
     renamedFields.add(step.docType, step.from);
   }
 
-  bool isLeftBehind(DocTypeLayer layer) =>
-      target.foldedDocTypes.containsKey(layer.docTypeId) ||
-      target.droppedDocTypes.contains(layer.docTypeId);
+  bool isLeftBehindId(String id) =>
+      target.foldedDocTypes.containsKey(id) ||
+      target.droppedDocTypes.contains(id);
+
+  bool isLeftBehind(DocTypeLayer layer) => isLeftBehindId(layer.docTypeId);
+
+  final ownTypes = {
+    for (final layer in overrides)
+      if (target.lookup(layer.docTypeId) == null &&
+          !isLeftBehind(layer) &&
+          !removedDocTypes.contains(layer.docTypeId) &&
+          layer.path != null)
+        layer.docTypeId,
+  };
+  bool isDefined(String id) =>
+      target.lookup(id) != null || ownTypes.contains(id) || isLeftBehindId(id);
 
   final sharedFaults = _sharedDanglingOf(
     sharedLines,
     target: target,
-    layerDefined: {
-      for (final layer in overrides)
-        if (layer.path != null && !isLeftBehind(layer)) layer.docTypeId,
-    },
+    layerDefined: ownTypes,
     droppedIds: {
       for (final step in steps.whereType<DropSharedLines>()) ...step.ids,
     },
@@ -67,7 +83,7 @@ void refuseDanglingOverrides(
       compareCodePoints(layer.file, sharedFile) > 0;
   List<MigrateFault> danglingOf(DocTypeLayer layer) => isLeftBehind(layer)
       ? const []
-      : target.lookup(layer.docTypeId) != null || layer.path == null
+      : !ownTypes.contains(layer.docTypeId)
       ? _danglingOf(
           layer,
           target.lookup(layer.docTypeId),
@@ -75,7 +91,18 @@ void refuseDanglingOverrides(
           renamedSections: renamedSections,
           renamedFields: renamedFields,
         )
-      : const [];
+      : switch (layer.extendsId) {
+          final extendsId? when !isDefined(extendsId) => [
+            MigrateFault(
+              MigrateFaultCode.overrideDangling,
+              '${layer.docTypeId} extends $extendsId, which no pack the run '
+              'leaves defines; $_editThenMigrate',
+              file: layer.file,
+              key: 'extends',
+            ),
+          ],
+          _ => const [],
+        };
 
   final faults = <MigrateFault>[
     for (final layer in overrides.where((layer) => !followsShared(layer)))

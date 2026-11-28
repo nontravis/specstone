@@ -6,7 +6,11 @@ import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_splice.dart';
 import 'package:specstone_core/src/doc_model/doc_type_matcher.dart';
 import 'package:specstone_core/src/doc_model/list_block_writer.dart';
+import 'package:specstone_core/src/doc_model/markdown_body.dart'
+    show holdsLinkSyntax;
 import 'package:specstone_core/src/doc_model/models/doc_address.dart';
+import 'package:specstone_core/src/doc_model/records_root.dart'
+    show projectPathOfDocPath;
 import 'package:specstone_core/src/doc_model/reference_grammar.dart';
 import 'package:specstone_core/src/document_writing/approval.dart'
     show isMatrixSection, isOutsideApproval;
@@ -19,10 +23,15 @@ import 'package:specstone_core/src/document_writing/replace_passage.dart';
 import 'package:specstone_core/src/document_writing/retired_ids.dart';
 import 'package:specstone_core/src/document_writing/write_fault.dart';
 import 'package:specstone_core/src/document_writing/write_session.dart';
+import 'package:specstone_core/src/index_query/cite_resolution.dart'
+    show IndexCiteTree;
+import 'package:specstone_core/src/index_query/doc_address_href.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/get_docs.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
+import 'package:specstone_core/src/index_query/link_places.dart'
+    show linkPlacesOf;
 import 'package:specstone_core/src/index_query/read_answer.dart';
 import 'package:specstone_core/src/rendering/formatter.dart' show layOutDoc;
 import 'package:specstone_core/src/rendering/generated_blocks.dart'
@@ -249,6 +258,7 @@ ReadAnswer answerSet(
       (throw StateError('${doc.docPath} is typed but its type is gone'));
   final match = MatchedDocType(docType);
   checkPartText(doc: doc, docType: docType, target: request.target, text: text);
+  _refuseDocAddressLinksOfPart(session.index, doc, request.target, text);
 
   return session.locked(() {
     final locked = readLocked(session, doc, match);
@@ -966,6 +976,73 @@ void refuseNamingLine(String lf, String subject) {
       'indent it or put it in a fenced code block',
     );
   }
+}
+
+/// Throws [IndexFault] `argument_invalid` when the text [target] writes, a
+/// replace's new passage or a section body or lead, holds a doc address link.
+///
+/// A field or a title is never checked.
+void _refuseDocAddressLinksOfPart(
+  DocIndex index,
+  IndexedDoc doc,
+  SetTarget target,
+  String text,
+) {
+  final (written, subject) = switch (target) {
+    ReplaceTarget() => (parseReplaceStdin(text).newPassage, 'the new passage'),
+    SectionTarget() => (text, 'the body'),
+    LeadTarget() => (text, 'the lead'),
+    _ => ('', ''),
+  };
+  if (written.isEmpty) return;
+  refuseDocAddressLinks(
+    index,
+    docPathOf: () => doc.docPath,
+    lf: toLf(written),
+    subject: subject,
+  );
+}
+
+/// Throws [IndexFault] `argument_invalid` when [lf] holds a doc address
+/// link; the message opens with [subject], names the link's href, and
+/// carries the path or the reason `fixOfAddressHref` gives for that href
+/// in the doc at `docPathOf()`, which runs only for a [lf] that holds link
+/// syntax.
+void refuseDocAddressLinks(
+  DocIndex index, {
+  required String Function() docPathOf,
+  required String lf,
+  required String subject,
+}) {
+  if (!holdsLinkSyntax(lf)) return;
+  final docPath = docPathOf();
+  final places = linkPlacesOf(lf, docPath: docPath, firstLine: 1);
+  if (places == null) return;
+  bool isAddress(String shown) => docAddressHrefOf(shown, index.set) != null;
+  final held = [
+    for (final place in [...places.addressLinks, ...places.fileLinks])
+      if (isAddress(place.shown)) place,
+  ]..sort((a, b) => a.line.compareTo(b.line));
+  if (held.isEmpty) return;
+  final href = held.first.shown;
+  final tree = IndexCiteTree(index);
+  final what = '$subject links "$href", a doc address';
+  final reason = switch (fixOfAddressHref(
+    tree,
+    docPath,
+    docAddressHrefOf(href, index.set)!,
+  )) {
+    AddressHrefPath(:final path, missingKey: final key?) =>
+      '; link $path instead, for the doc it names holds no section $key',
+    AddressHrefPath(:final path) => '; link $path instead',
+    AddressHrefAmbiguous(:final docPaths) =>
+      ' that names ${docPaths.length} docs: '
+          '${docPaths.map(projectPathOfDocPath).join(', ')}; link the one '
+          'it means',
+    AddressHrefSelf() => ' that names the doc that holds it',
+    AddressHrefUnresolved() => '; no doc carries $href',
+  };
+  throw IndexFault(IndexFaultCode.argumentInvalid, '$what$reason');
 }
 
 /// Throws [IndexFault] `argument_invalid` when [body] holds a `## ` line

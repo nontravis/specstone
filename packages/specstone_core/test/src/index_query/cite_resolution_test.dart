@@ -356,4 +356,31 @@ void main() {
       },
     );
   });
+
+  group('a cite link across the docs root and the records root', () {
+    const record = '.specstone/records/f01_login/IMPLEMENTATION.md';
+
+    for (final (:label, :citing, :cited, :markdown) in [
+      (
+        label: 'a record citing a docs doc',
+        citing: record,
+        cited: _domain,
+        markdown: '[x](../../../docs/specs/f01_login/DOMAIN.md)',
+      ),
+      (
+        label: 'a docs doc citing a record',
+        citing: _signupArchitecture,
+        cited: record,
+        markdown:
+            '[x](../../../.specstone/records/f01_login/IMPLEMENTATION.md)',
+      ),
+    ]) {
+      test('$label walks from the project root', () {
+        expect(
+          _markdown(citing, CiteLink(docPath: cited, linkText: 'x')),
+          markdown,
+        );
+      });
+    }
+  });
 }

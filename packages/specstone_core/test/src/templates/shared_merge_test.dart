@@ -290,8 +290,8 @@ void main() {
         ),
       });
 
-      expect(kept.fields.single.entry.bundleWith, isTrue);
-      expect(replaced.fields.single.entry.bundleWith, isFalse);
+      expect(kept.fields.single.entry.bundleWith?.toJson(), isTrue);
+      expect(replaced.fields.single.entry.bundleWith?.toJson(), isFalse);
     });
   });
 

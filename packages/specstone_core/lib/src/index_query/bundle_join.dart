@@ -3,18 +3,26 @@ import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/refs.dart';
 
-/// The holders of each index, by the DocPath of the doc they name, built on
-/// first use: an index is one read snapshot.
-final _holdersOf = Expando<Map<String, List<IndexedDoc>>>();
+/// The holders of each index per mode, by the DocPath of the doc they name,
+/// each built on first use: an index is one read snapshot.
+final _holdersOf = Expando<Map<BundleMode, Map<String, List<IndexedDoc>>>>();
 
-/// Returns the docs whose `bundle_with` field names [named], in tree order.
-List<IndexedDoc> holdersNaming(DocIndex index, IndexedDoc named) =>
-    (_holdersOf[index] ??= _holdersBuilt(index))[named.docPath] ?? const [];
+/// Returns the docs whose `bundle_with` field names [named] and lists [mode]
+/// among its inward modes, in tree order.
+List<IndexedDoc> holdersNaming(
+  DocIndex index,
+  IndexedDoc named,
+  BundleMode mode,
+) {
+  final byMode = _holdersOf[index] ??= {};
+  return (byMode[mode] ??= _holdersBuilt(index, mode))[named.docPath] ??
+      const [];
+}
 
-Map<String, List<IndexedDoc>> _holdersBuilt(DocIndex index) {
+Map<String, List<IndexedDoc>> _holdersBuilt(DocIndex index, BundleMode mode) {
   final byNamed = <String, List<IndexedDoc>>{};
   for (final holder in index.docs) {
-    for (final named in linkedDocsOf(index, holder)) {
+    for (final named in linkedDocsOf(index, holder, inwardIn: mode)) {
       (byNamed[named.docPath] ??= []).add(holder);
     }
   }
@@ -24,16 +32,41 @@ Map<String, List<IndexedDoc>> _holdersBuilt(DocIndex index) {
 /// Adds to [bundle] the docs a `bundle_with` field joins, per target in
 /// [picks].
 ///
-/// A target's top doc and whole subtree draw their holders in `design`; a
-/// target that is a holder draws the docs it names in every mode. A doc some
+/// A target's top doc and whole subtree draw the holders whose field lists the
+/// bundle's mode; a target that is a holder draws the docs it names in every
+/// mode. A doc some
 /// rule already picks takes no join and keeps its place, and one another
 /// target prints in summary moves to whole. Only a doc no rule picks becomes
 /// a [LinkedDoc]. A joined doc joins nothing further.
 void joinLinkedDocs(DocIndex index, Bundle bundle, List<TargetPicks> picks) {
   final join = _Join(index, bundle);
   for (final target in picks) {
-    if (bundle.mode == BundleMode.design) join.inward(target);
-    join.outward(target);
+    join
+      ..inward(target)
+      ..outward(target);
+  }
+}
+
+/// Adds to `bundle.joinedAbovePaths` each doc above an inward [LinkedDoc]
+/// that the bundle holds in no other form.
+///
+/// Call it once, after the last join of [bundle]: a later join could give a
+/// doc above a second form.
+void joinDocsAbove(DocIndex index, Bundle bundle) {
+  for (final linked in bundle.linkedDocs.values.toList()) {
+    if (linked.direction != JoinDirection.inward) continue;
+    final holder = index.at(linked.docPath);
+    if (holder == null) continue;
+    for (final above in index.chainOf(holder).skip(1)) {
+      final path = above.docPath;
+      if (bundle.keepsTarget(above) &&
+          !bundle.docPaths.contains(path) &&
+          !bundle.summaryPaths.contains(path) &&
+          !bundle.joinedPaths.contains(path) &&
+          !bundle.linkedDocs.containsKey(path)) {
+        bundle.joinedAbovePaths.add(path);
+      }
+    }
   }
 }
 
@@ -66,7 +99,7 @@ final class _Join {
       if (path != target.topPath && !target.subtreePaths.contains(path)) {
         continue;
       }
-      for (final holder in holdersNaming(index, named)) {
+      for (final holder in holdersNaming(index, named, bundle.mode)) {
         _admit(holder, named, JoinDirection.inward, target.summaryPaths);
       }
     }

@@ -45,8 +45,8 @@ brainstorm questions, and approved the drafts under `auto`. No human approved th
    3. Do not write any code. End with one line: how many tool calls grounding took before you started the plan.
    ```
 
-The Specstone project sits in [project/](project/). It ships without agent folders, so `specstone check` there reports
-four "agent files are not offered yet" findings; CI ignores only those.
+The Specstone project sits in [project/](project/). It holds the agent files `specstone migrate` writes, and
+`specstone check` there reports no finding; CI fails when check finds anything or `migrate --dry-run` plans work.
 
 ## Open these first
 

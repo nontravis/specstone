@@ -9,6 +9,8 @@ import 'package:specstone_core/specstone_core.dart';
 import 'package:specstone_core/src/doc_model/doc_type_matcher.dart';
 import 'package:specstone_core/src/document_writing/approval.dart'
     show withApprovalHash;
+import 'package:specstone_core/src/document_writing/move_journal.dart'
+    show CommitStep;
 import 'package:specstone_core/src/index_query/index_store.dart'
     show specstoneGitignoreLines;
 import 'package:specstone_core/src/setup_migration/agent_files.dart'
@@ -16,6 +18,7 @@ import 'package:specstone_core/src/setup_migration/agent_files.dart'
 import 'package:specstone_core/src/templates/shipped_pack_files.dart'
     show shippedPackVersions;
 import 'package:test/test.dart';
+import 'package:yaml/yaml.dart';
 
 import '../../../../specstone_core/test/helpers/git_repo.dart';
 import '../../../../specstone_core/test/helpers/legacy_fixture.dart';
@@ -26,7 +29,7 @@ import '../../../../specstone_core/test/helpers/shipped_pins.dart';
 import '../../../../specstone_core/test/helpers/skill_files.dart';
 import '../../../../specstone_core/test/helpers/temp_tree.dart';
 import '../../../../specstone_core/test/helpers/write_fixture.dart'
-    show testHome;
+    show testHome, writeJournal;
 import '../../helpers/built_cli.dart';
 import '../../helpers/write_runner.dart';
 
@@ -2242,6 +2245,235 @@ agent_file_roots:
         expect(_bytesUnder(root), before);
         expect(_head(root), head);
       });
+    });
+  }, skip: hasGit ? null : 'git is not available');
+
+  group('migrate --remove, in the built CLI', () {
+    late String binary;
+
+    setUpAll(() async {
+      binary = await buildSpecstone();
+    });
+
+    Future<ProcessResult> migrate(
+      Directory workingDirectory,
+      List<String> args, {
+      Directory? home,
+    }) => runSpecstone(
+      binary,
+      ['migrate', ...args],
+      workingDirectory: workingDirectory.path,
+      environment: {
+        'HOME': (home ?? testHome()).path,
+        'USERPROFILE': (home ?? testHome()).path,
+      },
+    );
+
+    final skillsPins = shippedPinsConfig([
+      'agent-skills',
+      'prd-core',
+      'software-tech',
+    ]);
+
+    test('--remove My_Pack exits 64 in a folder with no project', () async {
+      final bare = await writeTree({'keep.txt': ''});
+
+      final result = await migrate(bare, ['--remove', 'My_Pack']);
+
+      expect(result.exitCode, 64, reason: '${result.stdout}\n${result.stderr}');
+      expect(
+        result.stderr,
+        startsWith('--remove takes a pack name in kebab-case\n'),
+      );
+    });
+
+    for (final dryRun in [false, true]) {
+      test('--remove of a pack not pinned exits 64 and leaves the folder as '
+          'it was${dryRun ? ', with --dry-run' : ', bare'}', () async {
+        final project = await gitFixture({
+          '.specstone/config.yaml': shippedPinsConfig(),
+          _gitignore: _ignoreFile,
+        });
+        final before = _bytesUnder(project);
+
+        final result = await migrate(project, [
+          if (dryRun) '--dry-run',
+          '--remove',
+          'agent-skills',
+        ]);
+
+        expect(
+          result.exitCode,
+          64,
+          reason: '${result.stdout}\n${result.stderr}',
+        );
+        expect(result.stderr, startsWith('agent-skills is not pinned\n'));
+        expect(_bytesUnder(project), before);
+      });
+    }
+
+    test('--remove with a pending migrate journal tells the Owner to finish '
+        'it', () async {
+      final project = await gitFixture({
+        '.specstone/config.yaml': skillsPins,
+        _gitignore: _ignoreFile,
+      });
+      writeJournal(project, [
+        CommitStep(
+          message: 'move',
+          paths: const ['a'],
+          base: (git(project, ['rev-parse', 'HEAD']).stdout as String).trim(),
+        ),
+      ]);
+
+      final result = await migrate(project, ['--remove', 'agent-skills']);
+
+      expect(result.exitCode, 64, reason: '${result.stdout}\n${result.stderr}');
+      expect(
+        result.stderr,
+        startsWith(
+          'finish the pending migrate run first: run specstone migrate\n',
+        ),
+      );
+    });
+
+    test('a pin below its floor refuses pack_pin_below_floor before a '
+        '--remove check', () async {
+      final project = await gitFixture({
+        '.specstone/config.yaml': shippedPinsBelowFloor(pack: 'software-tech'),
+        _gitignore: _ignoreFile,
+      });
+      final before = _bytesUnder(project);
+
+      final result = await migrate(project, ['--remove', 'agent-skills']);
+
+      expect(result.exitCode, 78, reason: '${result.stdout}\n${result.stderr}');
+      expect(result.stderr, contains('packs.software-tech'));
+      expect(_bytesUnder(project), before);
+    });
+
+    final skills = shippedPackVersions()['agent-skills'];
+    final planLine = RegExp(r'^plan ([0-9a-f]+)$', multiLine: true);
+
+    Future<Directory> skillsProject([String extra = '']) => gitFixture({
+      '.specstone/config.yaml': '$skillsPins$extra',
+      _gitignore: _ignoreFile,
+    });
+
+    test('--remove agent-skills at a terminal answered y leaves no '
+        'agent-skills key after commit 2', () async {
+      final project = await skillsProject();
+      final before = _read(project, '.specstone/config.yaml');
+      final subjects = _subjects(project);
+
+      final result = await _run(project, testHome(), [
+        'migrate',
+        '--remove',
+        'agent-skills',
+      ], console: _owner());
+
+      expect(result.status, 0, reason: result.err);
+      expect(_subjects(project), hasLength(subjects.length + 1));
+      final after = _read(project, '.specstone/config.yaml');
+      expect(
+        (loadYaml(after) as YamlMap)['packs'],
+        isNot(contains('agent-skills')),
+      );
+      for (final line in before.split('\n')) {
+        if (line.contains('agent-skills')) continue;
+        expect(after, contains(line), reason: line);
+      }
+    });
+
+    test('--dry-run --remove agent-skills names the removed pin and leaves '
+        'the folder as it was', () async {
+      final project = await skillsProject();
+      final before = _bytesUnder(project);
+
+      final result = await migrate(project, [
+        '--dry-run',
+        '--remove',
+        'agent-skills',
+      ]);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(
+        result.stdout,
+        startsWith('pack upgrade: agent-skills $skills (removed)\n'),
+      );
+      expect(
+        result.stdout,
+        contains('  .specstone/config.yaml: agent-skills $skills (removed)\n'),
+      );
+      expect(result.stdout, contains('dry run: nothing written'));
+      expect(_bytesUnder(project), before);
+    });
+
+    test('--dry-run --remove agent-skills --json lists removedPins', () async {
+      final project = await skillsProject();
+
+      final result = await migrate(project, [
+        '--dry-run',
+        '--json',
+        '--remove',
+        'agent-skills',
+      ]);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      final plan = jsonDecode(result.stdout as String) as Map<String, Object?>;
+      expect(plan['removedPins'], [
+        {'pack': 'agent-skills', 'version': skills},
+      ]);
+    });
+
+    test("--yes --plan with the dry run's hash applies the remove", () async {
+      final project = await skillsProject();
+      final dry = await migrate(project, [
+        '--dry-run',
+        '--remove',
+        'agent-skills',
+      ]);
+      final hash = planLine.firstMatch(dry.stdout as String)!.group(1)!;
+
+      final applied = await migrate(project, [
+        '--yes',
+        '--plan',
+        hash,
+        '--remove',
+        'agent-skills',
+      ]);
+
+      expect(
+        applied.exitCode,
+        0,
+        reason: '${applied.stdout}\n${applied.stderr}',
+      );
+      expect(
+        _read(project, '.specstone/config.yaml'),
+        isNot(contains('agent-skills')),
+      );
+      expect(_subjects(project).first, 'upgrade pack pins');
+      expect(_gitOut(project, ['status', '--porcelain']).trim(), isEmpty);
+    });
+
+    test('--remove agent-skills beside a personal pin one release behind '
+        'prints the removed and the upgraded lines', () async {
+      final home = await _home(version: '1.1.0', migrations: '');
+      final project = await skillsProject('  acme: 1.0.0\n');
+
+      final result = await migrate(project, [
+        '--dry-run',
+        '--remove',
+        'agent-skills',
+      ], home: home);
+
+      expect(result.exitCode, 0, reason: '${result.stdout}\n${result.stderr}');
+      expect(
+        result.stdout,
+        startsWith(
+          'pack upgrade: agent-skills $skills (removed), acme 1.0.0 -> 1.1.0\n',
+        ),
+      );
     });
   }, skip: hasGit ? null : 'git is not available');
 

@@ -133,7 +133,7 @@ final class TemplateResolver {
   ///
   /// Reads no manifest, so a personal pack's faults surface when it loads.
   bool carriesPack(String name, {required Directory? homeDirectory}) =>
-      _shippedPackNames().contains(name) ||
+      shippedPackNames().contains(name) ||
       _hasPersonalFolder(name, homeDirectory);
 
   /// Resolves the doc types of [packNames] at their available versions.
@@ -239,7 +239,7 @@ final class TemplateResolver {
   /// Loads the packs [names] at their available versions, by name in code
   /// point order, with no pin check.
   List<LoadedPack> _availablePacks(Iterable<String> names, Directory? home) {
-    final shipped = _shippedPackNames();
+    final shipped = shippedPackNames();
     final sorted = names.toList()..sort(compareCodePoints);
     return [
       for (final name in sorted)
@@ -252,7 +252,7 @@ final class TemplateResolver {
 
   /// Loads every shipped pack's manifest, by name in code point order.
   List<LoadedPack> _everyShippedPack() => [
-    for (final name in _shippedPackNames())
+    for (final name in shippedPackNames())
       loadShippedPackManifest(name, _shippedFiles),
   ];
 
@@ -276,14 +276,14 @@ final class TemplateResolver {
 
   /// Loads the one listed pack [name] pinned at [pin].
   LoadedPack _checkedPack(String name, PackVersion pin, Directory? home) {
-    if (_shippedPackNames().contains(name)) {
+    if (shippedPackNames().contains(name)) {
       return _checkedShippedPack(name, pin);
     }
     return _checkedPersonalPack(name, pin, home);
   }
 
   /// The top-level pack folder names of the shipped files, code point order.
-  List<String> _shippedPackNames() {
+  List<String> shippedPackNames() {
     final names = <String>{
       for (final key in _shippedFiles.keys) key.substring(0, key.indexOf('/')),
     }.toList();
@@ -325,6 +325,24 @@ final class TemplateResolver {
       );
     }
     return pack;
+  }
+
+  /// Returns the names of the pack folders of `~/.specstone/packs/` under
+  /// [home] that `--pack` takes, in code point order.
+  ///
+  /// A folder whose name is no [isPackName] is left out, so no list reads its
+  /// `pack.yaml`. Empty when [home] is null or holds no such folder.
+  List<String> personalPackFolders(Directory? home) {
+    if (home == null) return const [];
+    final folder = Directory.fromUri(home.uri.resolve('.specstone/packs/'));
+    if (!folder.existsSync()) return const [];
+    return [
+      for (final entity in folder.listSync(followLinks: true))
+        if (entity is Directory)
+          if (entity.uri.pathSegments.lastWhere((part) => part.isNotEmpty)
+              case final name when isPackName(name))
+            name,
+    ]..sort(compareCodePoints);
   }
 
   bool _hasPersonalFolder(String name, Directory? home) =>

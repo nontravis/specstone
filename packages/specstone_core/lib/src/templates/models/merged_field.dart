@@ -1,3 +1,4 @@
+import 'package:specstone_core/src/templates/models/bundle_with.dart';
 import 'package:specstone_core/src/templates/models/field_caps.dart';
 import 'package:specstone_core/src/templates/template_fault.dart';
 
@@ -30,7 +31,7 @@ final class MergedField {
     this.docTypes,
     PointerKind? pointer,
     PointerRoot? root,
-    bool? bundleWith,
+    BundleWith? bundleWith,
     this.description,
     this.lint,
   }) : pointer = type == FieldType.outputRef ? pointer : null,
@@ -63,8 +64,9 @@ final class MergedField {
   final PointerRoot? root;
 
   /// Whether a `doc_ref` field joins the docs it links into a `context`
-  /// bundle; null when no layer sets it and for any other type.
-  final bool? bundleWith;
+  /// bundle, and in which modes; null when no layer sets it and for any other
+  /// type.
+  final BundleWith? bundleWith;
 
   /// What the field holds.
   final String? description;
@@ -92,7 +94,7 @@ final class MergedField {
     List<String>? docTypes,
     PointerKind? pointer,
     PointerRoot? root,
-    bool? bundleWith,
+    BundleWith? bundleWith,
     String? description,
     FieldCaps? lint,
   }) {
@@ -128,7 +130,7 @@ final class MergedField {
     'docTypes': ?docTypes,
     'pointer': ?pointer?.wire,
     'root': ?root?.wire,
-    'bundleWith': ?bundleWith,
+    'bundleWith': ?bundleWith?.toJson(),
     'description': ?description,
     'lint': ?lint?.toJson(),
   };

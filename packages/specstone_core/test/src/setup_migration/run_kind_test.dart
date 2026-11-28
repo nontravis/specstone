@@ -33,13 +33,16 @@ final String _journal = jsonEncode(
 const _laidOutFeature = '## Problem\n\nn\n\n## Benefit hypothesis\n\ng\n';
 const _offLayoutFeature = '## Benefit hypothesis\n\ng\n\n\n## Problem\n\nn\n';
 
-RunKind _choose(Directory root, {Directory? home, bool hasAdds = false}) =>
-    chooseRun(
-      root,
-      templates: TemplateResolver(),
-      homeDirectory: home,
-      hasAdds: hasAdds,
-    );
+RunKind _choose(
+  Directory root, {
+  Directory? home,
+  bool hasPinChanges = false,
+}) => chooseRun(
+  root,
+  templates: TemplateResolver(),
+  homeDirectory: home,
+  hasPinChanges: hasPinChanges,
+);
 
 Matcher _pinNewer() => throwsA(
   isA<TemplateFault>()
@@ -107,13 +110,16 @@ void main() {
     expect(_choose(root), RunKind.none);
   });
 
-  test('an add makes the run an upgrade with every pin equal', () async {
-    final root = await writeTree({
-      '.specstone/config.yaml': shippedPinsConfig(),
-    });
+  test(
+    'an add or a remove makes the run an upgrade with every pin equal',
+    () async {
+      final root = await writeTree({
+        '.specstone/config.yaml': shippedPinsConfig(),
+      });
 
-    expect(_choose(root, hasAdds: true), RunKind.upgrade);
-  });
+      expect(_choose(root, hasPinChanges: true), RunKind.upgrade);
+    },
+  );
 
   test('an add leaves a pending journal as it is', () async {
     final journal = await writeTree({
@@ -121,7 +127,7 @@ void main() {
       '.specstone/config.yaml': shippedPinsConfig(),
     });
 
-    expect(_choose(journal, hasAdds: true), RunKind.resume);
+    expect(_choose(journal, hasPinChanges: true), RunKind.resume);
   });
 
   test('pins equal and every typed doc laid out is none', () async {

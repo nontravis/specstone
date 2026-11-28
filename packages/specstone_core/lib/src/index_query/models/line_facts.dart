@@ -25,6 +25,7 @@ final class LineFacts {
     required this.links,
     required this.fileLinks,
     required this.selfLinks,
+    required this.addressLinks,
     required this.linkTexts,
     required this.addressLinkTexts,
     required this.nameMentions,
@@ -56,6 +57,10 @@ final class LineFacts {
   /// The links that name the doc itself, a bare `#anchor` included, in source
   /// order.
   final List<LinkPlace> selfLinks;
+
+  /// The links whose target opens with a doc-type-shaped scheme, a web address
+  /// left out, in source order; each target is as written.
+  final List<LinkPlace> addressLinks;
 
   /// The text and place of each doc link and self link whose text reads as an
   /// item ID, in source order.
@@ -142,6 +147,7 @@ final class LineFacts {
     'links': _placesToJson(links),
     'file_links': _placesToJson(fileLinks),
     'self_links': _placesToJson(selfLinks),
+    'address_links': _placesToJson(addressLinks),
     'link_texts': _linkTextsToJson(linkTexts),
     'address_link_texts': _linkTextsToJson(addressLinkTexts),
     'name_mentions': [

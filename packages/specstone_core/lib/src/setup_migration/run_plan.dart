@@ -104,6 +104,20 @@ final class AddedPin {
   Map<String, Object> toJson() => {'pack': pack, 'version': '$version'};
 }
 
+/// A pack pin the run drops from `.specstone/config.yaml`.
+final class RemovedPin {
+  const new({required this.pack, required this.version});
+
+  /// The pack name.
+  final String pack;
+
+  /// The version the pack was pinned at.
+  final PackVersion version;
+
+  /// The pin as one object of the JSON plan's `removedPins`.
+  Map<String, Object> toJson() => {'pack': pack, 'version': '$version'};
+}
+
 /// The path lists the plan's count lines print as numbers, each kept whole
 /// for the JSON plan.
 final class PlanLists {
@@ -114,6 +128,7 @@ final class PlanLists {
     this.steps = const [],
     this.mentions = const [],
     this.addedPins = const [],
+    this.removedPins = const [],
     this.typedByAdd = const [],
     this.matrixRows,
     this.keptLayers = const [],
@@ -138,6 +153,9 @@ final class PlanLists {
   /// The pins the run adds, in name order.
   final List<AddedPin> addedPins;
 
+  /// The pins the run removes, in name order.
+  final List<RemovedPin> removedPins;
+
   /// The DocPath of each doc only an added pack types, in code point order.
   final List<String> typedByAdd;
 
@@ -158,6 +176,8 @@ final class PlanLists {
     'mentions': mentionsJsonOf(mentions),
     if (addedPins.isNotEmpty)
       'addedPins': [for (final pin in addedPins) pin.toJson()],
+    if (removedPins.isNotEmpty)
+      'removedPins': [for (final pin in removedPins) pin.toJson()],
     if (typedByAdd.isNotEmpty) 'typedByAdd': typedByAdd,
     'matrixRows': ?matrixRows,
     if (keptLayers.isNotEmpty) 'keptLayers': keptLayers,

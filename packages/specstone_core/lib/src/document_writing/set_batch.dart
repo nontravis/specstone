@@ -30,6 +30,7 @@ import 'package:specstone_core/src/index_query/read_answer.dart';
 import 'package:specstone_core/src/rendering/formatter.dart' show layOutDoc;
 import 'package:specstone_core/src/rendering/generated_blocks.dart'
     show GeneratorRegistry;
+import 'package:specstone_core/src/rendering/line_ending.dart' show toLf;
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
 
 /// The `key` a whole-doc block carries in its result and its fault line.
@@ -192,7 +193,7 @@ List<_Planned> _planBlocks(
   ];
   for (final block in resolved) {
     if (_isRefused(refusals, block)) continue;
-    _refuseOnFault(refusals, block, () => _checkText(block));
+    _refuseOnFault(refusals, block, () => _checkText(session.index, block));
   }
   _refuseOverlaps(resolved, refusals);
   return [
@@ -263,10 +264,16 @@ _Planned? _resolveBlock(
 ///
 /// Throws [IndexFault] `argument_invalid` for a field or title block, which a
 /// batch takes only inside the whole-doc block of its doc.
-void _checkText(_Planned block) {
+void _checkText(DocIndex index, _Planned block) {
   switch (block.target) {
     case null:
       _checkWholeDocText(block.block.text);
+      refuseDocAddressLinks(
+        index,
+        docPathOf: () => block.doc.docPath,
+        lf: Doc.parse(toLf(block.block.text)).afterFrontmatter,
+        subject: 'the doc',
+      );
     case FieldTarget() || TitleTarget():
       throw IndexFault(
         IndexFaultCode.argumentInvalid,
@@ -279,6 +286,12 @@ void _checkText(_Planned block) {
         docType: block.docType,
         target: target,
         text: block.block.text,
+      );
+      refuseDocAddressLinks(
+        index,
+        docPathOf: () => block.doc.docPath,
+        lf: toLf(block.block.text),
+        subject: target is LeadTarget ? 'the lead' : 'the body',
       );
   }
 }

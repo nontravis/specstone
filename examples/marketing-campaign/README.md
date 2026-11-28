@@ -38,8 +38,8 @@ brainstorm questions and approved the drafts under `auto`. No human approved the
 3. A second session started cold and grounded itself for the week-one posts of the feature `launch_campaign` with
    the `specstone-read-sdd` skill.
 
-The Specstone project sits in [project/](project/). It ships without agent folders, so `specstone check` there reports
-four "agent files are not offered yet" findings; CI ignores only those.
+The Specstone project sits in [project/](project/). It holds the agent files `specstone migrate` writes, and
+`specstone check` there reports no finding; CI fails when check finds anything or `migrate --dry-run` plans work.
 
 ## Open these first
 

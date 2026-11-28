@@ -20,15 +20,15 @@ Directory repoRoot() {
 
 /// Creates a [ScriptSandbox] under a new temp folder.
 ///
-/// The folder is deleted by `addTearDown`. On POSIX a `uname` stub answers
-/// `STUB_UNAME_S` (default `Linux`) for `-s` and `STUB_UNAME_M` (default
-/// `x86_64`) for `-m`.
+/// The folder is deleted by `addTearDown`, through [deleteNamingHolders]. On
+/// POSIX a `uname` stub answers `STUB_UNAME_S` (default `Linux`) for `-s` and
+/// `STUB_UNAME_M` (default `x86_64`) for `-m`.
 Future<ScriptSandbox> createScriptSandbox() async {
   // The scripts report the long, resolved form of the temp folder, so the
   // sandbox root uses that form too (on Windows, `RUNNER~1` is `runneradmin`).
   final created = await Directory.systemTemp.createTemp('specstone_sandbox_');
   final root = Directory(await created.resolveSymbolicLinks());
-  addTearDown(() => root.delete(recursive: true));
+  addTearDown(() => deleteNamingHolders(root));
   final sandbox = ScriptSandbox._(root);
   for (final folder in [
     sandbox.home,
@@ -583,3 +583,214 @@ Future<T> withUserPathLock<T>(Future<T> Function() body) async {
   addTearDown(() => writeUserPath(saved));
   return body();
 }
+
+/// Windows' ERROR_SHARING_VIOLATION.
+const _sharingViolation = 32;
+
+/// The most UTF-8 bytes of file paths the holder query names to the Restart
+/// Manager. Their base64 list, about 10,700 characters, leaves the rest of
+/// the 32,767-character environment block to the runner's own variables.
+const _holderListByteCap = 8000;
+
+/// Deletes [folder] and, when Windows refuses it as in use by another
+/// process, prints `sandbox holder:` lines naming who holds it, then rethrows.
+///
+/// The race is rare, so the next failure names its holder in the test log.
+Future<void> deleteNamingHolders(Directory folder) async {
+  try {
+    await folder.delete(recursive: true);
+  } on FileSystemException catch (error) {
+    if (Platform.isWindows && error.osError?.errorCode == _sharingViolation) {
+      await _printHolders(folder, error.path);
+    }
+    rethrow;
+  }
+}
+
+Future<void> _printHolders(Directory folder, String? failedPath) async {
+  // A failing query prints its own line and leaves the delete's error, which
+  // the caller rethrows, as the test's failure.
+  try {
+    final files = _filesLeftIn(folder, failedPath);
+    _printQueryOutput(await _queryHolders(folder, files));
+  } on Object catch (queryError) {
+    _printHolderLine('query failed: $queryError');
+  }
+}
+
+/// Prints what is left under [folder] and returns the files to ask the
+/// Restart Manager about, [failedPath] first, within [_holderListByteCap].
+List<String> _filesLeftIn(Directory folder, String? failedPath) {
+  final left = folder.existsSync()
+      ? folder.listSync(recursive: true)
+      : const <FileSystemEntity>[];
+  _printHolderLine(
+    '${left.length} entries left under ${folder.path}; failed on '
+    '$failedPath; first: ${left.take(10).map((e) => e.path).join(', ')}',
+  );
+  final files = <String>[];
+  var bytes = 0;
+  for (final path in {
+    if (failedPath != null && FileSystemEntity.isFileSync(failedPath))
+      failedPath,
+    for (final entity in left)
+      if (entity is File) entity.path,
+  }) {
+    bytes += utf8.encode(path).length + 1;
+    if (bytes > _holderListByteCap) break;
+    files.add(path);
+  }
+  return files;
+}
+
+/// Runs [_holderScript] over [files] and the name of [folder].
+Future<ProcessResult> _queryHolders(Directory folder, List<String> files) {
+  // -EncodedCommand takes UTF-16LE, so no quote in the script needs escaping.
+  final encoded = base64.encode([
+    for (final unit in _holderScript.codeUnits) ...[unit & 0xff, unit >> 8],
+  ]);
+  // Not runPowerShell: its module cache folder registers a teardown, and a
+  // query started from a teardown must register none.
+  return Process.run(
+    'powershell',
+    ['-NoProfile', '-EncodedCommand', encoded],
+    environment: {
+      'SPECSTONE_HOLDER_FILES': base64.encode(utf8.encode(files.join('\n'))),
+      'SPECSTONE_HOLDER_LEAF': folder.uri.pathSegments.lastWhere(
+        (segment) => segment.isNotEmpty,
+      ),
+    },
+  );
+}
+
+void _printQueryOutput(ProcessResult result) {
+  for (final line in '${result.stdout}'.split('\n')) {
+    if (line.trim().isNotEmpty) _printLine(line.trimRight());
+  }
+  if (result.exitCode != 0) {
+    _printHolderLine('query exit ${result.exitCode}: ${result.stderr}');
+  }
+}
+
+void _printHolderLine(String text) => _printLine('sandbox holder: $text');
+
+void _printLine(String line) {
+  // ignore: avoid_print, the test log is where a failed delete's holder shows.
+  print(line);
+}
+
+/// Prints one `sandbox holder: pid <pid> <name> <image>` line per process the
+/// Restart Manager reports for the files in `SPECSTONE_HOLDER_FILES` (base64,
+/// one path per line), then one line of every process whose executable path
+/// or command line holds `SPECSTONE_HOLDER_LEAF`, the folder's own name.
+const _holderScript = r'''
+$ProgressPreference = 'SilentlyContinue'
+$source = @'
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using FILETIME = System.Runtime.InteropServices.ComTypes.FILETIME;
+
+public static class SpecstoneHolders {
+  [StructLayout(LayoutKind.Sequential)]
+  public struct UniqueProcess {
+    public int ProcessId;
+    public FILETIME StartTime;
+  }
+
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+  public struct ProcessInfo {
+    public UniqueProcess Process;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 256)] public string AppName;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 64)] public string ServiceShortName;
+    public int ApplicationType;
+    public uint AppStatus;
+    public uint SessionId;
+    [MarshalAs(UnmanagedType.Bool)] public bool Restartable;
+  }
+
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+  static extern int RmStartSession(out uint session, int flags, string key);
+
+  [DllImport("rstrtmgr.dll", CharSet = CharSet.Unicode)]
+  static extern int RmRegisterResources(uint session, uint fileCount,
+    string[] files, uint appCount, UniqueProcess[] apps, uint serviceCount,
+    string[] services);
+
+  [DllImport("rstrtmgr.dll")]
+  static extern int RmGetList(uint session, out uint needed, ref uint count,
+    [In, Out] ProcessInfo[] infos, ref uint reasons);
+
+  [DllImport("rstrtmgr.dll")]
+  static extern int RmEndSession(uint session);
+
+  public static List<string> List(string[] files) {
+    var lines = new List<string>();
+    uint session;
+    int code = RmStartSession(out session, 0, Guid.NewGuid().ToString());
+    if (code != 0) { lines.Add("error RmStartSession " + code); return lines; }
+    try {
+      code = RmRegisterResources(session, (uint)files.Length, files, 0, null,
+        0, null);
+      if (code != 0) {
+        lines.Add("error RmRegisterResources " + code);
+        return lines;
+      }
+      uint needed;
+      uint count = 0;
+      uint reasons = 0;
+      ProcessInfo[] infos = new ProcessInfo[0];
+      code = RmGetList(session, out needed, ref count, null, ref reasons);
+      for (int tries = 0; code == 234 && tries < 3; tries++) {
+        infos = new ProcessInfo[needed];
+        count = needed;
+        code = RmGetList(session, out needed, ref count, infos, ref reasons);
+      }
+      if (code != 0) { lines.Add("error RmGetList " + code); return lines; }
+      for (int i = 0; i < count; i++) {
+        lines.Add(infos[i].Process.ProcessId + "|" + infos[i].AppName);
+      }
+    } finally {
+      RmEndSession(session);
+    }
+    return lines;
+  }
+}
+'@
+Add-Type -TypeDefinition $source
+$files = @()
+if ($env:SPECSTONE_HOLDER_FILES) {
+  $bytes = [Convert]::FromBase64String($env:SPECSTONE_HOLDER_FILES)
+  $text = [Text.Encoding]::UTF8.GetString($bytes)
+  $files = @($text -split "`n" | Where-Object { $_ })
+}
+if ($files.Count -eq 0) {
+  'sandbox holder: restart manager: no file left to ask about'
+} else {
+  $found = [SpecstoneHolders]::List([string[]]$files)
+  if ($found.Count -eq 0) {
+    "sandbox holder: restart manager: no holder of $($files.Count) files"
+  }
+  foreach ($line in $found) {
+    if ($line.StartsWith('error ')) {
+      "sandbox holder: restart manager $line"
+      continue
+    }
+    $id, $name = $line.Split('|', 2)
+    $image = (Get-CimInstance Win32_Process -Filter "ProcessId=$id").ExecutablePath
+    "sandbox holder: pid $id $name $image"
+  }
+}
+$leaf = $env:SPECSTONE_HOLDER_LEAF
+$ignoreCase = [StringComparison]::OrdinalIgnoreCase
+$hits = @(Get-CimInstance Win32_Process | Where-Object {
+  "$($_.ExecutablePath) $($_.CommandLine)".IndexOf($leaf, $ignoreCase) -ge 0
+})
+if ($hits.Count -eq 0) {
+  'sandbox holder: processes naming the folder: none'
+} else {
+  'sandbox holder: processes naming the folder: ' + (($hits | ForEach-Object {
+    "$($_.ProcessId) $($_.Name) $($_.ExecutablePath)"
+  }) -join '; ')
+}
+''';

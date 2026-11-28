@@ -82,7 +82,7 @@ final class TargetPicks {
     this.targetPath,
   });
 
-  /// The DocPath of the target's top doc: its nearest nesting doc in `design`.
+  /// The DocPath of the target's top doc: its nearest nesting doc.
   final String topPath;
 
   /// The docs the target's rule prints whole, by DocPath.
@@ -155,9 +155,13 @@ final class Bundle {
   /// join order.
   final Map<String, LinkedDoc> linkedDocs = {};
 
-  /// The docs that print in summary only: [summaryPaths] that no target picks
-  /// whole and no `bundle:` or `bundle_with` join adds.
-  Set<String> get summaryOnly => summaryPaths
+  /// The docs above an inward-joined holder that no rule picks, by DocPath;
+  /// each prints in summary at the place [printOrder] gives it.
+  final Set<String> joinedAbovePaths = {};
+
+  /// The docs that print in summary only: [summaryPaths] and [joinedAbovePaths]
+  /// that no target picks whole and no `bundle:` or `bundle_with` join adds.
+  Set<String> get summaryOnly => {...summaryPaths, ...joinedAbovePaths}
       .difference(docPaths)
       .difference(joinedPaths)
       .difference(linkedDocs.keys.toSet());
@@ -280,7 +284,7 @@ final class Bundle {
   /// nearest nesting doc, or that doc's own when it is the target.
   void _markTarget(DocIndex index, IndexedDoc target, IndexedDoc top) {
     final chain = index.chainOf(target);
-    final topAt = chain.indexOf(_designTopOf(index, target, top));
+    final topAt = chain.indexOf(_nestingTopOf(index, target, top));
     final subtree = index.subtreeOf(chain[topAt == 0 ? 0 : topAt - 1]);
     final subtreePaths = {for (final doc in subtree) doc.docPath};
     _addAll(targetSubtreePaths, subtree);
@@ -311,12 +315,8 @@ final class Bundle {
     patternListerPaths.addAll(own.patternListerPaths);
     mapTops.addAll(own.mapTops);
     nameListTops.addAll(own.nameListTops);
-    final effective = _effectiveOf(index, target);
-    final top = _topDocOf(index, effective);
     return TargetPicks(
-      topPath: mode == BundleMode.design
-          ? _designTopOf(index, effective, top).docPath
-          : top.docPath,
+      topPath: nestingTopOf(index, target).docPath,
       wholePaths: own.docPaths,
       summaryPaths: own.summaryPaths,
       subtreePaths: own.targetSubtreePaths,
@@ -381,12 +381,36 @@ final class Bundle {
     for (final root in roots) {
       _walk(index, root, inDocPaths, walkOrder);
     }
-    return _withLinkedDocs(index, [
-      for (final doc in index.docs)
-        if (joinedPaths.contains(doc.docPath)) doc,
-      for (final doc in walkOrder)
-        if (!joinedPaths.contains(doc.docPath)) doc,
-    ]);
+    return _withDocsAbove(
+      index,
+      _withLinkedDocs(index, [
+        for (final doc in index.docs)
+          if (joinedPaths.contains(doc.docPath)) doc,
+        for (final doc in walkOrder)
+          if (!joinedPaths.contains(doc.docPath)) doc,
+      ]),
+    );
+  }
+
+  /// Returns [ordered] with each [joinedAbovePaths] doc placed before the
+  /// first inward [linkedDocs] doc it nests, the outermost first.
+  List<IndexedDoc> _withDocsAbove(DocIndex index, List<IndexedDoc> ordered) {
+    if (joinedAbovePaths.isEmpty) return ordered;
+    final placed = <String>{};
+    final result = <IndexedDoc>[];
+    for (final doc in ordered) {
+      final linked = linkedDocs[doc.docPath];
+      if (linked != null && linked.direction == JoinDirection.inward) {
+        for (final above in index.chainOf(doc).reversed) {
+          if (joinedAbovePaths.contains(above.docPath) &&
+              placed.add(above.docPath)) {
+            result.add(above);
+          }
+        }
+      }
+      result.add(doc);
+    }
+    return result;
   }
 
   /// Returns [ordered] with each [linkedDocs] doc spliced in at its place.
@@ -450,7 +474,7 @@ final class Bundle {
     required bool marksSpecs,
     required bool inSummary,
   }) {
-    final designTop = _designTopOf(index, target, top);
+    final designTop = _nestingTopOf(index, target, top);
     final chain = index.chainOf(target);
     final topAt = chain.indexOf(designTop);
     _addDesignSubtree(
@@ -540,7 +564,14 @@ final class Bundle {
     nameListTops.add(top.docPath);
   }
 
-  IndexedDoc _designTopOf(DocIndex index, IndexedDoc target, IndexedDoc top) {
+  /// Returns [target]'s nearest nesting doc: the doc a pick of [target]
+  /// takes as its top in every mode.
+  IndexedDoc nestingTopOf(DocIndex index, IndexedDoc target) {
+    final effective = _effectiveOf(index, target);
+    return _nestingTopOf(index, effective, _topDocOf(index, effective));
+  }
+
+  IndexedDoc _nestingTopOf(DocIndex index, IndexedDoc target, IndexedDoc top) {
     final nestingId = index.set.nestingType?.id;
     if (nestingId == null) return top;
     return index
@@ -669,6 +700,7 @@ Bundle pickBundle(
   joinLinkedDocs(index, bundle, [
     for (final picks in bundle.argumentPicks) ...picks,
   ]);
+  joinDocsAbove(index, bundle);
   bundle.markImported(
     importedPaths,
     named: {for (final d in picked) d.docPath},

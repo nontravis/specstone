@@ -111,6 +111,7 @@ enum FindingKind {
   linkTargetMissing('link_target_missing'),
   linkOutsideDocs('link_outside_docs'),
   linkTextStale('link_text_stale'),
+  linkDocAddress('link_doc_address'),
   markdownUnparsed('markdown_unparsed'),
   docNameUnresolved('doc_name_unresolved'),
   perTargetReference('per_target_reference'),

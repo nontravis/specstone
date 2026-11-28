@@ -453,8 +453,10 @@ const _fieldChildren = <FormatKey>[
   FormatKey(
     'bundle_with',
     whenRequired: 'optional',
-    valueForm: 'boolean',
-    meaning: 'true on a doc_ref field joins the docs it links into a bundle',
+    valueForm: 'boolean or list of query, implement, design',
+    meaning:
+        'on a doc_ref field joins the docs it links into a bundle; a list '
+        'sets the modes of the inward join',
   ),
   FormatKey(
     'required',

@@ -2066,6 +2066,386 @@ void main() {
     });
   });
 
+  group('link_doc_address', () {
+    Future<Directory> selfLinking(String address) => writeCheckProject(
+      extra: {
+        'docs/$loginArchitecture':
+            checkProjectFiles()['docs/$loginArchitecture']!.replaceFirst(
+              'One box.',
+              'One box. See [a]($address).',
+            ),
+      },
+    );
+
+    const architecture = '../../../specs/f01_login/ARCHITECTURE.md';
+
+    Future<List<Finding>> addressOf(Directory project) async => [
+      for (final f in (await checkOf(project)).findings)
+        if (f.kind == FindingKind.linkDocAddress) f,
+    ];
+
+    Future<Directory> featureLinking(String text) => writeCheckProject(
+      extra: doc(
+        loginFeature,
+        'Users forget passwords.',
+        'Users forget passwords; $text',
+      ),
+    );
+
+    test('a typed target gives link_doc_address, its fix the relative path with the heading anchor of its key', () async {
+      final found = await addressOf(
+        await featureLinking('[Login](architecture:login#components).'),
+      );
+
+      expect(
+        [for (final f in found) f.textLine],
+        [
+          '$loginFeature:14: link_doc_address: link target architecture:login#components is a doc address, which opens nothing; write $architecture#components',
+        ],
+      );
+      expect(found.single.keys, {
+        'value': 'architecture:login#components',
+        'fix': '$architecture#components',
+      });
+      expect(found.single.waitsFor, WaitsFor.agent);
+    });
+
+    test('a key no section of the named doc holds leaves the path alone as the fix and names the key', () async {
+      final found = await addressOf(
+        await featureLinking('[Login](architecture:login#nokey).'),
+      );
+
+      expect(found.single.keys, {
+        'value': 'architecture:login#nokey',
+        'fix': architecture,
+      });
+      expect(
+        found.single.message,
+        'link target architecture:login#nokey is a doc address, which opens nothing, and the doc it names holds no section nokey; write $architecture',
+      );
+    });
+
+    test(
+      'an address no reachable doc carries has no fix and is named unresolved',
+      () async {
+        final found = await addressOf(
+          await featureLinking('[Login](architecture:nosuch).'),
+        );
+
+        expect(found.single.keys, {'value': 'architecture:nosuch'});
+        expect(
+          found.single.message,
+          'link target architecture:nosuch is a doc address that names no doc',
+        );
+      },
+    );
+
+    test('an address two docs answer has no fix and names each project path', () async {
+      final project = await writeTwinProject(
+        extra: doc(
+          loginNf,
+          'Users wait.',
+          'Users wait. See [a](architecture:login).',
+        ),
+      );
+
+      final found = [
+        for (final f in await addressOf(project))
+          if (f.path == loginNf) f,
+      ];
+
+      expect(found.single.keys, {
+        'value': 'architecture:login',
+        'targetPaths': [
+          'docs/specs/flutter/f01_login/ARCHITECTURE.md',
+          'docs/specs/jaspr/f01_login/ARCHITECTURE.md',
+        ],
+      });
+      expect(
+        found.single.message,
+        'link target architecture:login is a doc address that names two docs: '
+        'docs/specs/flutter/f01_login/ARCHITECTURE.md, '
+        'docs/specs/jaspr/f01_login/ARCHITECTURE.md; write a link to the one it means',
+      );
+    });
+
+    test('in a per-target doc, an address resolves among its own target and the shared docs', () async {
+      final architectureText = checkProjectFiles()['docs/$loginArchitecture']!
+          .replaceFirst(
+            'One box.',
+            'One box. See [a](architecture:login#components).',
+          );
+      final project = await writeTwinProject(
+        extra: {'docs/$jasprArchitecture': architectureText},
+      );
+
+      final found = [
+        for (final f in await addressOf(project))
+          if (f.path == jasprArchitecture) f,
+      ];
+
+      expect(found.single.keys, {
+        'value': 'architecture:login#components',
+        'fix': 'ARCHITECTURE.md#components',
+      });
+    });
+
+    test(
+      'an underscore-id target gives link_doc_address and no file-link finding',
+      () async {
+        final project = await featureLinking(
+          '[Add](user_story:login/email_login).',
+        );
+
+        expect(
+          [for (final f in await addressOf(project)) f.keys],
+          [
+            {
+              'value': 'user_story:login/email_login',
+              'fix': 'us01_email_login/USER_STORY.md',
+            },
+          ],
+        );
+        expect([
+          for (final f in (await checkOf(project)).findings)
+            if (f.kind == FindingKind.linkTargetMissing ||
+                f.kind == FindingKind.linkOutsideDocs)
+              f.textLine,
+        ], isEmpty);
+      },
+    );
+
+    test(
+      'a doc addressing itself gets no path fix and is named the doc itself',
+      () async {
+        final project = await writeCheckProject(
+          extra: {
+            'docs/$loginArchitecture':
+                checkProjectFiles()['docs/$loginArchitecture']!.replaceFirst(
+                  'One box.',
+                  'One box. See [a](architecture:login).',
+                ),
+          },
+        );
+
+        final found = [
+          for (final f in await addressOf(project))
+            if (f.path == loginArchitecture) f,
+        ];
+
+        expect(found.single.keys, {'value': 'architecture:login'});
+        expect(
+          found.single.message,
+          'link target architecture:login is a doc address that names the doc that holds it',
+        );
+      },
+    );
+
+    test(
+      'a doc addressing itself by a key it lacks gets no path fix',
+      () async {
+        final project = await selfLinking('architecture:login#nokey');
+
+        expect(
+          [
+            for (final f in await addressOf(project))
+              if (f.path == loginArchitecture) '${f.keys} ${f.message}',
+          ],
+          [
+            '{value: architecture:login#nokey} link target architecture:login#nokey is a doc address that names the doc that holds it',
+          ],
+        );
+      },
+    );
+
+    test('a doc addressing itself by a key it holds gets its own file name and the anchor', () async {
+      final project = await selfLinking('architecture:login#components');
+
+      expect(
+        [
+          for (final f in await addressOf(project))
+            if (f.path == loginArchitecture) f.keys,
+        ],
+        [
+          {
+            'value': 'architecture:login#components',
+            'fix': 'ARCHITECTURE.md#components',
+          },
+        ],
+      );
+    });
+
+    test('a project doc type whose id is data gets link_doc_address for a data link', () async {
+      final project = await writeCheckProject(
+        extra: {
+          '.specstone/templates/data.yaml':
+              'id: data\nextends: nf\n'
+              'path: prds/features/f{nn}_{slug}/us{nn}_{slug}/sn{nn}_{slug}.md\n',
+          ...doc(
+            loginFeature,
+            'Users forget passwords.',
+            'Users forget passwords; [x](data:nosuch).',
+          ),
+        },
+      );
+
+      expect(
+        [for (final f in await addressOf(project)) '${f.keys} ${f.message}'],
+        [
+          '{value: data:nosuch} link target data:nosuch is a doc address that names no doc',
+        ],
+      );
+    });
+
+    group('a fix path across the docs root and the records root resolves', () {
+      const linkKinds = {
+        FindingKind.linkDocAddress,
+        FindingKind.linkUnresolved,
+        FindingKind.linkTargetMissing,
+        FindingKind.linkAnchorMissing,
+        FindingKind.linkOutsideDocs,
+      };
+
+      Map<String, String> linking(String docPath, String target) =>
+          docPath == loginRecord
+          ? doc(
+              loginRecord,
+              '# Login implementation\n',
+              '# Login implementation\n\nSee [x]($target).\n',
+            )
+          : doc(docPath, 'One box.', 'One box. See [x]($target).');
+
+      for (final (:label, :from, :address, :fix) in [
+        (
+          label: 'a record naming a PRD doc',
+          from: loginRecord,
+          address: 'user_story:login/email_login',
+          fix: '../../../docs/$loginStory',
+        ),
+        (
+          label: 'a docs doc naming a record',
+          from: loginArchitecture,
+          address: 'implementation:login',
+          fix: '../../../.specstone/records/f01_login/IMPLEMENTATION.md',
+        ),
+      ]) {
+        test(label, () async {
+          final found = await addressOf(
+            await writeCheckProject(extra: linking(from, address)),
+          );
+          final fixed = await checkOf(
+            await writeCheckProject(extra: linking(from, fix)),
+          );
+
+          expect(
+            [
+              for (final f in found)
+                if (f.path == from) f.keys['fix'],
+            ],
+            [fix],
+          );
+          expect([
+            for (final f in fixed.findings)
+              if (f.path == from && linkKinds.contains(f.kind)) f.textLine,
+          ], isEmpty);
+        });
+      }
+    });
+
+    test('a Thai heading key in a spaced folder gets a fix path that '
+        'resolves', () async {
+      const notes = {
+        '.specstone/templates/note.yaml':
+            'id: note\ndescription: A team note.\n'
+            'path: specs/team notes/{slug}.md\n'
+            'sections:\n'
+            '  - id: summary\n    header: Summary\n    description: Sum.\n',
+        'docs/specs/team notes/onboarding.md':
+            '# Onboarding\n\n## Summary\n\nSum.\n\n## ขั้นตอน\n\nStep.\n',
+      };
+      const fix = '../../../specs/team%20notes/onboarding.md#ขั้นตอน';
+      Future<List<Finding>> linking(String target) async => (await checkOf(
+        await writeCheckProject(
+          extra: {
+            ...notes,
+            ...doc(
+              loginFeature,
+              'Users forget passwords.',
+              'Users forget passwords; [x]($target).',
+            ),
+          },
+        ),
+      )).findings;
+
+      final found = await linking('note:onboarding#ขั้นตอน');
+      final fixed = await linking(fix);
+
+      expect(
+        [
+          for (final f in found)
+            if (f.kind == FindingKind.linkDocAddress) f.keys['fix'],
+        ],
+        [fix],
+      );
+      expect([
+        for (final f in fixed)
+          if (f.path == loginFeature && f.kind.wire.startsWith('link_'))
+            f.textLine,
+      ], isEmpty);
+    });
+
+    group('each link form reads an address as it does today', () {
+      const addressFinding =
+          '$loginFeature:14: link_doc_address: link target architecture:login '
+          'is a doc address, which opens nothing; write $architecture';
+      for (final (:label, :text, :findings) in [
+        (
+          label: 'a reference definition',
+          text: '[Login][r].\n\n[r]: architecture:login',
+          findings: [addressFinding],
+        ),
+        (
+          label: 'an image',
+          text: '![Login](architecture:login).',
+          findings: [addressFinding],
+        ),
+        (
+          label: 'an autolink',
+          text: '<architecture:login>.',
+          findings: [addressFinding],
+        ),
+        // A type id is lower case, so this scheme names no doc type.
+        (
+          label: 'an upper-case scheme',
+          text: '[Login](Architecture:login).',
+          findings: <String>[],
+        ),
+      ]) {
+        test(label, () async {
+          final project = await featureLinking(text);
+
+          expect([
+            for (final f in (await checkOf(project)).findings)
+              if (f.path == loginFeature && f.kind.wire.startsWith('link_'))
+                f.textLine,
+          ], findings);
+        });
+      }
+    });
+
+    test('a scheme that names no doc type gives no finding', () async {
+      final project = await featureLinking(
+        '[x](zz:thing), [m](mailto:a@b.c), [t](tel:+66123), and '
+        '[f](ftp://h/x).',
+      );
+
+      expect([
+        for (final f in (await checkOf(project)).findings)
+          if (f.kind.wire.startsWith('link_')) f.textLine,
+      ], isEmpty);
+    });
+  });
+
   group('link_text_stale', () {
     const architecture = '../../../specs/f01_login/ARCHITECTURE.md';
     const story = 'us01_email_login/USER_STORY.md';

@@ -4,7 +4,12 @@ import 'package:specstone_core/src/doc_model/markdown_body.dart';
 import 'package:specstone_core/src/doc_model/models/destination_kind.dart';
 import 'package:specstone_core/src/doc_model/models/source_order_nodes.dart';
 import 'package:specstone_core/src/doc_model/reference_grammar.dart'
-    show parsedDestinationOf, readDocAddress;
+    show
+        SchemeLink,
+        isDocTypeIdShaped,
+        parsedDestinationOf,
+        readDocAddress,
+        readLinkTarget;
 import 'package:specstone_core/src/index_query/link_scan.dart';
 import 'package:specstone_core/src/index_query/models/href_destination.dart';
 import 'package:specstone_core/src/index_query/models/href_destinations.dart';
@@ -23,6 +28,7 @@ const LinkPlaces noLinks = LinkPlaces(
   docLinks: [],
   fileLinks: [],
   selfLinks: [],
+  addressLinks: [],
   texts: [],
   addressTexts: [],
   readersAgree: true,
@@ -138,6 +144,7 @@ LinkPlaces? linkPlacesOf(
     docLinks: placesOf(_LinkKind.doc),
     fileLinks: placesOf(_LinkKind.file),
     selfLinks: placesOf(_LinkKind.self),
+    addressLinks: placesOf(_LinkKind.address),
     texts: [
       for (final link in written)
         if (_itemIdShapedText.hasMatch(link.text)) link,
@@ -389,7 +396,7 @@ String? _hrefOfLink(String destination) {
 }
 
 /// The class a placed href falls into.
-enum _LinkKind { doc, file, self }
+enum _LinkKind { doc, file, self, address }
 
 /// A placed href together with its index among the hrefs, the path it
 /// resolved to, its class, and its decoded anchor.
@@ -409,13 +416,27 @@ final class _PlacedHref {
   final String? anchor;
 }
 
+/// Whether [href] opens with a scheme shaped as a doc type id, a web address
+/// excepted.
+///
+/// The index builds link places without the merged doc types, so any such
+/// scheme is kept; `check` drops those that name no doc type of the project.
+bool _isAddressHref(String href) => switch (readLinkTarget(href)) {
+  SchemeLink(:final scheme) =>
+    scheme != 'http' && scheme != 'https' && isDocTypeIdShaped(scheme),
+  _ => false,
+};
+
 /// Returns the hrefs [linkPlacesOf] places, each with its index in [hrefs],
 /// the path it resolved to, and its class.
 ///
 /// A link to a `.md` doc other than [docPath] is a doc link; a link to
 /// [docPath] itself is a self link, a bare `#anchor` and an empty path with
-/// no anchor (`[x]()`, `[x](?q)`) included; a web address, another scheme, and
-/// a rooted path are left out; every other relative link is a file link.
+/// no anchor (`[x]()`, `[x](?q)`) included; a web address and a rooted path
+/// are left out; every non-web link whose scheme is shaped as a doc type id,
+/// `mailto:` and `tel:` included, is an address link, and `check` keeps those
+/// whose id the merged doc types define; a scheme not so shaped is left out;
+/// every other relative link is a file link.
 ///
 /// Each href resolves exactly once: the caller reads the path from here
 /// instead of resolving again. A null href, a link `markdown` drops, is no
@@ -435,6 +456,18 @@ List<_PlacedHref> _placedHrefs(String docPath, List<String?> hrefs) {
           target: target.docPath,
           kind: kind,
           anchor: target.anchor,
+        ),
+      );
+      continue;
+    }
+    if (_isAddressHref(href)) {
+      placed.add(
+        _PlacedHref(
+          index: index,
+          href: href,
+          target: href,
+          kind: _LinkKind.address,
+          anchor: null,
         ),
       );
       continue;

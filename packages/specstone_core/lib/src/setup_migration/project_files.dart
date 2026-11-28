@@ -26,9 +26,18 @@ const _draftOrder = [
   'tech_stack',
 ];
 
+/// Returns [names] as `config.yaml` lists them: `prd-core` first when it is
+/// among them, the rest in code point order.
+List<String> pinNamesInConfigOrder(Iterable<String> names) {
+  final sorted = names.toList()..sort(compareCodePoints);
+  if (sorted.remove(corePackName)) sorted.insert(0, corePackName);
+  return sorted;
+}
+
 /// Returns the `config.yaml` text pinning each of [pins].
 ///
-/// Writes `packs:`, one pin per line in code point order of the name, then a
+/// Writes `packs:`, one pin per line, `prd-core` first and the rest in code
+/// point order of the name (see [pinNamesInConfigOrder]), then a
 /// `code_root:` line only when [codeRoot] is not `.` or [keepCodeRootKey] is
 /// set, then a `targets:` map only when [targets] is not empty, then an
 /// `agent_file_roots:` list only when [agentFileRoots] is not empty, then an
@@ -76,7 +85,7 @@ String configText(
       );
     }
   }
-  final names = pins.keys.toList()..sort(compareCodePoints);
+  final names = pinNamesInConfigOrder(pins.keys);
   final lines = [for (final name in names) '  $name: ${pins[name]}\n'];
   final codeRootLine = codeRoot == '.' && !keepCodeRootKey
       ? ''
@@ -107,6 +116,15 @@ String _targetLines(CodeTarget target) {
   return '  ${_stringScalar(name)}:\n'
       '    code_root: ${_stringScalar(target.codeRoot)}\n';
 }
+
+/// Returns the doc types `init` writes as drafts: the [singularDocTypes] of
+/// [set] that are one of the six starting ids, in their order.
+///
+/// A pack that layers on a starting type adds no draft of its own.
+List<MergedDocType> initDraftTypes(MergedSet set) => [
+  for (final docType in singularDocTypes(set))
+    if (_draftOrder.contains(docType.id)) docType,
+];
 
 /// Returns the doc types of [set] whose path holds no `{nn}` and no `{slug}`,
 /// project spec doc types excluded.

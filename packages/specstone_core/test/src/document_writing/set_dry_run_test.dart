@@ -370,4 +370,29 @@ void main() {
       expect(jsonEncode(answer.json), isNot(contains('E01')));
     },
   );
+
+  test(
+    'a dry run of a body that links a doc address is refused as the write is',
+    () async {
+      final root = await check.writeCheckProject();
+      final before = _docBytes(root);
+      await expectLater(
+        _dryRun(
+          root,
+          '$_fr#rationale',
+          '[Login](user_story:login/email_login)\n',
+        ),
+        throwsA(
+          isA<IndexFault>()
+              .having((f) => f.code, 'code', IndexFaultCode.argumentInvalid)
+              .having(
+                (f) => f.message,
+                'message',
+                contains('user_story:login/email_login'),
+              ),
+        ),
+      );
+      expect(_docBytes(root), before);
+    },
+  );
 }

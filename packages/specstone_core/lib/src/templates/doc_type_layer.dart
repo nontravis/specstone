@@ -82,8 +82,9 @@ final class FieldEntry {
 
   /// The `bundle_with` value as written, or null when absent.
   ///
-  /// A boolean on any field; the merge keeps it on a `doc_ref` field only.
-  final bool? bundleWith;
+  /// A boolean or mode list on any field; the merge keeps it on a `doc_ref`
+  /// field only.
+  final BundleWith? bundleWith;
 
   /// What the field holds, when written.
   final String? description;
@@ -849,11 +850,10 @@ FieldEntry parseFieldEntry(
         : stringsOf(docTypesList, 'doc_types', file: file, prefix: prefix),
     pointer: pointer,
     root: root,
-    bundleWith: optionalValue<bool>(
+    bundleWith: _parseBundleWith(
       entry,
-      'bundle_with',
       file: file,
-      prefix: '$keyPrefix[$index].',
+      key: '$keyPrefix[$index].bundle_with',
     ),
     description: optionalValue<String>(
       entry,
@@ -872,6 +872,32 @@ FieldEntry parseFieldEntry(
         false,
   );
 }
+
+/// Reads the `bundle_with` key of [entry]: a boolean, or a non-empty list of
+/// [bundleModeWires]; null when absent.
+///
+/// Throws `unknown_value` at [key] for any other value.
+BundleWith? _parseBundleWith(
+  YamlMap entry, {
+  required String file,
+  required String key,
+}) => switch (entry['bundle_with']) {
+  null => null,
+  final bool flag => BundleWith.flag(flag),
+  final YamlList list
+      when list.isNotEmpty &&
+          list.every(
+            (mode) => mode is String && bundleModeWires.contains(mode),
+          ) =>
+    BundleWith.modes(List<String>.from(list)),
+  _ => throw TemplateFault(
+    FaultCode.unknownValue,
+    'the key bundle_with must be true, false, or a list of query, '
+    'implement, or design',
+    file: file,
+    key: key,
+  ),
+};
 
 const _defaultLanguage = 'default';
 

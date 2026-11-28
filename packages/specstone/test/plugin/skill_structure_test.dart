@@ -4386,6 +4386,23 @@ void _bootstrapRoutingTests() {
     expect(picks, contains('sync'));
     expect(picks, isNot(contains('bootstrap')));
   });
+
+  test('init skill calls init --list-packs first and init second', () {
+    final body = _bodyOf(_pluginText('specstone-init/SKILL.md'));
+    final commands = [
+      for (final block in _fencedBlock.allMatches(body))
+        for (final line in block.group(1)!.split('\n'))
+          if (line.startsWith('specstone ')) line,
+    ];
+
+    expect(commands.first, startsWith('specstone init --list-packs'));
+    expect(commands[1], startsWith('specstone init'));
+    expect(commands[1], isNot(contains('--list-packs')));
+    expect(body, contains('--pack'));
+    expect(body, contains('pack_not_found'));
+    expect(body, contains('config_exists'));
+    expect(body, isNot(contains('six drafts')));
+  });
 }
 
 // MARK: - json paths

@@ -138,6 +138,12 @@ Future<ReadAnswer> answerSetDryRun(
       session.index.typeOf(doc) ??
       (throw StateError('${doc.docPath} is typed but its type is gone'));
   checkPartText(doc: doc, docType: docType, target: target, text: text);
+  refuseDocAddressLinks(
+    session.index,
+    docPathOf: () => doc.docPath,
+    lf: toLf(text),
+    subject: target is LeadTarget ? 'the lead' : 'the body',
+  );
 
   final content = session.index.contentOf(doc);
   final current = toLf(content.text);

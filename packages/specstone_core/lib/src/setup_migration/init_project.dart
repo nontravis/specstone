@@ -11,7 +11,6 @@ import 'package:specstone_core/src/document_writing/new_doc.dart';
 import 'package:specstone_core/src/document_writing/root_trust.dart';
 import 'package:specstone_core/src/rendering/render_fault.dart';
 import 'package:specstone_core/src/setup_migration/agent_targets.dart';
-import 'package:specstone_core/src/setup_migration/carried_packs.dart';
 import 'package:specstone_core/src/setup_migration/migrate_fault.dart';
 import 'package:specstone_core/src/setup_migration/models/rendered_file.dart'
     show AgentFolderGroup;
@@ -22,6 +21,7 @@ import 'package:specstone_core/src/templates/code_point_order.dart';
 import 'package:specstone_core/src/templates/code_target.dart';
 import 'package:specstone_core/src/templates/merged_set.dart';
 import 'package:specstone_core/src/templates/project_config.dart';
+import 'package:specstone_core/src/templates/template_fault.dart';
 import 'package:specstone_core/src/templates/template_resolver.dart';
 import 'package:specstone_core/src/version.dart';
 
@@ -33,6 +33,7 @@ final class InitRequest {
     required this.templates,
     required this.out,
     this.warn = warnOnStderr,
+    this.packs = const [],
   });
 
   /// The folder the new project root is taken from.
@@ -50,6 +51,88 @@ final class InitRequest {
   /// Reports one warning line, such as an agent file the run leaves outside
   /// the project root; writes it to stderr unless replaced.
   final void Function(String line) warn;
+
+  /// The `--pack` values as given, repeats included; empty pins the default
+  /// packs.
+  final List<String> packs;
+}
+
+/// The packs a new project pins when no `--pack` names one.
+const List<String> _defaultPacks = [corePackName, 'software-tech'];
+
+/// The packs a new project pins.
+final class _PinnedPacks {
+  const new(this.names, this.basesOnly);
+
+  /// Checks each of [requested] and follows `extends`.
+  ///
+  /// Throws `pack_not_found` for the first name in name order that no shipped
+  /// or personal pack carries, and a pack's load fault for a manifest that does
+  /// not load.
+  factory of(
+    List<String> requested,
+    TemplateResolver templates, {
+    required Directory? homeDirectory,
+  }) {
+    final named = requested.isEmpty ? _defaultPacks.toSet() : requested.toSet();
+    _requireCarried(named, templates, homeDirectory);
+    final pinned = {corePackName, ...named};
+    final basesOnly = _followExtends(pinned, templates, homeDirectory);
+    return _PinnedPacks(pinned.toList()..sort(compareCodePoints), basesOnly);
+  }
+
+  /// Every pinned pack, in code point order.
+  final List<String> names;
+
+  /// Each pack pinned only because a pinned pack extends it, mapped to that
+  /// pack.
+  final Map<String, String> basesOnly;
+}
+
+/// Throws `pack_not_found` for the first of [names], in name order, that no
+/// shipped or personal pack carries.
+void _requireCarried(
+  Set<String> names,
+  TemplateResolver templates,
+  Directory? homeDirectory,
+) {
+  for (final name in names.toList()..sort(compareCodePoints)) {
+    if (templates.carriesPack(name, homeDirectory: homeDirectory)) continue;
+    throw TemplateFault(
+      FaultCode.packNotFound,
+      'no shipped or personal pack named $name',
+      file: projectConfigPath,
+      key: 'packs.$name',
+    );
+  }
+}
+
+/// Adds to [pinned] each pack a pinned pack extends, transitively, and returns
+/// each added pack mapped to the pack that reached it.
+///
+/// A base no pack carries stays out, so the merged set's load raises
+/// `extends_target_unknown` for it, as `migrate --add` does.
+Map<String, String> _followExtends(
+  Set<String> pinned,
+  TemplateResolver templates,
+  Directory? homeDirectory,
+) {
+  final basesOnly = <String, String>{};
+  final pending = pinned.toList()..sort(compareCodePoints);
+  for (var at = 0; at < pending.length; at++) {
+    final pack = pending[at];
+    final base = templates.availableManifests([
+      pack,
+    ], homeDirectory: homeDirectory)[pack]!.extendsPack;
+    if (base == null ||
+        !templates.carriesPack(base, homeDirectory: homeDirectory) ||
+        !pinned.add(base)) {
+      continue;
+    }
+    pending.add(base);
+    basesOnly[base] = pack;
+  }
+  return basesOnly;
 }
 
 /// Runs `specstone init` and returns its exit status.
@@ -57,8 +140,10 @@ final class InitRequest {
 /// Takes the root from [rootThroughDocsLink] with no walk up, writes the drafts
 /// and then the config, and keeps any draft that exists.
 ///
-/// Throws `config_exists` for a root holding the config, and
-/// `output_not_writable` for an untrusted root or a file the disk refuses.
+/// Throws `config_exists` for a root holding the config, `pack_not_found` for a
+/// `--pack` name no pack carries, a pack's load fault for a pinned set that
+/// does not load, and `output_not_writable` for an untrusted root or a file the
+/// disk refuses. The pack faults come before the trust check.
 Future<int> runInit(InitRequest request) async {
   final root = rootThroughDocsLink(request.workingDirectory);
   requireSpecstoneFolder(root);
@@ -70,12 +155,21 @@ Future<int> runInit(InitRequest request) async {
       file: projectConfigPath,
     );
   }
+  final pinned = _PinnedPacks.of(
+    request.packs,
+    request.templates,
+    homeDirectory: request.homeDirectory,
+  );
+  final pinnedSet = request.templates.resolveCarriedPinned(
+    packNames: pinned.names,
+    homeDirectory: request.homeDirectory,
+  );
   RootTrust.at(
     folder: _linkFolderOf(request.workingDirectory, root) ?? root,
     root: root,
     homeDirectory: request.homeDirectory,
   ).requireTrusted(projectConfigPath);
-  return _scaffold(root, request);
+  return _scaffold(root, request, pinnedSet, pinned);
 }
 
 /// Returns [folder], canonical, when it is not [root], else null.
@@ -87,24 +181,26 @@ Directory? _linkFolderOf(Directory folder, Directory root) {
   return own.path == root.path ? null : own;
 }
 
-/// Plans the agent files, writes each singular draft, project spec doc types
-/// excepted, then the agent files, then the config last.
+/// Plans the agent files, writes each draft of [initDraftTypes], then the agent
+/// files, then the config last.
 ///
-/// Keeps each draft that already exists and names it `kept`; prints the Codex
-/// trust line last when the plan writes `.codex/hooks.json`. Starts no git
-/// process, so the new files stay untracked. Throws
-/// `agent_block_malformed` before the first write.
-int _scaffold(Directory root, InitRequest request) {
-  final PinnedSet(:set, :pins) = request.templates.resolveCarriedPinned(
-    packNames: carriedPacks,
-    homeDirectory: request.homeDirectory,
-  );
+/// Keeps each draft that already exists and names it `kept`; prints the config
+/// line, one extends line per base in [pinned], and the Codex trust line last
+/// when the plan writes `.codex/hooks.json`. Starts no git process, so the new
+/// files stay untracked. Throws `agent_block_malformed` before the first write.
+int _scaffold(
+  Directory root,
+  InitRequest request,
+  PinnedSet pinnedSet,
+  _PinnedPacks pinned,
+) {
+  final PinnedSet(:set, :pins) = pinnedSet;
   final agentInputs = _agentInputsOf(root, set);
   final agentPlan = planAgentWrites(agentInputs, full: true);
   final stamp = agentFilesStampAfter(agentInputs, agentPlan, current: null);
   agentPlan.skipped.forEach(request.warn);
   final docsRoot = Directory.fromUri(root.uri.resolve('docs/'));
-  for (final docType in singularDocTypes(set)) {
+  for (final docType in initDraftTypes(set)) {
     final path = docType.path;
     if (path == null) continue;
     final file = fileOfDocPath(path, docsRoot: docsRoot, projectRoot: root);
@@ -128,10 +224,15 @@ int _scaffold(Directory root, InitRequest request) {
     shown: projectConfigPath,
   );
   final list = [
-    for (final name in pins.keys.toList()..sort(compareCodePoints))
-      '$name ${pins[name]}',
+    for (final name in pinNamesInConfigOrder(pins.keys)) '$name ${pins[name]}',
   ].join(', ');
   request.out.writeln('created $projectConfigPath: $list');
+  final basesByName = pinned.basesOnly.keys.toList()..sort(compareCodePoints);
+  for (final base in basesByName) {
+    request.out.writeln(
+      'pinned $base ${pins[base]}: ${pinned.basesOnly[base]} extends it',
+    );
+  }
   if (holdsCodexHooks(agentPlan.paths)) request.out.writeln(codexTrustLine);
   return 0;
 }

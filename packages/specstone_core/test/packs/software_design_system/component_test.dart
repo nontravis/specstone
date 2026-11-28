@@ -1,8 +1,10 @@
 import 'package:specstone_core/src/consistency_check/finding.dart';
+import 'package:specstone_core/src/index_query/bundle.dart';
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/check_fixture.dart';
+import '../../helpers/nested_fixture.dart';
 import '../../helpers/pattern_findings.dart';
 import '../../helpers/prd_core.dart';
 import '../../helpers/software_design_system.dart';
@@ -112,6 +114,13 @@ void main() {
       ]);
     });
 
+    test('the feature field joins inward in design and implement', () {
+      expect(fieldOf(component, 'feature').bundleWith?.toJson(), [
+        'design',
+        'implement',
+      ]);
+    });
+
     test('the component guide lists its sections in the read order', () {
       expect(component.sections.map((s) => s.header), [
         'Purpose',
@@ -134,6 +143,27 @@ void main() {
       ];
       expect(optional, ['anatomy', 'variants', 'states', 'keyboard']);
       expect(component.sections, hasLength(9));
+    });
+  });
+
+  group('component join', () {
+    test("a story's implement bundle joins each component pointing at its "
+        'feature, and a story of another feature joins none', () async {
+      final index = await nestedIndexWith({
+        '.specstone/config.yaml': softwareDesignSystemConfig(),
+        'docs/$_groupDoc': _group,
+        'docs/$_componentDoc': _component(feature: 'shop/cart'),
+      });
+
+      Map<String, Object?> joined(String story) => pickBundle(
+        index,
+        [story],
+        BundleMode.implement,
+        noProject: false,
+      ).linkedDocs;
+
+      expect(joined('shop/cart/add_item'), contains(_componentDoc));
+      expect(joined('shop/pay/card'), isNot(contains(_componentDoc)));
     });
   });
 

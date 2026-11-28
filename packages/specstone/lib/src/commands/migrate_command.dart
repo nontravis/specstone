@@ -30,6 +30,12 @@ class MigrateCommand extends SpecstoneCommand {
         splitCommas: false,
         help: 'Pin a shipped or personal pack the project does not pin yet.',
       )
+      ..addMultiOption(
+        'remove',
+        valueHelp: 'pack',
+        splitCommas: false,
+        help: 'Drop the pin of a pack the project pins and no doc needs.',
+      )
       ..addFlag(
         'json',
         negatable: false,
@@ -47,7 +53,7 @@ class MigrateCommand extends SpecstoneCommand {
 
   @override
   String get invocation =>
-      'specstone migrate [--add <pack>]... '
+      'specstone migrate [--add <pack>]... [--remove <pack>]... '
       '[--dry-run [--out [<path>]] | --yes --plan <hash>] [--json]';
 
   @override
@@ -68,6 +74,10 @@ class MigrateCommand extends SpecstoneCommand {
     final added = args.multiOption('add');
     if (!added.every(isPackName)) {
       usageException('--add takes a pack name in kebab-case');
+    }
+    final removed = args.multiOption('remove');
+    if (!removed.every(isPackName)) {
+      usageException('--remove takes a pack name in kebab-case');
     }
     final runner = specstoneRunner;
     final console = runner.console;
@@ -93,6 +103,7 @@ class MigrateCommand extends SpecstoneCommand {
           environment: runner.environment,
           planHash: planHash,
           addedPacks: added,
+          removedPacks: removed,
           generators: runner.generators,
         ),
       );

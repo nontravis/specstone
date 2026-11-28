@@ -612,4 +612,38 @@ void main() {
       },
     );
   });
+
+  test(
+    'new with a doc address link in its text exits 64 and creates no file',
+    () async {
+      final root = await writeWriteProject();
+      final folder = Directory('${root.path}/docs/prds/features/f01_login');
+      final before = folder
+          .listSync(recursive: true)
+          .map((e) => e.path)
+          .toSet();
+      final (:runner, :out, :err) = writeRunner(
+        root,
+        console: FakeConsole(
+          input: '# Quoted\n\n[Reset](user_story:login/reset_password)\n',
+        ),
+      );
+      expect(
+        await runner.run([
+          'new',
+          'user_story',
+          '--parent',
+          'login',
+          '--slug',
+          'quoted',
+        ]),
+        64,
+      );
+      expect(err.toString(), contains('../us03_reset_password/USER_STORY.md'));
+      expect(
+        folder.listSync(recursive: true).map((e) => e.path).toSet(),
+        before,
+      );
+    },
+  );
 }

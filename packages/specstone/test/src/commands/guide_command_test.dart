@@ -214,6 +214,30 @@ void main() {
       expect(err.toString(), isEmpty);
     });
 
+    test('guide --json prints the bundle_with list a project doc type '
+        'writes', () async {
+      final runner = await runnerIn(
+        await projectWith({
+          '.specstone/templates/area_note.yaml':
+              'id: area_note\ndescription: One note per area.\n'
+              'path: notes/{slug}.md\n'
+              'fields:\n'
+              '  - id: area\n'
+              '    type: doc_ref\n'
+              '    doc_types: [feature]\n'
+              '    bundle_with: [design, implement]\n',
+        }),
+      );
+
+      expect(await runner.run(['guide', 'area_note', '--json']), 0);
+      final decoded = jsonDecode(out.toString()) as Map<String, Object?>;
+      final area = (decoded['fields']! as List<Object?>)
+          .cast<Map<String, Object?>>()
+          .singleWhere((f) => f['id'] == 'area');
+      expect(area['bundleWith'], ['design', 'implement']);
+      expect(err.toString(), isEmpty);
+    });
+
     test('an unknown type prints usage and '
         'exits 64', () async {
       final runner = await runnerIn(await projectWith({}));

@@ -703,6 +703,25 @@ lint:
       );
     });
 
+    test('toJson prints a bundle_with list as its modes and true as '
+        'true', () {
+      final json = _merge(
+        _featureLayer,
+        'fields: [{id: listed, type: doc_ref, '
+        'bundle_with: [design, implement]}, '
+        '{id: flagged, type: doc_ref, bundle_with: true}]',
+      ).toJson();
+
+      final fields = (json['fields']! as List<Object?>)
+          .cast<Map<String, Object>>();
+      final listed = fields.singleWhere((f) => f['id'] == 'listed');
+      final flagged = fields.singleWhere((f) => f['id'] == 'flagged');
+      expect(listed['bundleWith'], ['design', 'implement']);
+      expect(listed.keys, ['id', 'type', 'bundleWith']);
+      expect(flagged['bundleWith'], true);
+      expect(flagged.keys, ['id', 'type', 'bundleWith']);
+    });
+
     test('bundle prints right after path and query right after '
         'lint', () {
       const docType = MergedDocType(

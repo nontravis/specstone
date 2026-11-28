@@ -196,6 +196,8 @@ Future<int> _run(
   List<String>? warningLog,
   RunGit runGit = runMigrateGit,
   List<String> addedPacks = const [],
+  List<String> removedPacks = const [],
+  TemplateResolver? templates,
   GeneratorRegistry<DocIndex>? generators,
 }) async {
   var call = 0;
@@ -203,13 +205,14 @@ Future<int> _run(
     MigrateRequest(
       workingDirectory: root,
       homeDirectory: home ?? testHome(),
-      templates: TemplateResolver(),
+      templates: templates ?? TemplateResolver(),
       dryRun: dryRun,
       asJson: asJson,
       confirmation: confirmation,
       planHash: planHash,
       runGit: runGit,
       addedPacks: addedPacks,
+      removedPacks: removedPacks,
       readLine: () => call++ < answers.length ? answers[call - 1] : null,
       out: out,
       warn: (warnings ?? <String>[]).add,
@@ -365,6 +368,477 @@ void main() {
         packNotFound('beta'),
       );
     });
+  });
+
+  group('the names a remove checks before the trust and git checks', () {
+    final skipGit = hasGit ? null : 'git is not available';
+    final skillsPins = shippedPinsConfig([
+      'agent-skills',
+      'prd-core',
+      'software-tech',
+    ]);
+
+    Matcher usageError(String message) => throwsA(
+      isA<MigrateUsageError>().having((e) => e.message, 'message', message),
+    );
+
+    Matcher packNotFound(String name) => throwsA(
+      isA<TemplateFault>()
+          .having((f) => f.code, 'code', FaultCode.packNotFound)
+          .having((f) => f.file, 'file', '.specstone/config.yaml')
+          .having((f) => f.key, 'key', 'packs.$name')
+          .having(
+            (f) => f.message,
+            'message',
+            'no shipped or personal pack named $name',
+          ),
+    );
+
+    test('a --remove value checks a pending migrate run first', () async {
+      final root = await gitFixture({'.specstone/config.yaml': skillsPins});
+      writeJournal(root, [
+        CommitStep(message: 'move', paths: const ['a'], base: headOf(root)),
+      ]);
+
+      await expectLater(
+        _run(
+          root,
+          StringBuffer(),
+          addedPacks: ['agent-skills'],
+          removedPacks: ['agent-skills'],
+        ),
+        usageError(
+          'finish the pending migrate run first: run specstone migrate',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('a --remove value checks a name both lists give next', () async {
+      final root = await gitFixture({'.specstone/config.yaml': skillsPins});
+
+      await expectLater(
+        _run(
+          root,
+          StringBuffer(),
+          addedPacks: ['agent-skills'],
+          removedPacks: ['agent-skills'],
+        ),
+        usageError('agent-skills is in both --add and --remove'),
+      );
+    }, skip: skipGit);
+
+    test('a --remove value checks an added pinned name before the removed '
+        'names', () async {
+      final root = await gitFixture({'.specstone/config.yaml': skillsPins});
+
+      await expectLater(
+        _run(
+          root,
+          StringBuffer(),
+          addedPacks: ['software-tech'],
+          removedPacks: ['prd-core'],
+        ),
+        usageError(
+          'software-tech is already pinned at '
+          '${shippedPackVersions()['software-tech']}; run specstone migrate '
+          'to upgrade it',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('a --remove value checks an added name no pack carries before the '
+        'removed names', () async {
+      final root = await gitFixture({'.specstone/config.yaml': skillsPins});
+
+      await expectLater(
+        _run(
+          root,
+          StringBuffer(),
+          addedPacks: ['nope'],
+          removedPacks: ['prd-core'],
+        ),
+        packNotFound('nope'),
+      );
+    }, skip: skipGit);
+
+    test('--remove prd-core, a pack not pinned, and a pack a left pin extends '
+        'each refuse with their messages', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'prd-core',
+          'software-design-system',
+          'software-tech',
+        ]),
+      });
+      final before = _bytesUnder(root);
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['prd-core']),
+        usageError('prd-core stays pinned in every project'),
+      );
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['agent-skills']),
+        usageError('agent-skills is not pinned'),
+      );
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['software-tech']),
+        usageError(
+          'software-design-system extends software-tech; remove '
+          'software-design-system too, or keep software-tech',
+        ),
+      );
+
+      expect(_bytesUnder(root), before);
+    }, skip: skipGit);
+
+    test('--add of a pack that extends a removed pack refuses naming the '
+        'added pin', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig(),
+      });
+
+      await expectLater(
+        _run(
+          root,
+          StringBuffer(),
+          addedPacks: ['software-design-system'],
+          removedPacks: ['software-tech'],
+        ),
+        usageError(
+          'software-design-system extends software-tech; remove '
+          'software-design-system too, or keep software-tech',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('a remove name refusal wins over an untrusted root and a folder '
+        'outside git', () async {
+      final outside = await writeTree({
+        '.specstone/config.yaml': shippedPinsConfig(),
+      });
+      await expectLater(
+        _run(outside, StringBuffer(), removedPacks: ['agent-skills']),
+        usageError('agent-skills is not pinned'),
+      );
+
+      final linked = await linkedUpgradeFixture(files: _agentOnlyFiles());
+      if (linked == null) return;
+      await expectLater(
+        _run(
+          linked.code,
+          StringBuffer(),
+          removedPacks: ['agent-skills'],
+          home: linked.home,
+        ),
+        usageError('agent-skills is not pinned'),
+      );
+    }, skip: skipGit);
+
+    test(
+      '--remove b --remove a and --remove a --remove b plan one hash',
+      () async {
+        final root = await gitFixture({
+          '.specstone/config.yaml': shippedPinsConfig([
+            'agent-skills',
+            'marketing',
+            'prd-core',
+            'software-tech',
+          ]),
+        });
+        final texts = <String>[];
+        for (final order in [
+          ['marketing', 'agent-skills'],
+          ['agent-skills', 'marketing'],
+          ['agent-skills', 'marketing', 'agent-skills'],
+        ]) {
+          final out = StringBuffer();
+          await _run(root, out, dryRun: true, removedPacks: order);
+          texts.add(out.toString());
+        }
+
+        expect(texts.first, contains('plan '));
+        expect(texts[1], texts.first);
+        expect(texts[2], texts.first);
+      },
+      skip: skipGit,
+    );
+
+    test('a --remove passes its name checks while another pin sits one '
+        'release behind', () async {
+      final versions = shippedPackVersions()['prd-core']!.split('.');
+      final ahead = '${versions[0]}.${int.parse(versions[1]) + 1}.0';
+      final root = await gitFixture({
+        '.specstone/config.yaml': skillsPins,
+        ...skillFileTexts(),
+      });
+      final out = StringBuffer();
+
+      final status = await _run(
+        root,
+        out,
+        dryRun: true,
+        removedPacks: ['agent-skills'],
+        templates: resolverCarrying({'prd-core': ahead}),
+      );
+
+      expect(status, 0);
+    }, skip: skipGit);
+  });
+
+  group('the docs a remove leaves, typed by the packs left', () {
+    final skipGit = hasGit ? null : 'git is not available';
+    const deleteFirst =
+        'run specstone delete on each doc, or remove the named section or '
+        'field, first';
+
+    Matcher usageError(String message) => throwsA(
+      isA<MigrateUsageError>().having((e) => e.message, 'message', message),
+    );
+
+    test('a doc a removed pack types refuses naming each doc', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'agent-skills',
+          'prd-core',
+          'software-tech',
+        ]),
+        'docs/specs/skills/review.md': '# Review\n',
+        'docs/specs/skills/plan.md': '# Plan\n',
+      });
+      final before = _bytesUnder(root);
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['agent-skills']),
+        usageError(
+          'the packs left after removing agent-skills do not declare: '
+          'specs/skills/plan.md (no doc type), specs/skills/review.md (no doc '
+          'type); $deleteFirst',
+        ),
+      );
+
+      expect(_bytesUnder(root), before);
+    }, skip: skipGit);
+
+    test("a section a removed pack adds to a kept pack's doc type refuses "
+        'naming the doc and the section', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'marketing',
+          'personal-branding',
+          'prd-core',
+          'software-tech',
+        ]),
+        'docs/specs/marketing/VOICE.md':
+            '# Voice\n\n## Tone\n\nCalm.\n\n## Words\n\nPlain.\n\n'
+            '## Writing habits\n\nShort sentences.\n',
+      });
+      final before = _bytesUnder(root);
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['personal-branding']),
+        usageError(
+          'the packs left after removing personal-branding do not declare: '
+          'specs/marketing/VOICE.md (section Writing habits); $deleteFirst',
+        ),
+      );
+
+      expect(_bytesUnder(root), before);
+    }, skip: skipGit);
+
+    test('a doc of a personal pin below its home version refuses though the '
+        'home version moves its path', () async {
+      final home = testHome();
+      for (final MapEntry(:key, :value) in {
+        '.specstone/packs/zine/pack.yaml':
+            'name: zine\nversion: 2.0.0\nextends: prd-core\nmigrations:\n'
+            '  - from: 1.0.0\n    steps:\n'
+            '      - move_file: {doc_type: issue, from: "specs/zine/{slug}.md", '
+            'to: "specs/zine_issues/{slug}.md"}\n',
+        '.specstone/packs/zine/issue.yaml':
+            'id: issue\ndescription: An issue.\n'
+            'path: specs/zine_issues/{slug}.md\n',
+      }.entries) {
+        File('${home.path}/$key')
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(value);
+      }
+      final root = await gitFixture({
+        '.specstone/config.yaml': '${shippedPinsConfig()}  zine: 1.0.0\n',
+        'docs/specs/zine/spring.md': '# Spring\n',
+      });
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['zine'], home: home),
+        usageError(
+          'the packs left after removing zine do not declare: '
+          'specs/zine/spring.md (no doc type); $deleteFirst',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('an untyped doc in a checked folder refuses a remove whose pack typed '
+        'no doc', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'agent-skills',
+          'prd-core',
+          'software-tech',
+        ]),
+        'docs/specs/zz/stray.md': '# Stray\n',
+      });
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['agent-skills']),
+        usageError(
+          'the packs left after removing agent-skills do not declare: '
+          'specs/zz/stray.md (no doc type); $deleteFirst',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('a markdown file in no checked folder and no removed type path never '
+        'refuses', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'agent-skills',
+          'prd-core',
+          'software-tech',
+        ]),
+        'docs/notes.md': '# Notes\n',
+        'docs/superpowers/specs/design.md': '# Design\n',
+      });
+
+      final status = await _run(
+        root,
+        StringBuffer(),
+        dryRun: true,
+        removedPacks: ['agent-skills'],
+      );
+
+      expect(status, 0);
+    }, skip: skipGit);
+
+    test('a doc in a judged folder whose bytes are not UTF-8 is named '
+        'unreadable', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'agent-skills',
+          'prd-core',
+          'software-tech',
+        ]),
+      });
+      File('${root.path}/docs/specs/skills/latin.md')
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync([0x23, 0x20, 0x43, 0x61, 0x66, 0xE9, 0x0A]);
+
+      await expectLater(
+        _run(
+          root,
+          StringBuffer(),
+          dryRun: true,
+          removedPacks: ['agent-skills'],
+        ),
+        usageError(
+          'the packs left after removing agent-skills do not declare: '
+          'specs/skills/latin.md (unreadable); $deleteFirst',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('a doc whose bytes are not UTF-8 at a kept doc type path is skipped, '
+        'as before', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'agent-skills',
+          'prd-core',
+          'software-tech',
+        ]),
+      });
+      File('${root.path}/docs/specs/TECH_STACK.md')
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync([0x23, 0x20, 0x43, 0x61, 0x66, 0xE9, 0x0A]);
+
+      final status = await _run(
+        root,
+        StringBuffer(),
+        dryRun: true,
+        removedPacks: ['agent-skills'],
+      );
+
+      expect(status, 0);
+    }, skip: skipGit);
+
+    test('a doc on a removed type path in a folder no kept pack checks '
+        'refuses', () async {
+      final home = testHome();
+      for (final MapEntry(:key, :value) in {
+        '.specstone/packs/zine/pack.yaml':
+            'name: zine\nversion: 1.0.0\nextends: prd-core\n',
+        '.specstone/packs/zine/issue.yaml':
+            'id: issue\ndescription: An issue.\npath: zines/{slug}.md\n',
+      }.entries) {
+        File('${home.path}/$key')
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(value);
+      }
+      final root = await gitFixture({
+        '.specstone/config.yaml': '${shippedPinsConfig()}  zine: 1.0.0\n',
+        'docs/zines/spring.md': '# Spring\n',
+      });
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['zine'], home: home),
+        usageError(
+          'the packs left after removing zine do not declare: '
+          'zines/spring.md (no doc type); $deleteFirst',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('a doc two kept doc types match is named with those types', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'agent-skills',
+          'prd-core',
+          'software-tech',
+        ]),
+        '.specstone/templates/memo.yaml':
+            'id: memo\ndescription: A memo.\npath: specs/memos/{slug}.md\n',
+        '.specstone/templates/note.yaml':
+            'id: note\ndescription: A note.\npath: specs/{slug}/plan.md\n',
+        'docs/specs/memos/plan.md': '# Plan\n',
+      });
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['agent-skills']),
+        usageError(
+          'the packs left after removing agent-skills do not declare: '
+          'specs/memos/plan.md (doc types memo, note match); $deleteFirst',
+        ),
+      );
+    }, skip: skipGit);
+
+    test('a personal pin whose pack folder is gone is removed when no doc is '
+        'left', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': '${shippedPinsConfig()}$acmeOldPinLine',
+      });
+      final out = StringBuffer();
+
+      final status = await _run(
+        root,
+        out,
+        answers: ['y'],
+        removedPacks: ['acme'],
+      );
+
+      expect(status, 0);
+      expect(out.toString(), contains('acme 1.0.0 (removed)'));
+      expect(
+        File('${root.path}/.specstone/config.yaml').readAsStringSync(),
+        isNot(contains('acme')),
+      );
+    }, skip: skipGit);
   });
 
   group('a shipped pin below its floor', () {
@@ -998,11 +1472,13 @@ void main() {
       void Function() meanwhile, {
       Directory? home,
       StringSink? out,
+      List<String> removedPacks = const [],
     }) => runMigrate(
       MigrateRequest(
         workingDirectory: root,
         homeDirectory: home ?? testHome(),
         templates: TemplateResolver(),
+        removedPacks: removedPacks,
         dryRun: false,
         confirmation: OwnerConfirmation.prompt,
         readLine: () {
@@ -1013,6 +1489,33 @@ void main() {
         generators: shippedGenerators(),
       ),
     );
+
+    test('a removed personal pack.yaml edited before the y is '
+        'working_tree_dirty, and nothing is written', () async {
+      final home = acmeInTestHome();
+      final root = await gitFixture({
+        '.specstone/config.yaml': '${shippedPinsConfig()}$acmeOldPinLine',
+      });
+      final head = headOf(root);
+      final pack = File('${home.path}/.specstone/packs/acme/pack.yaml');
+
+      await expectLater(
+        () => answerAfter(
+          root,
+          () => pack.writeAsStringSync('${pack.readAsStringSync()}# edited\n'),
+          home: home,
+          removedPacks: ['acme'],
+        ),
+        throwsA(
+          isA<MigrateFault>().having(
+            (f) => f.code,
+            'code',
+            MigrateFaultCode.workingTreeDirty,
+          ),
+        ),
+      );
+      expect(headOf(root), head);
+    }, skip: skipGit);
 
     test('a doc edited before the y is '
         'working_tree_dirty, and the edit and the tree stay', () async {

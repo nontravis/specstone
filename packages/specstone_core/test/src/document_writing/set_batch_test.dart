@@ -1756,4 +1756,20 @@ void main() {
     expect(written, contains('retired_ids:\n  - PG-03\n'));
     expect(written, isNot(contains('  - PG-02')));
   });
+
+  test('a batch whose section or whole-doc block links a doc address writes nothing', () async {
+    const link = '[Reset](user_story:login/reset_password)';
+    final root = await writeWriteProject();
+    final section = getText(root, [_criteria]);
+    final whole = getText(root, [story1]);
+    for (final text in [
+      edit(section, '- **Given** a registered email', '- **Given** $link'),
+      edit(whole, '- **Given** a registered email', '- **Given** $link'),
+    ]) {
+      final entry = onlyEntry(refuse(root, text));
+      expect(entry.code, 'argument_invalid');
+      expect(entry.message, contains('user_story:login/reset_password'));
+      expect(entry.message, contains('../us03_reset_password/USER_STORY.md'));
+    }
+  });
 }

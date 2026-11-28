@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
-# Runs `specstone check` in the project/ folder of every examples/*/ and fails when any finding is left.
+# Runs `specstone check` and `specstone migrate --dry-run` in the project/ folder of every examples/*/ and fails
+# when any finding is left or the dry run plans anything.
 # The README and saved outputs sit beside project/, where check never reads them as code.
-# Usage: tool/check_examples.sh <path to the specstone binary>; needs jq.
+# Usage: tool/check_examples.sh <path to the specstone binary>; needs jq. Build the binary from this checkout with
+# `dart build cli` in packages/specstone, as CI does; a dev build stamps a higher Version than version.dart holds.
 set -euo pipefail
 command -v jq >/dev/null || { echo "tool/check_examples.sh needs jq"; exit 1; }
 
@@ -14,6 +16,8 @@ if (( ${#dirs[@]} == 0 )); then
   echo "no example folder under examples/"
   exit 1
 fi
+errors="$(mktemp)"
+trap 'rm -f "$errors"' EXIT
 
 for dir in "${dirs[@]}"; do
   name="$(basename "$dir")"
@@ -29,14 +33,25 @@ for dir in "${dirs[@]}"; do
     status=1
     continue
   fi
-  # WORKAROUND: config cannot decline agent file groups, and examples ship no agent files, so each example
-  # reports one "agent files are not offered yet" finding per group; remove this filter when roadmap phase
-  # agent-group-opt-out ships a config opt-out.
-  left="$(jq '[.findings[] | select(.kind != "agent_block_stale" or (.message | contains("not offered yet") | not))]' <<<"$report")"
-  count="$(jq length <<<"$left")"
+  count="$(jq '.findings | length' <<<"$report")"
   if [[ "$count" != 0 ]]; then
     echo "examples/$name: $count finding(s)"
-    jq -r '.[] | "  \(.path):\(.line): \(.kind): \(.message)"' <<<"$left"
+    jq -r '.findings[] | "  \(.path):\(.line): \(.kind): \(.message)"' <<<"$report"
+    status=1
+    continue
+  fi
+  # A pack bump or an agent file change with no migrate in the example plans work here. A migrate run by a CLI
+  # stamped above this checkout's version.dart (a dev build) leaves a stamp this source build refuses.
+  # Only stdout is the plan; a stderr warning shows only when the plan check fails.
+  rc=0
+  plan="$(cd "$dir/project" && "$specstone" migrate --dry-run 2>"$errors")" || rc=$?
+  if [[ "$rc" != 0 || "$plan" != "nothing to migrate" ]]; then
+    echo "examples/$name: migrate --dry-run (exit $rc) is not \"nothing to migrate\"; run specstone migrate there"
+    echo "  with a CLI built from this checkout by dart build cli, never a dev build:"
+    if [[ -n "$plan" ]]; then
+      while IFS= read -r line; do echo "  $line"; done <<<"$plan"
+    fi
+    while IFS= read -r line; do echo "  $line"; done <"$errors"
     status=1
   else
     echo "examples/$name: ok"

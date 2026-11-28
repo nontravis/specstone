@@ -2357,6 +2357,72 @@ sections:
       );
     });
   });
+  test('a text that links a doc address is refused naming its relative path, and nothing is created', () async {
+    const record = '.specstone/records/f01_login/IMPLEMENTATION.md';
+    final root = await writeWriteProject(
+      extra: {
+        ...recordsRootTemplates,
+        record: recordText(statuses: ['email_login:planned']),
+      },
+    );
+    final before = readDoc(root, record);
+    expect(
+      () => writeIn(
+        root,
+        (s) => answerNew(
+          s,
+          docTypeId: 'user_story',
+          parent: 'login',
+          slug: 'quoted',
+          text: '# Quoted\n\n## Use Case\n\n[Reset](user_story:login/reset_password)\n',
+          generators: noGenerators,
+        ),
+      ),
+      throwsA(
+        isA<IndexFault>()
+            .having((f) => f.code, 'code', IndexFaultCode.argumentInvalid)
+            .having(
+              (f) => f.message,
+              'message',
+              allOf(
+                contains('user_story:login/reset_password'),
+                contains('../us03_reset_password/USER_STORY.md'),
+              ),
+            ),
+      ),
+    );
+    expect(
+      Directory('${root.path}/docs/prds/features/f01_login/us04_quoted')
+          .existsSync(),
+      isFalse,
+    );
+    expect(readDoc(root, record), before);
+  });
+  test('a slug clash with an approved mark in the text refuses the approved mark first', () async {
+    final root = await writeWriteProject();
+    for (final body in ['# Mine\n', '# Mine\n\n[x](user_story:a/b)\n']) {
+      expect(
+        () => writeIn(
+          root,
+          (s) => answerNew(
+            s,
+            docTypeId: 'user_story',
+            parent: 'login',
+            slug: 'email_login',
+            text: '---\napproved: true\n---\n\n$body',
+            generators: noGenerators,
+          ),
+        ),
+        throwsA(
+          isA<WriteFault>().having(
+            (f) => f.code,
+            'code',
+            WriteFaultCode.fieldNotWritable,
+          ),
+        ),
+      );
+    }
+  });
 }
 
 /// Makes `deleteSync` throw for the one file whose path ends with the path
