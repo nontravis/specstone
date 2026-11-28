@@ -42,6 +42,21 @@ jobs:
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
 
+  examples:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.13.5
+      - run: dart pub get --enforce-lockfile
+      - name: Build the CLI from this commit
+        working-directory: packages/specstone
+        run: dart build cli -t bin/specstone.dart -o "$RUNNER_TEMP/build"
+      - name: Check every example
+        run: tool/check_examples.sh "$RUNNER_TEMP/build/bundle/bin/specstone"
+
   test:
     strategy:
       fail-fast: false

@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>How a change moves through Specstone</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jersey+20&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Jersey 20', system-ui, sans-serif; background: #f4f1e8;
+      color: #33323a; min-height: 100vh; display: flex; align-items: center;
+      justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #6e6556; margin-bottom: 0.4rem; }
+    h1 { font-family: 'Jersey 20', system-ui, sans-serif; font-weight: 400; font-size: 38.4px;
+      line-height: 1.1; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    svg .nm { font-family: 'Jersey 20', system-ui, sans-serif; font-weight: 400; font-size: 24px; fill: #33323a; }
+    svg .sb { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; fill: #6e6556; }
+    svg .eb { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; letter-spacing: 0.1em; fill: #6e6556; }
+    svg .lb { font-family: 'VT323', ui-monospace, monospace; font-size: 18px; letter-spacing: 0.04em; fill: #6e6556; }
+    svg .ch { font-family: 'VT323', ui-monospace, monospace; font-size: 17px; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Loop</p>
+    <h1>How a change moves through Specstone</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="loop-title loop-desc">
+        <title id="loop-title">How a change moves through Specstone</title>
+        <desc id="loop-desc">Seven steps from brainstorm to sync circle the PRD and spec docs, which each pass reads or updates.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#6e6556" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-accent" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#3c8d2f" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-link" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#2b78c9" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-soft" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#a39a88" shape-rendering="crispEdges"/></marker>
+          <pattern id="loop-px" width="16" height="16" patternUnits="userSpaceOnUse">
+            <rect x="0" y="0" width="2" height="2" fill="#33323a" opacity="0.08"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="#f4f1e8"/>
+        <rect width="100%" height="100%" fill="url(#loop-px)"/>
+<path d="M 561.510 70.790 A 232 232 0 0 1 629.387 110.497" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 681.794 173.530 A 232 232 0 0 1 711.262 306.494" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 697.210 369.510 A 232 232 0 0 1 628.213 466.485" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 498.494 519.262 A 232 232 0 0 1 461.506 519.262" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 331.787 466.485 A 232 232 0 0 1 262.790 369.510" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 248.738 306.494 A 232 232 0 0 1 278.206 173.530" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 330.613 110.497 A 232 232 0 0 1 398.490 70.790" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<line class="spoke" x1="621.16" y1="173.50" x2="541.03" y2="238.50" stroke="#a39a88" stroke-width="3" stroke-dasharray="5,4" marker-end="url(#arrow-soft)"/>
+<rect x="520.547" y="175.333" width="61" height="20" fill="#f4f1e8"/>
+<text x="551.047" y="190.333" class="lb" text-anchor="middle" fill="#6e6556">DRAFTS</text>
+<line class="spoke" x1="565.00" y1="466.50" x2="503.57" y2="337.50" stroke="#a39a88" stroke-width="3" stroke-dasharray="5,4" marker-end="url(#arrow-soft)"/>
+<rect x="532.223" y="359.062" width="76" height="20" fill="#f4f1e8"/>
+<text x="570.223" y="374.062" class="lb" text-anchor="middle" fill="#6e6556">APPROVED</text>
+<line class="spoke" x1="338.84" y1="173.50" x2="418.97" y2="238.50" stroke="#a39a88" stroke-width="3" stroke-dasharray="5,4" marker-end="url(#arrow-soft)"/>
+<rect x="376.342" y="173.621" width="68" height="20" fill="#f4f1e8"/>
+<text x="410.342" y="188.621" class="lb" text-anchor="middle" fill="#6e6556">UPDATES</text>
+<rect x="400" y="24" width="160" height="60" fill="#f4f1e8"/>
+<rect x="400" y="24" width="160" height="60" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="404.5,79.5 404.5,28.5 555.5,28.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="555.5,28.5 555.5,79.5 404.5,79.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="480" y="53" class="nm" text-anchor="middle">Brainstorm</text>
+<text x="480" y="74" class="sb" text-anchor="middle">brainstorming-sdd</text>
+<rect x="580" y="112" width="160" height="60" fill="#f4f1e8"/>
+<rect x="580" y="112" width="160" height="60" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="584.5,167.5 584.5,116.5 735.5,116.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="735.5,116.5 735.5,167.5 584.5,167.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="660" y="141" class="nm" text-anchor="middle">Draft</text>
+<text x="660" y="162" class="sb" text-anchor="middle">new · set</text>
+<rect x="628" y="308" width="160" height="60" fill="#f4f1e8"/>
+<rect x="628" y="308" width="160" height="60" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="632.5,363.5 632.5,312.5 783.5,312.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="783.5,312.5 783.5,363.5 632.5,363.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="708" y="337" class="nm" text-anchor="middle">Check</text>
+<text x="708" y="358" class="sb" text-anchor="middle">specstone check</text>
+<rect x="500" y="468" width="160" height="60" fill="#f4f1e8"/>
+<rect x="500" y="468" width="160" height="60" fill="#dcefd2" stroke="#3c8d2f" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="504.5,523.5 504.5,472.5 655.5,472.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="655.5,472.5 655.5,523.5 504.5,523.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="580" y="497" class="nm" text-anchor="middle">Approve</text>
+<text x="580" y="518" class="sb" text-anchor="middle">you sign off</text>
+<rect x="300" y="468" width="160" height="60" fill="#f4f1e8"/>
+<rect x="300" y="468" width="160" height="60" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="304.5,523.5 304.5,472.5 455.5,472.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="455.5,472.5 455.5,523.5 304.5,523.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="380" y="497" class="nm" text-anchor="middle">Plan</text>
+<text x="380" y="518" class="sb" text-anchor="middle">plan-sdd</text>
+<rect x="172" y="308" width="160" height="60" fill="#f4f1e8"/>
+<rect x="172" y="308" width="160" height="60" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="176.5,363.5 176.5,312.5 327.5,312.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="327.5,312.5 327.5,363.5 176.5,363.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="252" y="337" class="nm" text-anchor="middle">Build</text>
+<text x="252" y="358" class="sb" text-anchor="middle">context → code</text>
+<rect x="220" y="112" width="160" height="60" fill="#f4f1e8"/>
+<rect x="220" y="112" width="160" height="60" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="224.5,167.5 224.5,116.5 375.5,116.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="375.5,116.5 375.5,167.5 224.5,167.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="300" y="141" class="nm" text-anchor="middle">Sync</text>
+<text x="300" y="162" class="sb" text-anchor="middle">sync-sdd</text>
+<rect x="392.0" y="244.0" width="176" height="88" fill="#f4f1e8"/>
+<rect x="392.0" y="244.0" width="176" height="88" fill="#e9e3d3" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="396.5,327.5 396.5,248.5 563.5,248.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="563.5,248.5 563.5,327.5 396.5,327.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="480" y="287" class="nm" text-anchor="middle">PRD + Spec</text>
+<text x="480" y="308" class="sb" text-anchor="middle">markdown in git</text>
+<line x1="328" y1="576" x2="368" y2="576" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="380" y="581" class="sb" text-anchor="start">next step</text>
+<line x1="500" y1="576" x2="540" y2="576" stroke="#a39a88" stroke-width="3" stroke-dasharray="5,4" marker-end="url(#arrow-soft)"/>
+<text x="552" y="581" class="sb" text-anchor="start">writes docs</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

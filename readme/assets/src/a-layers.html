@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>What Specstone is made of</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jersey+20&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Jersey 20', system-ui, sans-serif; background: #f4f1e8;
+      color: #33323a; min-height: 100vh; display: flex; align-items: center;
+      justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #6e6556; margin-bottom: 0.4rem; }
+    h1 { font-family: 'Jersey 20', system-ui, sans-serif; font-weight: 400; font-size: 38.4px;
+      line-height: 1.1; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    svg .nm { font-family: 'Jersey 20', system-ui, sans-serif; font-weight: 400; font-size: 24px; fill: #33323a; }
+    svg .sb { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; fill: #6e6556; }
+    svg .eb { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; letter-spacing: 0.1em; fill: #6e6556; }
+    svg .lb { font-family: 'VT323', ui-monospace, monospace; font-size: 18px; letter-spacing: 0.04em; fill: #6e6556; }
+    svg .ch { font-family: 'VT323', ui-monospace, monospace; font-size: 17px; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Layer stack</p>
+    <h1>What Specstone is made of</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="layers-title layers-desc">
+        <title id="layers-title">What Specstone is made of</title>
+        <desc id="layers-desc">Five layers from the people who ask down to PRD and spec docs, shaped by an industry pack.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#6e6556" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-accent" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#3c8d2f" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-link" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#2b78c9" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-soft" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#a39a88" shape-rendering="crispEdges"/></marker>
+          <pattern id="layers-px" width="16" height="16" patternUnits="userSpaceOnUse">
+            <rect x="0" y="0" width="2" height="2" fill="#33323a" opacity="0.08"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="#f4f1e8"/>
+        <rect width="100%" height="100%" fill="url(#layers-px)"/>
+<line x1="678.00" y1="462.50" x2="678.00" y2="425.50" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="88" y="32" width="784" height="72" fill="#f4f1e8"/>
+<rect x="88" y="32" width="784" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="92.5,99.5 92.5,36.5 867.5,36.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="867.5,36.5 867.5,99.5 92.5,99.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="108" y="74" class="eb" text-anchor="start">PEOPLE</text>
+<text x="204" y="74" class="nm" text-anchor="start">Owner, Agent, Subagent</text>
+<text x="852" y="74" class="sb" text-anchor="end">you approve, agents draft</text>
+<rect x="88" y="112" width="784" height="72" fill="#f4f1e8"/>
+<rect x="88" y="112" width="784" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="92.5,179.5 92.5,116.5 867.5,116.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="867.5,116.5 867.5,179.5 92.5,179.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="108" y="154" class="eb" text-anchor="start">SKILLS</text>
+<text x="204" y="154" class="nm" text-anchor="start">10 Specstone skills</text>
+<text x="852" y="154" class="sb" text-anchor="end">Claude Code · Codex · Cursor</text>
+<rect x="88" y="192" width="784" height="72" fill="#f4f1e8"/>
+<rect x="88" y="192" width="784" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="92.5,259.5 92.5,196.5 867.5,196.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="867.5,196.5 867.5,259.5 92.5,259.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="108" y="234" class="eb" text-anchor="start">CLI</text>
+<text x="204" y="234" class="nm" text-anchor="start">specstone  (or stn)</text>
+<text x="852" y="234" class="sb" text-anchor="end">context · new · set · check</text>
+<rect x="88" y="272" width="784" height="72" fill="#f4f1e8"/>
+<rect x="88" y="272" width="784" height="72" fill="#dcefd2" stroke="#3c8d2f" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="92.5,339.5 92.5,276.5 867.5,276.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="867.5,276.5 867.5,339.5 92.5,339.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="108" y="314" class="eb" text-anchor="start" fill="#3c8d2f">CORE</text>
+<text x="204" y="314" class="nm" text-anchor="start">Index, check, write, render</text>
+<text x="852" y="314" class="sb" text-anchor="end">one binary, answers fast</text>
+<rect x="88" y="352" width="388" height="72" fill="#f4f1e8"/>
+<rect x="88" y="352" width="388" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="92.5,419.5 92.5,356.5 471.5,356.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="471.5,356.5 471.5,419.5 92.5,419.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="108" y="394" class="eb" text-anchor="start">DOCS</text>
+<text x="204" y="394" class="nm" text-anchor="start">PRD</text>
+<text x="456" y="394" class="sb" text-anchor="end">what and why</text>
+<rect x="484" y="352" width="388" height="72" fill="#f4f1e8"/>
+<rect x="484" y="352" width="388" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="488.5,419.5 488.5,356.5 867.5,356.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="867.5,356.5 867.5,419.5 488.5,419.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="504" y="394" class="nm" text-anchor="start">Spec</text>
+<text x="852" y="394" class="sb" text-anchor="end">how, per industry</text>
+<rect x="88" y="464" width="784" height="88" fill="#e9e3d3" stroke="#a39a88" stroke-width="2" shape-rendering="crispEdges"/>
+<rect x="691.5" y="433" width="61" height="20" fill="#f4f1e8"/>
+<text x="722" y="448" class="lb" text-anchor="middle" fill="#6e6556">SHAPES</text>
+<rect x="104" y="480" width="112" height="56" fill="#f4f1e8"/>
+<rect x="104" y="480" width="112" height="56" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="108.5,531.5 108.5,484.5 211.5,484.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="211.5,484.5 211.5,531.5 108.5,531.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="160" y="504" class="sb" text-anchor="middle" fill="#33323a">software-</text>
+<text x="160" y="522" class="sb" text-anchor="middle" fill="#33323a">tech</text>
+<rect x="232" y="480" width="112" height="56" fill="#f4f1e8"/>
+<rect x="232" y="480" width="112" height="56" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="236.5,531.5 236.5,484.5 339.5,484.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="339.5,484.5 339.5,531.5 236.5,531.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="288" y="504" class="sb" text-anchor="middle" fill="#33323a">design-</text>
+<text x="288" y="522" class="sb" text-anchor="middle" fill="#33323a">system</text>
+<rect x="360" y="480" width="112" height="56" fill="#f4f1e8"/>
+<rect x="360" y="480" width="112" height="56" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="364.5,531.5 364.5,484.5 467.5,484.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="467.5,484.5 467.5,531.5 364.5,531.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="416" y="513" class="sb" text-anchor="middle" fill="#33323a">marketing</text>
+<rect x="488" y="480" width="112" height="56" fill="#f4f1e8"/>
+<rect x="488" y="480" width="112" height="56" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="492.5,531.5 492.5,484.5 595.5,484.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="595.5,484.5 595.5,531.5 492.5,531.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="544" y="504" class="sb" text-anchor="middle" fill="#33323a">personal-</text>
+<text x="544" y="522" class="sb" text-anchor="middle" fill="#33323a">branding</text>
+<rect x="616" y="480" width="112" height="56" fill="#f4f1e8"/>
+<rect x="616" y="480" width="112" height="56" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="620.5,531.5 620.5,484.5 723.5,484.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="723.5,484.5 723.5,531.5 620.5,531.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="672" y="504" class="sb" text-anchor="middle" fill="#33323a">agent-</text>
+<text x="672" y="522" class="sb" text-anchor="middle" fill="#33323a">skills</text>
+<rect x="744" y="480" width="112" height="56" fill="#f4f1e8"/>
+<rect x="744" y="480" width="112" height="56" fill="#f4f1e8" stroke="#33323a" stroke-width="3" stroke-dasharray="6,4" shape-rendering="crispEdges"/>
+<text x="800" y="504" class="sb" text-anchor="middle" fill="#33323a">+ your</text>
+<text x="800" y="522" class="sb" text-anchor="middle" fill="#33323a">own pack</text>
+<text x="480" y="584" class="eb" text-anchor="middle">PACKS · pick one per industry · docs stay plain markdown in git</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

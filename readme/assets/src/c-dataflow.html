@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Specstone sits between the tools you already use</title>
+  <link href="https://fonts.googleapis.com/css2?family=Jersey+20&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Jersey 20', system-ui, sans-serif; background: #f4f1e8;
+      color: #33323a; min-height: 100vh; display: flex; align-items: center;
+      justify-content: center; padding: 3rem 2rem; }
+    .frame { max-width: 1200px; width: 100%; }
+    .diagram-container { width: 100%; overflow-x: auto; }
+    .eyebrow { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; letter-spacing: 0.1em;
+      text-transform: uppercase; color: #6e6556; margin-bottom: 0.4rem; }
+    h1 { font-family: 'Jersey 20', system-ui, sans-serif; font-weight: 400; font-size: 38.4px;
+      line-height: 1.1; margin-bottom: 1.5rem; }
+    svg { width: 100%; min-width: 960px; display: block; }
+    svg .nm { font-family: 'Jersey 20', system-ui, sans-serif; font-weight: 400; font-size: 24px; fill: #33323a; }
+    svg .sb { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; fill: #6e6556; }
+    svg .eb { font-family: 'VT323', ui-monospace, monospace; font-size: 20px; letter-spacing: 0.1em; fill: #6e6556; }
+    svg .lb { font-family: 'VT323', ui-monospace, monospace; font-size: 18px; letter-spacing: 0.04em; fill: #6e6556; }
+    svg .ch { font-family: 'VT323', ui-monospace, monospace; font-size: 17px; }
+    @media print { .diagram-container { overflow-x: visible; } svg { min-width: 0; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <p class="eyebrow">Data flow</p>
+    <h1>Specstone sits between the tools you already use</h1>
+    <div class="diagram-container">
+      <svg viewBox="0 0 960 600" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dataflow-title dataflow-desc">
+        <title id="dataflow-title">Specstone sits between the tools you already use</title>
+        <desc id="dataflow-desc">Ideas and plugin output go into Specstone&#x27;s PRD and spec docs, and agents, plan plugins, and HTML come out.</desc>
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#6e6556" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-accent" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#3c8d2f" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-link" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#2b78c9" shape-rendering="crispEdges"/></marker>
+          <marker id="arrow-soft" viewBox="0 0 10 10" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" refX="10" refY="5" orient="auto"><polygon points="0,0 3,0 3,2 6,2 6,3 10,3 10,7 6,7 6,8 3,8 3,10 0,10" fill="#a39a88" shape-rendering="crispEdges"/></marker>
+          <pattern id="dataflow-px" width="16" height="16" patternUnits="userSpaceOnUse">
+            <rect x="0" y="0" width="2" height="2" fill="#33323a" opacity="0.08"/>
+          </pattern>
+        </defs>
+        <rect width="100%" height="100%" fill="#f4f1e8"/>
+        <rect width="100%" height="100%" fill="url(#dataflow-px)"/>
+<path d="M 241.5 180 H 268.0 Q 276.0 180 276.0 188 V 310.5" fill="none" stroke="#6e6556" stroke-width="3"/>
+<path d="M 241.5 444 H 268.0 Q 276.0 444 276.0 436 V 313.5" fill="none" stroke="#6e6556" stroke-width="3"/>
+<path d="M 241.5 312 H 310.5" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M 649.5 312 H 718.5" fill="none" stroke="#2b78c9" stroke-width="3" marker-end="url(#arrow-link)"/>
+<path d="M 684.0 310.5 V 188 Q 684.0 180 692.0 180 H 718.5" fill="none" stroke="#2b78c9" stroke-width="3" marker-end="url(#arrow-link)"/>
+<path d="M 684.0 313.5 V 436 Q 684.0 444 692.0 444 H 718.5" fill="none" stroke="#6e6556" stroke-width="3" marker-end="url(#arrow)"/>
+<text x="140" y="72" class="eb" text-anchor="middle">YOU BRING</text>
+<text x="480" y="72" class="eb" text-anchor="middle" fill="#3c8d2f">SPECSTONE</text>
+<text x="820" y="72" class="eb" text-anchor="middle">YOU GET</text>
+<rect x="40" y="144.0" width="200" height="72" fill="#f4f1e8"/>
+<rect x="40" y="144.0" width="200" height="72" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="44.5,211.5 44.5,148.5 235.5,148.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="235.5,148.5 235.5,211.5 44.5,211.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="140" y="179" class="nm" text-anchor="middle">Your idea</text>
+<text x="140" y="200" class="sb" text-anchor="middle">a sentence is enough</text>
+<rect x="40" y="276.0" width="200" height="72" fill="#f4f1e8"/>
+<rect x="40" y="276.0" width="200" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" stroke-dasharray="6,4" shape-rendering="crispEdges"/>
+<text x="140" y="311" class="nm" text-anchor="middle">superpowers</text>
+<text x="140" y="332" class="sb" text-anchor="middle">/brainstorming</text>
+<rect x="40" y="408.0" width="200" height="72" fill="#f4f1e8"/>
+<rect x="40" y="408.0" width="200" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" stroke-dasharray="6,4" shape-rendering="crispEdges"/>
+<text x="140" y="443" class="nm" text-anchor="middle">AI Hero skills</text>
+<text x="140" y="464" class="sb" text-anchor="middle">/grill-with-docs</text>
+<rect x="720" y="144.0" width="200" height="72" fill="#f4f1e8"/>
+<rect x="720" y="144.0" width="200" height="72" fill="#dbe9f7" stroke="#2b78c9" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="724.5,211.5 724.5,148.5 915.5,148.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="915.5,148.5 915.5,211.5 724.5,211.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="820" y="179" class="nm" text-anchor="middle">Agent context</text>
+<text x="820" y="200" class="sb" text-anchor="middle">≤ 3 calls per task</text>
+<rect x="720" y="276.0" width="200" height="72" fill="#f4f1e8"/>
+<rect x="720" y="276.0" width="200" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" stroke-dasharray="6,4" shape-rendering="crispEdges"/>
+<text x="820" y="311" class="nm" text-anchor="middle">Plan and build</text>
+<text x="820" y="332" class="sb" text-anchor="middle">superpowers · AI Hero</text>
+<rect x="720" y="408.0" width="200" height="72" fill="#f4f1e8"/>
+<rect x="720" y="408.0" width="200" height="72" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="724.5,475.5 724.5,412.5 915.5,412.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="915.5,412.5 915.5,475.5 724.5,475.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="820" y="443" class="nm" text-anchor="middle">Shareable HTML</text>
+<text x="820" y="464" class="sb" text-anchor="middle">specstone build</text>
+<rect x="312" y="108" width="336" height="408" fill="#dcefd2" fill-opacity="0.45" stroke="#3c8d2f" stroke-width="3" shape-rendering="crispEdges"/>
+<rect x="336" y="124" width="288" height="76" fill="#f4f1e8"/>
+<rect x="336" y="124" width="288" height="76" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="340.5,195.5 340.5,128.5 619.5,128.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="619.5,128.5 619.5,195.5 340.5,195.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="480" y="161" class="nm" text-anchor="middle">PRD</text>
+<text x="480" y="182" class="sb" text-anchor="middle">goals · features · stories</text>
+<rect x="336" y="212" width="288" height="136" fill="#f4f1e8"/>
+<rect x="336" y="212" width="288" height="136" fill="#e2dccd" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="340.5,343.5 340.5,216.5 619.5,216.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="619.5,216.5 619.5,343.5 340.5,343.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="480" y="242" class="nm" text-anchor="middle">Spec, shaped by packs</text>
+<rect x="348" y="256" width="76" height="32" fill="#f4f1e8"/>
+<rect x="348" y="256" width="76" height="32" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="352.5,283.5 352.5,260.5 419.5,260.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="419.5,260.5 419.5,283.5 352.5,283.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="386" y="277" class="ch" text-anchor="middle" fill="#33323a">tech</text>
+<rect x="442" y="256" width="76" height="32" fill="#f4f1e8"/>
+<rect x="442" y="256" width="76" height="32" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="446.5,283.5 446.5,260.5 513.5,260.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="513.5,260.5 513.5,283.5 446.5,283.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="480" y="277" class="ch" text-anchor="middle" fill="#33323a">design</text>
+<rect x="536" y="256" width="76" height="32" fill="#f4f1e8"/>
+<rect x="536" y="256" width="76" height="32" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="540.5,283.5 540.5,260.5 607.5,260.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="607.5,260.5 607.5,283.5 540.5,283.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="574" y="277" class="ch" text-anchor="middle" fill="#33323a">marketing</text>
+<rect x="348" y="300" width="76" height="32" fill="#f4f1e8"/>
+<rect x="348" y="300" width="76" height="32" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="352.5,327.5 352.5,304.5 419.5,304.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="419.5,304.5 419.5,327.5 352.5,327.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="386" y="321" class="ch" text-anchor="middle" fill="#33323a">branding</text>
+<rect x="442" y="300" width="76" height="32" fill="#f4f1e8"/>
+<rect x="442" y="300" width="76" height="32" fill="#f4f1e8" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="446.5,327.5 446.5,304.5 513.5,304.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="513.5,304.5 513.5,327.5 446.5,327.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="480" y="321" class="ch" text-anchor="middle" fill="#33323a">skills</text>
+<rect x="536" y="300" width="76" height="32" fill="#f4f1e8"/>
+<rect x="536" y="300" width="76" height="32" fill="#f4f1e8" stroke="#33323a" stroke-width="3" stroke-dasharray="6,4" shape-rendering="crispEdges"/>
+<text x="574" y="321" class="ch" text-anchor="middle" fill="#33323a">your pack</text>
+<rect x="336" y="360" width="288" height="68" fill="#f4f1e8"/>
+<rect x="336" y="360" width="288" height="68" fill="#e9e3d3" stroke="#33323a" stroke-width="3" shape-rendering="crispEdges"/>
+<polyline points="340.5,423.5 340.5,364.5 619.5,364.5" fill="none" stroke="#ffffff" stroke-opacity="0.75" stroke-width="2" shape-rendering="crispEdges"/>
+<polyline points="619.5,364.5 619.5,423.5 340.5,423.5" fill="none" stroke="#33323a" stroke-opacity="0.15" stroke-width="2" shape-rendering="crispEdges"/>
+<text x="480" y="393" class="nm" text-anchor="middle">check, then approve</text>
+<text x="480" y="414" class="sb" text-anchor="middle">0 findings, then you sign off</text>
+<text x="480" y="470" class="sb" text-anchor="middle">plain markdown in your git repo</text>
+<rect x="300" y="562" width="40" height="20" fill="none" stroke="#33323a" stroke-width="3" stroke-dasharray="6,4" shape-rendering="crispEdges"/>
+<text x="352" y="577" class="sb" text-anchor="start">optional plugin</text>
+<line x1="520" y1="572" x2="560" y2="572" stroke="#2b78c9" stroke-width="3" marker-end="url(#arrow-link)"/>
+<text x="572" y="577" class="sb" text-anchor="start">agents read docs</text>
+      </svg>
+    </div>
+  </div>
+</body>
+</html>

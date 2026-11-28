@@ -1,0 +1,5 @@
+packs:
+  prd-core: 1.33.0
+  marketing: 1.5.0
+  personal-branding: 1.2.0
+agent_files_version: 2.2.0-dev.0
