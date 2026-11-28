@@ -19,12 +19,11 @@ Future<Object?> _loadWith(String mode, {String at = ''}) async {
     '.specstone/packs/locked/ghost.yaml':
         'id: ghost\nsections:\n  - {id: body, header: Body}\n',
   });
-  final target =
-      '${home.path}/.specstone/packs/locked${at.isEmpty ? '' : '/$at'}';
+  final folder = '${home.path}/.specstone/packs/locked';
+  final target = at.isEmpty ? folder : '$folder/$at';
   expect(Process.runSync('chmod', [mode, target]).exitCode, 0);
-  addTearDown(
-    () => Process.runSync('chmod', [at.isEmpty ? '755' : '644', target]),
-  );
+  final restored = at.isEmpty ? '755' : '644';
+  addTearDown(() => Process.runSync('chmod', [restored, target]));
   try {
     TemplateResolver().resolveCarried(
       packNames: ['prd-core', 'locked'],
