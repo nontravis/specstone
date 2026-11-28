@@ -6,7 +6,14 @@
 [![CI](https://github.com/nontravis/specstone/actions/workflows/ci.yaml/badge.svg?branch=develop)](https://github.com/nontravis/specstone/actions/workflows/ci.yaml)
 [![License](https://img.shields.io/github/license/nontravis/specstone)](LICENSE)
 
-# Specs carved in stone outlast the code.
+<p align="center"><img src="readme/assets/badge.png" alt="" width="96"></p>
+
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="readme/assets/slogan-dark.png">
+    <img src="readme/assets/slogan-light.png" alt="Specs carved in stone outlast the code." width="632">
+  </picture>
+</h1>
 
 Specstone keeps your project's PRD and spec as plain markdown in git. Docs change only when the owner approves, and
 every AI agent you use builds on them.
@@ -114,7 +121,8 @@ Shipped packs; `specstone init` pins `prd-core` and `software-tech`, and `specst
 
 Your industry needs a doc type no pack has? Ask your agent to use the [`specstone-customize-doc-types`](packages/specstone_core/assets/agent/specstone-customize-doc-types/SKILL.md) skill. A project
 stores only its changes on top of a shipped pack, so upgrades keep working. Personal packs live in
-`~/.specstone/packs`.
+`~/.specstone/packs`. To share a pack or ship it with Specstone, see [Packs](CONTRIBUTING.md#packs) in
+CONTRIBUTING.
 
 ## Works with your agents and plugins
 
@@ -136,6 +144,21 @@ stores only its changes on top of a shipped pack, so upgrades keep working. Pers
 
 Specstone owns the PRD and spec. It does not replace your brainstorming, planning, or coding plugins: they can hand
 ideas in, and read the docs back out with `specstone context`.
+
+### Optional plugins
+
+Specstone needs no other plugin. These fit beside it because each one writes or reads markdown: hand their output to
+`specstone-brainstorming-sdd`, and let them read the approved docs back with `specstone context`.
+
+| Plugin | Brings in | Takes out |
+|---|---|---|
+| [superpowers](https://github.com/obra/superpowers) | a brainstorm or design doc | plans and code built from `specstone context` |
+| [BMAD Method](https://github.com/bmad-code-org/bmad-method) | a brief, PRD, or architecture its agents wrote | stories its agents build from the approved docs |
+| [AI Hero skills](https://github.com/mattpocock/skills) | a spec from `/grill-with-docs` or `/to-spec` | tickets and code from `/to-tickets` and `/implement` |
+| [Spec Kit](https://github.com/github/spec-kit) | per-feature specs to take into one project spec | — |
+| [Kiro](https://kiro.dev/docs/specs) | `requirements.md` and `design.md` to take into the PRD and spec | — |
+
+None of these is tested end to end with Specstone yet; open an issue if a hand-off breaks.
 
 ## CLI
 

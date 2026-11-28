@@ -9,6 +9,8 @@ import math
 from html import escape
 from pathlib import Path
 
+import logo
+
 OUT = Path(__file__).resolve().parent
 W, H = 960, 600
 
@@ -45,8 +47,12 @@ class Font:
 F = Font("Jersey 20", "Jersey+20", name=24, sub=20, label=18, char_w=7.5,
          label_family="VT323", label_query="VT323")
 
+LOGO, LOGO_GAP = 32, 8  # trilithon at 2 units per grid pixel, then the gap before its word
+SPECSTONE_W = 88  # rendered width of the SPECSTONE eyebrow, measured in the browser
+HUB_GAP, HUB_TEXT_W = 12, 120  # loop hub: gap after the logo, then the width of "markdown in git" as rendered
 
-def page(slug, eyebrow, h1, desc, body):
+
+def page(slug, eyebrow, h1, desc, body, h=H):
     return f"""<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -79,7 +85,7 @@ def page(slug, eyebrow, h1, desc, body):
     <p class="eyebrow">{escape(eyebrow)}</p>
     <h1>{escape(h1)}</h1>
     <div class="diagram-container">
-      <svg viewBox="0 0 {W} {H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{slug}-title {slug}-desc">
+      <svg viewBox="0 0 {W} {h}" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="{slug}-title {slug}-desc">
         <title id="{slug}-title">{escape(h1)}</title>
         <desc id="{slug}-desc">{escape(desc)}</desc>
         <defs>
@@ -111,7 +117,7 @@ def markers():
 
 
 def t(x, y, s, cls, anchor="start", fill=None):
-    f = f' fill="{fill}"' if fill else ""
+    f = f' style="fill: {fill}"' if fill else ""  # a fill attribute would lose to the class rule
     return f'<text x="{x:g}" y="{y:g}" class="{cls}" text-anchor="{anchor}"{f}>{escape(s)}</text>'
 
 
@@ -163,6 +169,14 @@ def line(x1, y1, x2, y2, color="muted"):
             f'stroke-width="3" marker-end="url(#{mk})"/>')
 
 
+def mark(x, y):
+    """The trilithon and the SPECSTONE word as a corner mark whose top-left is (x, y)."""
+    return "\n".join([
+        logo.svg_group(logo.trilithon(), x, y, LOGO / logo.N),
+        t(x + LOGO + LOGO_GAP, y + LOGO / 2 + 7, "SPECSTONE", "eb", fill=C["ink"]),
+    ])
+
+
 # ---------------------------------------------------------------- A: layers
 def diagram_a():
     x0, w = 88, 784
@@ -172,8 +186,8 @@ def diagram_a():
         ("CLI", "specstone  (or stn)", "context · new · set · check", "stone"),
         ("CORE", "Index, check, write, render", "one binary, answers fast", "focal"),
     ]
-    out = []
-    y = 32
+    out = [mark(x0, 20)]
+    y = 72
     for tag, name, sub, kind in rows:
         out.append(stone(x0, y, w, 72, kind))
         out.append(t(x0 + 20, y + 42, tag, "eb", fill=C["accent"] if kind == "focal" else None))
@@ -213,14 +227,14 @@ def diagram_a():
                  "eb", "middle"))
     return page("layers", "Layer stack", "What Specstone is made of",
                 "Five layers from the people who ask down to PRD and spec docs, shaped by an industry pack.",
-                "\n".join(out))
+                "\n".join(out), h=H + 40)
 
 
 # ---------------------------------------------------------------- B: loop
 def diagram_b():
     cx, cy, R = 480, 288, 232
     sw, sh = 160, 60
-    hw, hh = 176, 88
+    hw, hh = 232, 88
     stations = [
         ("Brainstorm", "brainstorming-sdd"),
         ("Draft", "new · set"),
@@ -295,7 +309,12 @@ def diagram_b():
     for k, (name, sub) in enumerate(stations):
         bx, by = boxes[k]
         out.append(node(bx, by, sw, sh, name, sub, "focal" if k == focal else "stone"))
-    out.append(node(cx - hw / 2, cy - hh / 2, hw, hh, "PRD + Spec", "markdown in git", "hub"))
+    out.append(stone(cx - hw / 2, cy - hh / 2, hw, hh, "hub"))
+    logo_x = cx - (LOGO + HUB_GAP + HUB_TEXT_W) / 2
+    text_x = logo_x + LOGO + HUB_GAP + HUB_TEXT_W / 2
+    out.append(logo.svg_group(logo.trilithon(), logo_x, cy - LOGO / 2, LOGO / logo.N))
+    out.append(t(text_x, cy - 1, "PRD + Spec", "nm", "middle"))
+    out.append(t(text_x, cy + F.sub * 0.6 + 8, "markdown in git", "sb", "middle"))
     # legend strip
     ly = 576
     out.append(f'<line x1="328" y1="{ly}" x2="368" y2="{ly}" stroke="{C["muted"]}" stroke-width="3" marker-end="url(#arrow)"/>')
@@ -308,42 +327,67 @@ def diagram_b():
 
 
 # ---------------------------------------------------------------- C: data flow
+def group(x, y, w, h, title, chips):
+    """A dashed category box holding one chip per example tool; the last chip is the reader's own."""
+    out = [stone(x, y, w, h, dashed=True), t(x + w / 2, y + 30, title, "nm", "middle")]
+    pad, gap, chip_h = 12, 8, 28
+    chip_w = (w - 2 * pad - gap) / 2
+    for i, chip in enumerate(chips):
+        cx = x + pad + (i % 2) * (chip_w + gap)
+        cy = y + 44 + (i // 2) * (chip_h + 8)
+        out.append(stone(cx, cy, chip_w, chip_h, "tile", dashed=i == len(chips) - 1))
+        out.append(t(cx + chip_w / 2, cy + 19, chip, "ch", "middle", C["ink"]))
+    return "\n".join(out)
+
+
 def diagram_c():
-    ys = [180, 312, 444]
-    ix, ox, nw, nh = 40, 720, 200, 72
+    ix, ox, nw = 32, 712, 216
     bx, bw, by, bh = 312, 336, 108, 408
     out = []
-    top, mid, bot = ys
     r = 8
+    left = [(120, 64), (204, 120), (344, 120)]
+    right = [(120, 64), (204, 120), (344, 64)]
+    lys = [y + h / 2 for y, h in left]
+    rys = [y + h / 2 for y, h in right]
+    mid = 312
 
     def path(d, color="muted", marker=True):
         mk = {"muted": "arrow", "link": "arrow-link"}[color]
         end = f' marker-end="url(#{mk})"' if marker else ""
         return f'<path d="{d}" fill="none" stroke="{C[color]}" stroke-width="3"{end}/>'
 
-    # inputs merge into one entry: a bracket on the left joins the middle arrow
+    # every input joins one entry into Specstone; one exit fans out to every output
     lx, ex = ix + nw + 1.5, (ix + nw + bx) / 2
-    out.append(path(f"M {lx} {top} H {ex - r} Q {ex} {top} {ex} {top + r} V {mid - 1.5}", marker=False))
-    out.append(path(f"M {lx} {bot} H {ex - r} Q {ex} {bot} {ex} {bot - r} V {mid + 1.5}", marker=False))
-    out.append(path(f"M {lx} {mid} H {bx - 1.5}"))
-    # one exit splits to the three outputs
+    top_l, bot_l = min(lys), max(lys)
+    out.append(path(f"M {lx} {top_l} H {ex - r} Q {ex} {top_l} {ex} {top_l + r} "
+                    f"V {bot_l - r} Q {ex} {bot_l} {ex - r} {bot_l} H {lx}", marker=False))
+    for y in lys:
+        if top_l < y < bot_l:
+            out.append(path(f"M {lx} {y} H {ex - 1.5}", marker=False))
+    out.append(path(f"M {ex + 1.5} {mid} H {bx - 1.5}"))
     sx, rx, tx = bx + bw + 1.5, (bx + bw + ox) / 2, ox - 1.5
-    out.append(path(f"M {sx} {mid} H {tx}", "link"))
-    out.append(path(f"M {rx} {mid - 1.5} V {top + r} Q {rx} {top} {rx + r} {top} H {tx}", "link"))
-    out.append(path(f"M {rx} {mid + 1.5} V {bot - r} Q {rx} {bot} {rx + r} {bot} H {tx}"))
+    out.append(path(f"M {sx} {mid} H {rx - 1.5}", "link", marker=False))
+    top_r, bot_r = min(rys), max(rys)
+    out.append(path(f"M {rx} {top_r + r} V {bot_r - r}", "link", marker=False))
+    out.append(path(f"M {rx} {top_r + r} Q {rx} {top_r} {rx + r} {top_r} H {tx}", "link"))
+    out.append(path(f"M {rx} {bot_r - r} Q {rx} {bot_r} {rx + r} {bot_r} H {tx}"))
+    for y in rys:
+        if top_r < y < bot_r:
+            out.append(path(f"M {rx + 1.5} {y} H {tx}", "link"))
     out.append(t(ix + nw / 2, 72, "YOU BRING", "eb", "middle"))
-    out.append(t(bx + bw / 2, 72, "SPECSTONE", "eb", "middle", C["accent"]))
+    lead = (LOGO + LOGO_GAP + SPECSTONE_W) / 2
+    out.append(logo.svg_group(logo.trilithon(), bx + bw / 2 - lead, 72 - LOGO / 2 - 7, LOGO / logo.N))
+    out.append(t(bx + bw / 2 - lead + LOGO + LOGO_GAP, 72, "SPECSTONE", "eb", fill=C["ink"]))
     out.append(t(ox + nw / 2, 72, "YOU GET", "eb", "middle"))
-    inputs = [("Your idea", "a sentence is enough", "input", False),
-              ("superpowers", "/brainstorming", "stone", True),
-              ("AI Hero skills", "/grill-with-docs", "stone", True)]
-    outputs = [("Agent context", "≤ 3 calls per task", "link", False),
-               ("Plan and build", "superpowers · AI Hero", "stone", True),
-               ("Shareable HTML", "specstone build", "stone", False)]
-    for y, (name, sub, kind, dashed) in zip(ys, inputs):
-        out.append(node(ix, y - nh / 2, nw, nh, name, sub, kind, dashed))
-    for y, (name, sub, kind, dashed) in zip(ys, outputs):
-        out.append(node(ox, y - nh / 2, nw, nh, name, sub, kind, dashed))
+    out.append(node(ix, left[0][0], nw, left[0][1], "Your idea", "a sentence is enough", "input"))
+    out.append(group(ix, left[1][0], nw, left[1][1], "Brainstorm plugins",
+                     ["superpowers", "BMAD", "AI Hero", "yours"]))
+    out.append(group(ix, left[2][0], nw, left[2][1], "Existing specs",
+                     ["Spec Kit", "Kiro", "BMAD docs", "your docs"]))
+    out.append(node(ox, right[0][0], nw, right[0][1], "Agent context", "≤ 3 calls per task", "link"))
+    out.append(group(ox, right[1][0], nw, right[1][1], "Plan & build plugins",
+                     ["superpowers", "BMAD", "AI Hero", "yours"]))
+    out.append(node(ox, right[2][0], nw, right[2][1], "Shareable HTML", "specstone build"))
     out.append(f'<rect x="{bx}" y="{by}" width="{bw}" height="{bh}" fill="{C["accent_tint"]}" '
                f'fill-opacity="0.45" stroke="{C["accent"]}" stroke-width="3" shape-rendering="crispEdges"/>')
     inner_x, inner_w = bx + 24, bw - 48
@@ -363,9 +407,9 @@ def diagram_c():
     ly = 572
     out.append(f'<rect x="300" y="{ly - 10}" width="40" height="20" fill="none" stroke="{C["ink"]}" '
                f'stroke-width="3" stroke-dasharray="6,4" shape-rendering="crispEdges"/>')
-    out.append(t(352, ly + 5, "optional plugin", "sb"))
-    out.append(f'<line x1="520" y1="{ly}" x2="560" y2="{ly}" stroke="{C["link"]}" stroke-width="3" marker-end="url(#arrow-link)"/>')
-    out.append(t(572, ly + 5, "agents read docs", "sb"))
+    out.append(t(352, ly + 5, "examples: any markdown tool fits", "sb"))
+    out.append(f'<line x1="620" y1="{ly}" x2="660" y2="{ly}" stroke="{C["link"]}" stroke-width="3" marker-end="url(#arrow-link)"/>')
+    out.append(t(672, ly + 5, "agents read docs", "sb"))
     return page("dataflow", "Data flow", "Specstone sits between the tools you already use",
                 "Ideas and plugin output go into Specstone's PRD and spec docs, and agents, plan plugins, and HTML come out.",
                 "\n".join(out))

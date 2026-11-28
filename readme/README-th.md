@@ -6,7 +6,14 @@
 [![CI](https://github.com/nontravis/specstone/actions/workflows/ci.yaml/badge.svg?branch=develop)](https://github.com/nontravis/specstone/actions/workflows/ci.yaml)
 [![License](https://img.shields.io/github/license/nontravis/specstone)](../LICENSE)
 
-# Specs carved in stone outlast the code.
+<p align="center"><img src="assets/badge.png" alt="" width="96"></p>
+
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/slogan-dark.png">
+    <img src="assets/slogan-light.png" alt="Specs carved in stone outlast the code." width="632">
+  </picture>
+</h1>
 
 Specstone เก็บ PRD และ spec ของโปรเจกต์เป็น markdown ธรรมดาใน git เอกสารจะเปลี่ยนก็ต่อเมื่อเจ้าของอนุมัติ และ AI agent
 ทุกตัวที่คุณใช้ทำงานต่อจากเอกสารชุดนี้
@@ -114,6 +121,7 @@ Pack ที่มากับ Specstone โดย `specstone init` pin `prd-core
 
 ถ้าอุตสาหกรรมของคุณต้องใช้ประเภทเอกสารที่ไม่มีใน pack ไหนเลย ให้สั่ง agent ใช้ skill [`specstone-customize-doc-types`](../packages/specstone_core/assets/agent/specstone-customize-doc-types/SKILL.md)
 โปรเจกต์จะเก็บแค่ส่วนที่เปลี่ยนจาก pack ต้นฉบับ การอัปเกรดจึงยังทำงานได้ pack ส่วนตัวเก็บไว้ที่ `~/.specstone/packs`
+ถ้าอยากแชร์ pack หรือส่งให้ ship ไปกับ Specstone ดูหัวข้อ [Packs](../CONTRIBUTING.md#packs) ใน CONTRIBUTING
 
 ## ใช้ร่วมกับ agent และ plugin ที่มีอยู่
 
@@ -135,6 +143,21 @@ Pack ที่มากับ Specstone โดย `specstone init` pin `prd-core
 
 Specstone ดูแลแค่ PRD และ spec ไม่ได้มาแทน plugin สำหรับ brainstorm วางแผน หรือเขียนโค้ดที่คุณใช้อยู่ plugin เหล่านั้น
 ส่งไอเดียเข้ามาได้ และอ่านเอกสารกลับออกไปด้วย `specstone context`
+
+### Plugin เสริม
+
+Specstone ไม่ต้องใช้ plugin อื่น แต่ plugin ด้านล่างใช้ร่วมกันได้ เพราะทุกตัวเขียนหรืออ่าน markdown ส่งงานที่ plugin
+เขียนให้ `specstone-brainstorming-sdd` แล้วให้ plugin อ่านเอกสารที่อนุมัติแล้วกลับไปด้วย `specstone context`
+
+| Plugin | ส่งอะไรเข้ามา | เอาอะไรออกไป |
+|---|---|---|
+| [superpowers](https://github.com/obra/superpowers) | brainstorm หรือ design doc | plan และโค้ดที่สร้างจาก `specstone context` |
+| [BMAD Method](https://github.com/bmad-code-org/bmad-method) | brief, PRD หรือ architecture ที่ agent ของ BMAD เขียน | story ที่ agent ของ BMAD สร้างจากเอกสารที่อนุมัติแล้ว |
+| [AI Hero skills](https://github.com/mattpocock/skills) | spec จาก `/grill-with-docs` หรือ `/to-spec` | ticket และโค้ดจาก `/to-tickets` และ `/implement` |
+| [Spec Kit](https://github.com/github/spec-kit) | spec ราย feature ที่จะรวมเข้า spec ของโปรเจกต์ | — |
+| [Kiro](https://kiro.dev/docs/specs) | `requirements.md` และ `design.md` ที่จะรวมเข้า PRD และ spec | — |
+
+ยังไม่มี plugin ตัวไหนที่ทดสอบร่วมกับ Specstone ครบทั้ง flow ถ้าการส่งต่อตรงไหนพัง เปิด issue ได้เลย
 
 ## CLI
 
