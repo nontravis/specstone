@@ -166,7 +166,10 @@ LoadedPack loadPersonalPackManifest(String name, Directory home) {
   final displayFolder = '$_personalPacksFolder/$name';
   final folder = Directory.fromUri(home.uri.resolve('.specstone/packs/$name/'));
   return LoadedPack._(
-    manifest: _packManifest(displayFolder, _manifestBytes(folder)),
+    manifest: _packManifest(
+      displayFolder,
+      _manifestBytes(folder, displayFolder),
+    ),
     kind: LayerKind.personal,
     displayFolder: displayFolder,
     paths: [
@@ -324,10 +327,21 @@ PackManifest _packManifest(String displayFolder, Uint8List? bytes) {
 }
 
 /// Returns the manifest bytes of the pack [folder], null when absent.
-Uint8List? _manifestBytes(Directory folder) {
+///
+/// A manifest that exists but cannot be read is `pack_unreadable` at
+/// [displayFolder]'s `pack.yaml`, with the system's reason as its message.
+Uint8List? _manifestBytes(Directory folder, String displayFolder) {
   final manifest = File.fromUri(folder.uri.resolve(packManifestName));
   if (!manifest.existsSync()) return null;
-  return readPlanInput(manifest);
+  try {
+    return readPlanInput(manifest);
+  } on FileSystemException catch (error) {
+    throw TemplateFault(
+      FaultCode.packUnreadable,
+      'the file cannot be read: ${error.osError?.message ?? error.message}',
+      file: '$displayFolder/$packManifestName',
+    );
+  }
 }
 
 /// Returns the doc-type names of [paths] in code point order.
