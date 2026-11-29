@@ -261,6 +261,32 @@ $_twoResultLines
     expect(outcome.answered.keys, ['h0', 'h1']);
   });
 
+  test('a child that never reads stdin ends at the deadline with the timeout '
+      'reason and no live child', () async {
+    final pidFile = File.fromUri(temp.uri.resolve('deaf_pid.txt'));
+    final running = await MermaidNodeRun(
+      start: fake("""
+  File(r'${pidFile.path}').writeAsStringSync('\$pid');
+  await Future<void>.delayed(const Duration(minutes: 1));
+"""),
+      timeout: const Duration(seconds: 1),
+    ).begin(_blocks);
+
+    await running.fed.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () => fail('the feed never ended'),
+    );
+    final outcome = await running.finish();
+
+    expect(outcome.skipReason, 'node timed out after 1 s');
+    final pid = int.parse(pidFile.readAsStringSync().trim());
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (Process.killPid(pid, ProcessSignal.sigcont)) {
+      if (DateTime.now().isAfter(deadline)) fail('the child still runs');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  });
+
   test('cancel kills the child', () async {
     final pidFile = File.fromUri(temp.uri.resolve('pid.txt'));
     final running = await MermaidNodeRun(

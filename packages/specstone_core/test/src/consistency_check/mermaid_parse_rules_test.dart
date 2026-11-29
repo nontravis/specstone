@@ -245,6 +245,25 @@ void main() {
     expect(rows(), 1);
   });
 
+  test('a child that never reads stdin ends the run at the timeout with the warning and no live child', () async {
+    final node = _FakeNode(
+      {},
+      neverReadsStdin: true,
+      timeout: const Duration(seconds: 1),
+    );
+    final project = await _project(architecture: _parsing);
+
+    final report = await _check(
+      project,
+      node.runner,
+    ).timeout(const Duration(seconds: 15));
+
+    expect(_mermaidWarnings(report), [
+      'Mermaid parse skipped: node timed out after 1 s',
+    ]);
+    expect(node.kills, 1);
+  });
+
   test('a rule that throws kills the child the run started', () async {
     final node = _FakeNode({}, hangOn: {_parsing});
     final project = await _project(architecture: _parsing);
@@ -502,11 +521,19 @@ final class _Answer {
 /// A text in [hangOn] gets no line, and the process then runs until the
 /// runner's [timeout] kills it.
 final class _FakeNode {
-  new(this._answers, {this.hangOn = const {}, this.timeout});
+  new(
+    this._answers, {
+    this.hangOn = const {},
+    this.timeout,
+    this.neverReadsStdin = false,
+  });
 
   final Map<String, _Answer> _answers;
   final Set<String> hangOn;
   final Duration? timeout;
+
+  /// Whether the child leaves its stdin unread, so the feed never flushes.
+  final bool neverReadsStdin;
 
   /// How many processes the runner started.
   int starts = 0;
@@ -524,7 +551,7 @@ final class _FakeNode {
     final input = StreamController<List<int>>();
     final output = StreamController<List<int>>();
     final exit = Completer<int>();
-    unawaited(_answer(input.stream, output, exit));
+    if (!neverReadsStdin) unawaited(_answer(input.stream, output, exit));
     return _FakeProcess(IOSink(input), output.stream, exit.future, () {
       kills++;
       if (!output.isClosed) unawaited(output.close());

@@ -49,7 +49,8 @@ final class RunningParse {
       );
 
   /// Completes when every byte is written to the child and its stdin is
-  /// closed, or the child is gone.
+  /// closed, or the child is gone; a child that never reads ends at the
+  /// timeout.
   final Future<void> fed;
 
   final Future<NodeParseOutcome> Function() _finish;
@@ -112,7 +113,23 @@ final class MermaidNodeRun {
     final lines = <String>[];
     final stdoutReadable = _readLines(process.stdout, lines);
     final stderrLine = _firstLine(process.stderr);
-    final fed = _feed(process.stdin, blocks);
+    // A child that never reads stdin leaves the feed unflushed; the same
+    // budget that bounds the exit bounds the feed. The deadline kills the
+    // child and ends `fed` itself, not waiting on the broken pipe.
+    var feedTimedOut = false;
+    final fedCompleter = Completer<void>();
+    final feedDeadline = Timer(_timeout, () {
+      feedTimedOut = true;
+      process.kill(ProcessSignal.sigkill);
+      if (!fedCompleter.isCompleted) fedCompleter.complete();
+    });
+    unawaited(
+      _feed(process.stdin, blocks).whenComplete(() {
+        feedDeadline.cancel();
+        if (!fedCompleter.isCompleted) fedCompleter.complete();
+      }),
+    );
+    final fed = fedCompleter.future;
     return RunningParse._(
       fed: fed,
       finish: () async {
@@ -133,7 +150,7 @@ final class MermaidNodeRun {
             stdoutReadable: await stdoutReadable,
             stderrLine: await stderrLine,
             exitCode: exitCode,
-            timedOut: timedOut,
+            timedOut: timedOut || feedTimedOut,
           ),
         );
       },
