@@ -563,22 +563,34 @@ void main() {
       expect('cited by guide'.allMatches(text), hasLength(1));
     });
 
-    test(
-      'a whole-doc link into an appended summary doc prints no line',
-      () async {
-        const line = 'Lock, see [the domain]($toDomain).';
-        final text = design(await _index(line)).text;
+    test('a whole-doc link into an appended summary doc prints no line', () async {
+      const line =
+          'Lock, see [signing up](../../f02_signup/us01_create_account/USER_STORY.md).';
+      final text = design(await _index(line)).text;
 
-        expect(
-          text,
-          contains(
-            '==> signup (rulebook) · specs/f02_signup/DOMAIN.md · summary · cited <==\n'
-            '# Sign-up domain',
-          ),
-        );
-        expect(text, isNot(contains('cited by')));
-      },
-    );
+      expect(
+        text,
+        contains(
+          '==> signup/create_account (user_story) · prds/features/f02_signup/us01_create_account/USER_STORY.md · summary · cited <==\n'
+          '# Agent creates an account',
+        ),
+      );
+      expect(text, isNot(contains('cited by')));
+    });
+
+    test('a whole-doc link into a whole-appended doc prints no line', () async {
+      final text = design(await _index('Lock, see [the domain]($toDomain).'))
+          .text;
+
+      expect(
+        text,
+        contains(
+          '==> signup (rulebook) · specs/f02_signup/DOMAIN.md · cited <==\n'
+          '# Sign-up domain',
+        ),
+      );
+      expect(text, isNot(contains('cited by')));
+    });
 
     test('a whole-doc link to a picked doc prints right after its naming line', () async {
       const lines = {

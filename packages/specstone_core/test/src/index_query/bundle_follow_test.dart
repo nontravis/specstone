@@ -281,10 +281,88 @@ void main() {
   });
   test('a doc link with no fragment or an empty one appends the doc in summary, once', () async {
     final parts = await followed(
+      'See [reset]($_resetStory) and [again]($_resetStory#).',
+    );
+    expect(parts.map(_id), [
+      'prds/features/f01_login/us02_reset_password/USER_STORY.md summary',
+    ]);
+    expect(
+      parts.single.text,
+      '# Agent resets a password\n\n## Use Case {#use_case}\nReset it.',
+    );
+  });
+  test('a doc link to a doc whose type marks no summary section appends the doc whole, once', () async {
+    final parts = await followed(
       'See [ranges]($_specs/topics/ranges.md) and [again]($_specs/topics/ranges.md#).',
     );
-    expect(parts.map(_id), ['specs/topics/ranges.md summary']);
-    expect(parts.single.text, '# Ranges');
+    expect(parts.map(_id), ['specs/topics/ranges.md']);
+    expect(parts.single.summary, isFalse);
+    expect(
+      parts.single.text,
+      '# Ranges\n\n'
+      '## Purpose {#purpose}\nRead ranges; see [doc model](doc_model.md#purpose).\n\n'
+      '## Rules {#rules}\n- **RULE-1** One.\n- **RULE-2** Two.\n- **RULE-3** Three.\n'
+      '- **RULE-4** Four.\n- **RULE-5** Five.',
+    );
+  });
+  for (final (:link, :extra, :id, :text) in [
+    (
+      link: '$_specs/topics/ranges.md',
+      extra: {
+        charterLayerFile: charterLayer.replaceFirst(
+          '    header: Purpose\n',
+          '    header: Purpose\n    summary: true\n',
+        ),
+      },
+      id: 'specs/topics/ranges.md summary',
+      text:
+          '# Ranges\n\n## Purpose {#purpose}\n'
+          'Read ranges; see [doc model](doc_model.md#purpose).',
+    ),
+    (
+      link: _resetStory,
+      extra: {
+        '.specstone/templates/user_story.yaml':
+            'sections:\n  - id: use_case\n    summary: false\n'
+            '  - id: rules\n    summary: false\n',
+      },
+      id: 'prds/features/f01_login/us02_reset_password/USER_STORY.md',
+      text:
+          '---\nslug:\n  - reset\n---\n\n\n# Agent resets a password\n\n'
+          '## Use Case {#use_case}\nReset it.\n\n'
+          '## Acceptance Criteria {#acceptance_criteria}\n- Given a reset',
+    ),
+  ]) {
+    test('a layer that marks one summary section keeps a doc link in summary, and one that turns every mark off appends the doc whole', () async {
+      final parts = await followed('See [it]($link).', extra: extra);
+      expect(parts.map(_id), [id]);
+      expect(parts.single.text, text);
+    });
+  }
+  test(
+    'a layer that sets summary_rows on one section keeps a doc link in summary',
+    () async {
+      final parts = await followed(
+        'See [ranges]($_specs/topics/ranges.md).',
+        extra: {
+          charterLayerFile: charterLayer.replaceFirst(
+            '    header: Rules\n',
+            '    header: Rules\n    summary_rows: 2\n',
+          ),
+        },
+      );
+      expect(parts.map(_id), ['specs/topics/ranges.md summary']);
+    },
+  );
+  test('a section or item link after a whole-doc append appends nothing more, and a part appended before stays', () async {
+    final parts = await followed(
+      'See [RULE-2]($_specs/topics/ranges.md#rules), then [ranges]($_specs/topics/ranges.md), '
+      'then [purpose]($_specs/topics/ranges.md#purpose).',
+    );
+    expect(parts.map(_id), [
+      'specs/topics/ranges.md#rules RULE-2',
+      'specs/topics/ranges.md',
+    ]);
   });
   test(
     'a link below the cut of a summary_rows section is not followed',
@@ -398,10 +476,7 @@ void main() {
       'See [schema]($_specs/schema.dbml), [ranges]($_specs/topics/ranges.md), '
       '[schema again]($_specs/schema.dbml), and [gone]($_specs/gone.dbml).',
     );
-    expect(parts.map(_id), [
-      'specs/schema.dbml',
-      'specs/topics/ranges.md summary',
-    ]);
+    expect(parts.map(_id), ['specs/schema.dbml', 'specs/topics/ranges.md']);
     expect(parts.first.pathOnly, isTrue);
     expect(parts.first.text, isEmpty);
   });
@@ -411,9 +486,9 @@ void main() {
       'then [r]($_specs/topics/ranges.md).',
     );
     expect(parts.map(_id).take(3), [
-      'specs/topics/guide.md summary',
-      'specs/topics/doc_model.md summary',
-      'specs/topics/ranges.md summary',
+      'specs/topics/guide.md',
+      'specs/topics/doc_model.md',
+      'specs/topics/ranges.md',
     ]);
   });
   test(
@@ -436,7 +511,7 @@ void main() {
     };
     const statement = 'See [the project](../../../PROJECT.md#project-name).';
     expect((await followed(statement, extra: projectWithLink)).map(_id), [
-      'specs/topics/ranges.md summary',
+      'specs/topics/ranges.md',
     ]);
     expect(
       await followed(statement, noProject: true, extra: projectWithLink),
@@ -611,6 +686,56 @@ void main() {
     );
   });
 
+  test('an appended whole record keeps the matrix rows in scope', () async {
+    const matrixLink =
+        '../../../../../.specstone/records/jaspr/f01_login/IMPLEMENTATION.md';
+    final session = openSession(
+      await writeTree({
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}targets:\n'
+            '  flutter:\n    code_root: flutter_lib\n'
+            '  jaspr:\n    code_root: jaspr_lib\n',
+        'flutter_lib/.keep': '',
+        'jaspr_lib/.keep': '',
+        'docs/prds/features/f01_login/FEATURE.md': '# Login\n',
+        _story: '# Agent signs in with email\n\n## Use Case\nSign in.\n',
+        _fr: _frWith(
+          'The system shall check it, as the [rows]($matrixLink) say.',
+        ),
+        'docs/prds/features/f01_login/us02_reset_password/USER_STORY.md':
+            '# Agent resets a password\n\n## Use Case\nReset it.\n',
+        'docs/prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md':
+            _frWith('The system shall mail a link.'),
+        '.specstone/records/jaspr/f01_login/IMPLEMENTATION.md':
+            "---\nstatuses:\n  - 'email_login:planned'\n---\n\n"
+            '# Login implementation\n\n## Verification matrix\n\n'
+            '- email_login/validate_credentials E01: `a wrong password`\n'
+            '- reset_password/send_reset_link E01: `a link is mailed`\n',
+      }),
+    );
+    addTearDown(session.close);
+    final parts = followLinks(
+      session.index,
+      pickBundle(
+        session.index,
+        ['login/email_login'],
+        BundleMode.implement,
+        noProject: false,
+        codeTarget: 'flutter',
+      ),
+    );
+
+    expect(parts.map(_id), [
+      '.specstone/records/jaspr/f01_login/IMPLEMENTATION.md',
+    ]);
+    expect(
+      parts.single.text,
+      "---\nstatuses:\n  - 'email_login:planned'\n---\n\n\n"
+      '# Login implementation\n\n## Verification matrix {#verification_matrix}\n\n'
+      '- email_login/validate_credentials E01: `a wrong password`',
+    );
+  });
+
   group('a doc whose type lists summary_for', () {
     final linkedFromProject = {
       _project: _projectLinking('[resets]($_measurementFromProject)'),
@@ -651,6 +776,15 @@ void main() {
           '$_measurementDoc name',
         ], reason: target);
       }
+    });
+    test('a doc whose type marks no summary section still prints its naming line when its summary_for leaves out the target', () async {
+      final parts = await followed(
+        'See [ranges]($_specs/topics/ranges.md).',
+        extra: {charterLayerFile: '${charterLayer}summary_for: [project]\n'},
+      );
+
+      expect(parts.map(_id), ['specs/topics/ranges.md name']);
+      expect(parts.single.text, isEmpty);
     });
     test("a code path's bundle gets the naming line alone", () async {
       final project = await writeLoginProject(

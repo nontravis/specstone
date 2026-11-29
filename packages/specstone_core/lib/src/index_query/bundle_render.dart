@@ -8,8 +8,6 @@ import 'package:specstone_core/src/index_query/cited_by.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/feature_pattern_parts.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
-import 'package:specstone_core/src/index_query/item_links.dart'
-    show citedSectionsOf;
 import 'package:specstone_core/src/index_query/models/ancestor_piece.dart';
 import 'package:specstone_core/src/index_query/models/bundle_entry.dart';
 import 'package:specstone_core/src/index_query/models/bundle_text.dart';
@@ -118,10 +116,11 @@ String _partListName(AppendedPart part) => part.loaded
 
 /// Returns the block of [part]: its naming line, `<DocPath>#<section key>`
 /// with ` · block <anchor>` for a `###` block that starts no item,
-/// ` · item <ID>` for an item, or ` · summary` for a doc, then ` · cited`, then
-/// its text; a path prints as `==> <DocPath> · cited <==` alone, and a
-/// naming-line doc as `==> <name> (<doc type>) · <DocPath> · cited <==` alone;
-/// a stub prints as its stub line.
+/// ` · item <ID>` for an item, or ` · summary` for a summary doc, then
+/// ` · cited`, then its text; a whole doc takes no mark; a path prints as
+/// `==> <DocPath> · cited <==` alone, and a naming-line doc as
+/// `==> <name> (<doc type>) · <DocPath> · cited <==` alone; a stub prints as
+/// its stub line.
 String _partBlock(AppendedPart part) {
   final doc = part.doc;
   if (part.loaded) return stubLine(doc);
@@ -1405,50 +1404,20 @@ DocPrint _docBlock(
       keyHeadings: true,
     ).afterLine(namingLine(doc, summary: true));
   }
-  final parts = <String>[];
-  if (mode != BundleMode.query && part != _MatrixPart.only) {
-    final frontmatter = content.frontmatterText;
-    if (frontmatter != null) parts.add(frontmatter.trimRight());
-  }
-  if ((mode != BundleMode.query || isTarget) && part != _MatrixPart.only) {
-    final head = removeHtmlComments(content.head);
-    if (head.trim().isNotEmpty) {
-      parts.add(mode == BundleMode.query ? head.trim() : head.trimRight());
-    }
-  }
-  final docEntry = citedBy == null ? null : citedDocIn(citedBy, doc);
-  final docLines = citedLinesAfter(citedBy, [?docEntry])[0] ?? const [];
-  final cited = <CitedItem>[?docEntry];
-  final sections = <SectionLine>[];
-  final held = citedSectionsOf(content, docType);
-  // The naming line is the block's line 0.
-  var line = 1 + docLines.length + lineAfterBlocks(parts);
-  for (final section in keptSectionsOf(
+  return wholePrintOf(
+    doc,
     content,
     docType,
     mode,
+    citedBy,
     isTarget: isTarget,
-  )) {
-    final isMatrix = section.key == matrixKey;
-    if (isMatrix ? part == _MatrixPart.without : part == _MatrixPart.only) {
-      continue;
-    }
-    final print = sectionPrintOf(
-      doc,
-      content,
-      held,
-      section,
-      citedBy,
-      keyHeading: true,
-      matrixCut: matrixCut,
-    );
-    cited.addAll(print.cited);
-    sections.add(SectionLine(key: section.key, line: line));
-    line += lineAfterBlocks([print.block]);
-    parts.add(print.block);
-  }
-  final block = [namingLine(doc), ...docLines, parts.join('\n\n')].join('\n');
-  return DocPrint(text: block, cited: cited, sections: sections);
+    matrixCut: matrixCut,
+    withHead: part != _MatrixPart.only,
+    keeps: (section) {
+      final isMatrix = section.key == matrixKey;
+      return isMatrix ? part != _MatrixPart.without : part != _MatrixPart.only;
+    },
+  ).afterLine(namingLine(doc));
 }
 
 /// Returns whether a split design [bundle] prints [doc] as a record whose

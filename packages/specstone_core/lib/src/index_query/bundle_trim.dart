@@ -123,6 +123,70 @@ DocPrint summaryPrintOf(
   );
 }
 
+/// Returns the text a whole print of [doc] gives after its naming line: the
+/// lines [citedBy] holds for the whole doc, then, outside `query` (or for an
+/// [isTarget] doc in `query`), its frontmatter and head, then each kept
+/// section [keeps] accepts, one blank line apart, with the line each section
+/// starts on.
+///
+/// Without [withHead], the frontmatter and head are left out. [matrixCut]
+/// gives the file lines the Verification matrix section leaves out.
+DocPrint wholePrintOf(
+  IndexedDoc doc,
+  DocContent content,
+  MergedDocType? docType,
+  BundleMode mode,
+  CitedByIndex? citedBy, {
+  required bool isTarget,
+  required Set<int> matrixCut,
+  bool withHead = true,
+  bool Function(IndexedSection section)? keeps,
+}) {
+  final parts = <String>[];
+  if (mode != BundleMode.query && withHead) {
+    final frontmatter = content.frontmatterText;
+    if (frontmatter != null) parts.add(frontmatter.trimRight());
+  }
+  if ((mode != BundleMode.query || isTarget) && withHead) {
+    final head = removeHtmlComments(content.head);
+    if (head.trim().isNotEmpty) {
+      parts.add(mode == BundleMode.query ? head.trim() : head.trimRight());
+    }
+  }
+  final docEntry = citedBy == null ? null : citedDocIn(citedBy, doc);
+  final docLines = citedLinesAfter(citedBy, [?docEntry])[0] ?? const [];
+  final cited = <CitedItem>[?docEntry];
+  final sections = <SectionLine>[];
+  final held = citedSectionsOf(content, docType);
+  var line = docLines.length + lineAfterBlocks(parts);
+  for (final section in keptSectionsOf(
+    content,
+    docType,
+    mode,
+    isTarget: isTarget,
+  )) {
+    if (keeps != null && !keeps(section)) continue;
+    final print = sectionPrintOf(
+      doc,
+      content,
+      held,
+      section,
+      citedBy,
+      keyHeading: true,
+      matrixCut: matrixCut,
+    );
+    cited.addAll(print.cited);
+    sections.add(SectionLine(key: section.key, line: line));
+    line += lineAfterBlocks([print.block]);
+    parts.add(print.block);
+  }
+  return DocPrint(
+    text: [...docLines, parts.join('\n\n')].join('\n'),
+    cited: cited,
+    sections: sections,
+  );
+}
+
 /// Returns [section] of [doc], whose held sections [held] reads, as a bundle
 /// prints it, with the lines [citedBy] holds for the section after its header
 /// line and for its items and `###` blocks after them.
@@ -185,8 +249,7 @@ List<IndexedSection> summarySectionsOf(
 ) {
   final summaryIds = {
     for (final section in docType?.sections ?? const <MergedSection>[])
-      if (section.summary == true || section.summaryRowCount != null)
-        section.id,
+      if (section.marksSummary) section.id,
   };
   return [
     for (final section in _keptWhere(content, docType, _hasContent))

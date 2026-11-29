@@ -104,6 +104,10 @@ final class MergedSection {
   /// The body rows a summary doc prints; null when unset or off.
   int? get summaryRowCount => summaryRows?.count;
 
+  /// Whether a summary doc prints the section: it is a summary section or sets
+  /// `summary_rows`.
+  bool get marksSummary => summary == true || summaryRowCount != null;
+
   /// The section's own banned patterns, merged by `id`; null when no layer
   /// sets them.
   final List<PatternEntry>? bannedPatterns;

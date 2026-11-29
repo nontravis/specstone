@@ -257,14 +257,46 @@ void main() {
         '- project (project)\n- tech_stack (tech_stack)\n- login (feature)\n- login/email_login (user_story)\n'
         '- login/email_login/validate_credentials (fr)\n- login/email_login/lock_after_failures (fr)\n'
         '- login/email_login/login_latency (nf)\n- login (api)\n- login (architecture)\n- login (rulebook)\n'
-        '- password_rules (reference) · summary · cited\n'
-        'Read a summary doc whole with: specstone context <name> --for implement\n',
+        '- password_rules (reference) · cited\n',
       ),
     );
     expect(a.json.keys.toList(), ['args', 'for', 'tokens', 'docs']);
     expect(a.json['args'], ['login/email_login']);
     expect(a.json['tokens'], tokenSizeOf(shown(a)));
   });
+  test('a whole-doc append prints its naming line with no summary mark, then the doc whole', () {
+    final a = ctx('login/email_login', BundleMode.implement);
+    expect(
+      a.text,
+      contains(
+        '==> password_rules (reference) · prds/references/password_rules/REFERENCE.md · cited <==\n'
+        '# Password rules\n\n## Summary {#summary}\nTwelve characters at least.\n'
+        '==> bundle: ',
+      ),
+    );
+  });
+  test('a whole-doc append lists as cited with no summary mark and brings no next-step line', () {
+    final a = ctx('login/email_login', BundleMode.implement);
+    expect(
+      a.text,
+      endsWith('- login (rulebook)\n- password_rules (reference) · cited\n'),
+    );
+    expect(a.text, isNot(contains('Read a summary doc whole with:')));
+  });
+  test(
+    'a whole-doc append is a --json object with cited true and no summary key',
+    () {
+      final a = ctx('login/email_login', BundleMode.implement);
+      final docs = (a.json['docs']! as List).cast<Map<String, Object?>>();
+      final entry = docs.singleWhere((d) => d['name'] == 'password_rules');
+      expect(entry['cited'], isTrue);
+      expect(entry.containsKey('summary'), isFalse);
+      expect(
+        entry['text'],
+        '# Password rules\n\n## Summary\nTwelve characters at least.',
+      );
+    },
+  );
   test('a context JSON reply names its target arguments args as a list', () {
     final one = ctx('login/email_login', BundleMode.implement).json;
     expect(one['args'], ['login/email_login']);
@@ -332,7 +364,7 @@ void main() {
       endsWith(
         '- login/reset_password (user_story) · summary\n'
         '- login/reset_password/send_reset_link (fr) · summary\n- login (api)\n- login (architecture)\n'
-        '- login (rulebook)\n- password_rules (reference) · summary · cited\n'
+        '- login (rulebook)\n- password_rules (reference) · cited\n'
         'Read a summary doc whole with: specstone context <name> --for design\n',
       ),
     );
@@ -342,11 +374,7 @@ void main() {
         for (final d in docs)
           if (d['summary'] == true) d['name'],
       ],
-      [
-        'login/reset_password',
-        'login/reset_password/send_reset_link',
-        'password_rules',
-      ],
+      ['login/reset_password', 'login/reset_password/send_reset_link'],
     );
   });
   test('a summary section still holding its starter text leaves banner and title', () async {
@@ -1050,17 +1078,20 @@ void main() {
       expect(overEntry['tokens'], tokenSizeOf(stub));
     });
     test('a doc part prints marked summary and cited, and the list names it with the next step', () async {
-      final a = implement(await citing('See [terms]($specs/topics/terms.md).'));
+      final a = implement(
+        await citing('See [reset](../us02_reset_password/USER_STORY.md).'),
+      );
       expect(
         a.text,
         contains(
-          '==> terms (charter) · specs/topics/terms.md · summary · cited <==\n# Terms\n==> bundle: ',
+          '==> login/reset_password (user_story) · prds/features/f01_login/us02_reset_password/USER_STORY.md · summary · cited <==\n'
+          '# Agent resets a password\n\n## Use Case {#use_case}\nReset it.\n==> bundle: ',
         ),
       );
       expect(
         a.text,
         endsWith(
-          '- terms (charter) · summary · cited\n'
+          '- login/reset_password (user_story) · summary · cited\n'
           'Read a summary doc whole with: specstone context <name> --for implement\n',
         ),
       );
@@ -1106,8 +1137,11 @@ void main() {
       expect(section['section'], 'purpose');
       expect(section.containsKey('item'), isFalse);
       final summary =
-          (implement(await citing('See [terms]($specs/topics/terms.md).'))
-                      .json['docs']!
+          (implement(
+                    await citing(
+                      'See [reset](../us02_reset_password/USER_STORY.md).',
+                    ),
+                  ).json['docs']!
                   as List)
               .cast<Map<String, Object?>>()
               .last;
@@ -1139,6 +1173,28 @@ void main() {
         'section',
         'item',
       ]);
+    });
+    test('a whole-appended part that takes a bundle over the budget lists as cited with its whole size', () async {
+      const line = 'See [terms]($specs/topics/terms.md).';
+      final a = implement(await citing(line));
+      final block = a.text.substring(
+        a.text.indexOf('==> terms (charter)'),
+        a.text.indexOf('\n==> bundle: ') + 1,
+      );
+      final docsOnly = tokenSizeOf(
+        a.text.substring(0, a.text.indexOf('\n==> terms (charter)')),
+      );
+      final over = implement(await citing(line), budget: docsOnly);
+
+      expect(over.exitStatus, 1);
+      expect(over.text, contains('- terms (charter) · cited · '));
+      expect(over.text, isNot(contains('- terms (charter) · summary')));
+      final listed = (over.json['docs']! as List)
+          .cast<Map<String, Object?>>()
+          .firstWhere((d) => d['cited'] == true);
+      expect(listed['name'], 'terms');
+      expect(listed.containsKey('summary'), isFalse);
+      expect(listed['tokens'], tokenSizeOf(block));
     });
     test('a query bundle appends no part', () async {
       final a = ctxIn(
@@ -2538,7 +2594,7 @@ void main() {
           '- login (api)\n'
           '- login (architecture)\n'
           '- login (rulebook)\n'
-          '- password_rules (reference) · summary · cited\n'
+          '- password_rules (reference) · cited\n'
           'Read a summary doc whole with: specstone context <name> --for design\n',
         ),
       );
@@ -2561,7 +2617,7 @@ void main() {
         '- login/email_login/login_latency (nf) · summary',
         '- login/reset_password (user_story) · summary',
         '- login/reset_password/send_reset_link (fr) · summary',
-        '- password_rules (reference) · summary · cited',
+        '- password_rules (reference) · cited',
       ]);
       expect(
         a.refs!.text,

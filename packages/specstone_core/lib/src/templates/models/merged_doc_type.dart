@@ -157,6 +157,12 @@ final class MergedDocType {
       summaryFor == null ||
       (targetTypeId != null && summaryFor!.contains(targetTypeId));
 
+  /// Whether a section of this doc type is a summary section or sets
+  /// `summary_rows`, so a summary of a doc of the type prints more than its
+  /// title.
+  bool get marksSummarySection =>
+      sections.any((section) => section.marksSummary);
+
   /// The generated-block kinds the doc type lists; null when no layer sets it.
   ///
   /// Null differs from empty: a plain list merges only over null.

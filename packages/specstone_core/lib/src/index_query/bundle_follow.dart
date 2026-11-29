@@ -28,9 +28,9 @@ import 'package:specstone_core/src/templates/merged_doc_type.dart';
 /// A line past the last line of any doc: the end of a head with no section.
 const _pastLastLine = 0x7fffffff;
 
-/// An item, a section, or a summary doc that a link of a bundle cites outside
-/// what the bundle prints, cut from the stored text, or the path of a file no
-/// doc type describes that a link names.
+/// An item, a section, a summary doc, or a whole doc that a link of a bundle
+/// cites outside what the bundle prints, cut from the stored text, or the path
+/// of a file no doc type describes that a link names.
 final class AppendedPart {
   const new({
     required this.doc,
@@ -67,17 +67,18 @@ final class AppendedPart {
   final IndexedDoc doc;
 
   /// The key of the `##` section that holds the part; null for a summary doc,
-  /// a naming line, a stub, and a path.
+  /// a whole doc, a naming line, a stub, and a path.
   final String? sectionKey;
 
   /// The cited item's ID, each item of a range its own; null for a section,
-  /// a `###` block that starts no item, a summary doc, and a path.
+  /// a `###` block that starts no item, a summary doc, a whole doc, and a path.
   final String? itemId;
 
   /// The link's anchor for a `###` block that starts no item, else null.
   final String? heading;
 
-  /// Whether the part is the doc in summary.
+  /// Whether the part is the doc in summary; false for a doc appended whole,
+  /// which a link into a doc whose type marks no summary section gives.
   final bool summary;
 
   /// Whether the part is the doc's naming line alone, since its type's
@@ -89,13 +90,13 @@ final class AppendedPart {
   final bool loaded;
 
   /// The `##` sections [text] holds whole, each with its header's line in
-  /// [text]: a section part's own, a summary doc's summary sections; none for
-  /// an item, a `###` block, or a path.
+  /// [text]: a section part's own, a summary doc's summary sections, a whole
+  /// doc's kept sections; none for an item, a `###` block, or a path.
   final List<SectionLine> sections;
 
   /// What prints after the part's naming line: an item's own lines, a
-  /// section whole, a summary doc's title and summary sections, or nothing
-  /// for a naming line and a path.
+  /// section whole, a summary doc's title and summary sections, a whole doc's
+  /// print, or nothing for a naming line and a path.
   final String text;
 
   /// Whether the part names a file no doc type describes by its path alone,
@@ -106,10 +107,11 @@ final class AppendedPart {
 /// Returns the parts the links of [bundle]'s picked parts cite, one level
 /// deep, in print order, each once.
 ///
-/// A link inside an appended part is not followed, and no part holds a
-/// cited-by line. A doc keyed in [ancestorPieceRanges] counts as printed whole,
-/// so no link into it appends, and only the listed ranges of its own links are
-/// followed.
+/// A link to a doc with no section anchor appends the doc in summary, or whole
+/// when its doc type marks no summary section. A link inside an appended part
+/// is not followed, and no part holds a cited-by line. A doc keyed in
+/// [ancestorPieceRanges] counts as printed whole, so no link into it appends,
+/// and only the listed ranges of its own links are followed.
 ///
 /// `query` follows no link. A file no doc type describes, an untyped doc or
 /// any other linked file on disk, adds its path alone. A target the bundle
@@ -408,7 +410,7 @@ final class _Walk {
     final view = cited.view;
     switch ((cited.cite, cited.sectionIndex, cited.link.anchor)) {
       case (DocCite(), _, _):
-        _appendSummary(view);
+        _appendDoc(view);
       case (SectionCite(:final sectionKey), final int at, _):
         _appendSection(view, at, sectionKey);
       case (ItemCite(:final sectionKey, :final itemId), final int at, _):
@@ -420,10 +422,30 @@ final class _Walk {
     }
   }
 
-  void _appendSummary(_DocView view) {
+  /// Appends [view]'s doc once: in summary when its doc type marks a summary
+  /// section, else whole, since a summary of it would print its title alone.
+  void _appendDoc(_DocView view) {
     final docPath = view.doc.docPath;
     if (_whole.contains(docPath) || _summarized.contains(docPath)) return;
-    _summarized.add(docPath);
+    if (view.type?.marksSummarySection ?? true) return _appendSummary(view);
+    final matrixCut = matrixLinesOutOfScope(index, view.doc, _whole);
+    _whole.add(docPath);
+    final print = wholePrintOf(
+      view.doc,
+      view.content,
+      view.type,
+      bundle.mode,
+      null,
+      isTarget: false,
+      matrixCut: matrixCut,
+    );
+    _parts.add(
+      AppendedPart(doc: view.doc, sections: print.sections, text: print.text),
+    );
+  }
+
+  void _appendSummary(_DocView view) {
+    _summarized.add(view.doc.docPath);
     final print = summaryPrintOf(
       view.doc,
       view.content,

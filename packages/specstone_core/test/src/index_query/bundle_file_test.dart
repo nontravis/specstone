@@ -1398,6 +1398,44 @@ void main() {
       expect(outbound, containsPair('cited', true));
       expect(outbound, isNot(contains('cites')));
     });
+    test('a whole-doc append goes to the refs file, its index line carrying no summary mark and listing its sections', () async {
+      final docs = await indexWith();
+      final answer = answerContext(
+        docs,
+        pickBundle(
+          docs,
+          ['login/email_login'],
+          BundleMode.design,
+          noProject: false,
+        ),
+        targets: ['login/email_login'],
+        split: true,
+      );
+      final parts = bundleIndex(
+        answer,
+        '/p',
+        refsPath: '/p.refs',
+      ).split('/p.refs <==\n');
+      List<String> linesOf(String text) => [
+        for (final line in text.split('\n'))
+          if (line.startsWith('- password_rules')) line,
+      ];
+
+      expect(linesOf(parts.first), isEmpty);
+      expect(answer.text, isNot(contains('password_rules (reference)')));
+      expect(linesOf(parts.last), hasLength(1));
+      // The reference's one section is keyed `summary`; it is the section
+      // list here, not the summary mark, which would sit before `cited`.
+      final refsLines = answer.refs!.text.split('\n');
+      final headerAt = refsLines.indexOf('## Summary {#summary}') + 1;
+      expect(headerAt, greaterThan(1));
+      expect(
+        linesOf(parts.last).single,
+        matches(
+          '^- password_rules \\(reference\\) · \\d+-\\d+ · cited · summary $headerAt\$',
+        ),
+      );
+    });
     test('the refs file holds the domain and the api whole, indexed with no cited or cites mark', () async {
       final answer = await designLogin(split: true);
       final index = bundleIndex(answer, '/p', refsPath: '/p.refs');
