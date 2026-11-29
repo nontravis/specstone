@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:specstone_core/src/atomic_write.dart';
+import 'package:specstone_core/src/consistency_check/mermaid_parser.dart'
+    show mermaidParserHash;
 import 'package:specstone_core/src/document_writing/journal_bounds.dart'
     show requireWritableTarget;
 import 'package:specstone_core/src/index_query/banned_matches.dart';
@@ -195,7 +197,7 @@ CREATE TABLE cited_by (
   by_item TEXT,
   by_section TEXT NOT NULL
 );
-CREATE TABLE diagram_parses (
+CREATE TABLE IF NOT EXISTS diagram_parses (
   block_hash TEXT NOT NULL,
   parser_hash TEXT NOT NULL,
   diagram TEXT,
@@ -204,7 +206,7 @@ CREATE TABLE diagram_parses (
   block_line INTEGER,
   PRIMARY KEY (block_hash, parser_hash)
 );
-CREATE TABLE code_files (
+CREATE TABLE IF NOT EXISTS code_files (
   root TEXT NOT NULL,
   path TEXT NOT NULL,
   stat_size INTEGER NOT NULL,
@@ -682,9 +684,12 @@ final class IndexStore {
       ..execute('RELEASE $_nestedWrite');
   }
 
-  /// Checks the `.gitignore` lines, drops every table, recreates them empty in
-  /// this layout, and stores [stamp]; an index held in memory has no
-  /// `.gitignore` to check.
+  /// Checks the `.gitignore` lines, drops every table but the check caches
+  /// [_keptCaches] names, recreates the rest empty in this layout, and stores
+  /// [stamp]; an index held in memory has no `.gitignore` to check.
+  ///
+  /// A kept `diagram_parses` loses its rows of any parser but the current
+  /// one.
   ///
   /// Throws [IndexFault] when `.specstone/.gitignore` cannot be written; no
   /// table is touched then.
@@ -699,8 +704,9 @@ final class IndexStore {
     // Past the generation of the index it replaces, so no snapshot of that
     // index reads the new one as fresh.
     final generation = _generation() + 1;
+    final kept = _keptCaches(stamp);
     for (final table in _tables) {
-      _db.execute('DROP TABLE IF EXISTS $table');
+      if (!kept.contains(table)) _db.execute('DROP TABLE IF EXISTS $table');
     }
     _db
       ..execute(_schema)
@@ -714,8 +720,31 @@ final class IndexStore {
           indexLayoutVersion,
           generation,
         ],
-      );
+      )
+      ..execute('DELETE FROM diagram_parses WHERE parser_hash <> ?', [
+        mermaidParserHash,
+      ]);
     _markDocsChanged();
+  }
+
+  /// Returns the check caches a reset for [stamp] keeps.
+  ///
+  /// Their rows hold no doc fact, so another doc-type set, pack, or target
+  /// does not change them. A cache of another layout may have another shape
+  /// and goes. The code-file facts follow the binary's algorithm, so they go
+  /// with another binary version too.
+  Set<String> _keptCaches(IndexStamp stamp) {
+    final Row? meta;
+    try {
+      meta = _db.select('SELECT binary_version, layout FROM meta').firstOrNull;
+    } on SqliteException {
+      return const {};
+    }
+    if (meta == null || meta['layout'] != indexLayoutVersion) return const {};
+    return {
+      'diagram_parses',
+      if (meta['binary_version'] == stamp.binaryVersion) 'code_files',
+    };
   }
 
   /// Replaces every row of the doc [parsed] describes, but its search rows.
