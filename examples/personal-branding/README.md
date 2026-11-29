@@ -54,9 +54,8 @@ The Specstone project sits in [project/](project/). It holds the agent files `sp
 
 ## What the agent got
 
-Grounding took 4 tool calls: load the skill, run
-`specstone context real_run_posts/follow_real_run --for implement --out`, read the file it saved, and read its
-reference list by its read plan. The context file is [context/follow_real_run.implement.md](context/follow_real_run.implement.md):
+Grounding took 3 tool calls: load the skill, run
+`specstone context real_run_posts/follow_real_run --for implement --out`, and read the file it saved. The context file is [context/follow_real_run.implement.md](context/follow_real_run.implement.md):
 6.4 KB, against 45.5 KB for every PRD and spec doc in the project.
 
 From that the agent listed what the week's posts must hold (one English and one Thai post of the same run, on X and

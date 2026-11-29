@@ -53,11 +53,10 @@ The Specstone project sits in [project/](project/). It holds the agent files `sp
 
 ## What the agent got
 
-Grounding took 8 tool calls: load the skill, read one of its reference pages, run `specstone structure` to find the
-feature's docs, run `specstone context launch_campaign --for implement --out`, and read the two files it saved. It
-then ran `specstone context` again for the voice, pillar, messaging, and channel docs the posts follow, and read
-that file. The
-context file is [context/launch_campaign.implement.md](context/launch_campaign.implement.md): 5.0 KB, against
+Grounding took 6 tool calls: load the skill, read one of its reference pages, run `specstone structure` to find the
+feature's docs, run `specstone context launch_campaign --for implement --out`, and read the two files it saved. The
+second file already holds the voice, pillar, messaging, and channel docs the posts follow, in full, so the agent
+needed no second `specstone context` call. The context file is [context/launch_campaign.implement.md](context/launch_campaign.implement.md): 5.0 KB, against
 15.3 KB for every PRD and spec doc in the project.
 
 From that the agent listed what week one must ship (the README survey, the demo video, warm-up posts on X and
