@@ -83,9 +83,9 @@ AI agent เขียนโค้ดได้เร็ว แต่ถ้าแ�
 
 | ตัวอย่าง | Pack | แสดงอะไร | agent ได้อะไร |
 |---|---|---|---|
-| [Todo app](../examples/todo-app/): เว็บแอปที่มี design system ของตัวเอง | `prd-core`, `software-tech`, `software-design-system` | แผนของ story หนึ่งเรื่อง | 17.7 KB จาก 76.2 KB ใน 6 tool call |
+| [Todo app](../examples/todo-app/): เว็บแอปที่มี design system ของตัวเอง | `prd-core`, `software-tech`, `software-design-system` | แผนของ story หนึ่งเรื่อง | 17.7 KB จาก 76.2 KB ใน 4 tool call |
 | [Personal branding](../examples/personal-branding/): แบรนด์ของ Nonthawit | `prd-core`, `marketing`, `personal-branding` | กฎของ story หนึ่งเรื่อง | 6.4 KB จาก 45.5 KB ใน 4 tool call |
-| [Marketing campaign](../examples/marketing-campaign/): แคมเปญเปิดตัว Specstone | `prd-core`, `marketing` | แผนแคมเปญ | 5.0 KB จาก 15.3 KB ใน 6 tool call |
+| [Marketing campaign](../examples/marketing-campaign/): แคมเปญเปิดตัว Specstone | `prd-core`, `marketing` | แผนแคมเปญ | 5.0 KB จาก 15.3 KB ใน 8 tool call |
 
 "agent ได้อะไร" คือขนาดไฟล์ที่ `specstone context` ส่งให้ เทียบกับเอกสาร PRD และ spec ทั้งหมดในโปรเจกต์ และจำนวน
 tool call ที่ agent ตัวใหม่ใช้จนพร้อมเริ่มงาน โดยนับการโหลด skill ด้วย README ของแต่ละตัวอย่างมี prompt และรายละเอียดเต็ม
