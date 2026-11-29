@@ -164,9 +164,8 @@ void main() {
       (s) async {
         runs++;
         if (runs == 1) {
-          final peer = IndexStore.open(root);
-          peer
-            ..write(() => peer.setCheckedAt(1))
+          IndexStore.open(root)
+            ..write(() {})
             ..close();
         }
         await s.lockedAsync(() async {

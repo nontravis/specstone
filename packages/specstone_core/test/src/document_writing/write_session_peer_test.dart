@@ -20,11 +20,11 @@ void _peerDrops(WriteSession session, IndexedDoc doc) {
   }
 }
 
-/// Commits, from another connection, a stamp of the index's last check alone.
-void _peerStamps(WriteSession session) {
+/// Commits, from another connection, a plain write that changes no doc.
+void _peerWritesPlain(WriteSession session) {
   final peer = IndexStore.open(session.project.projectRoot);
   try {
-    peer.write(() => peer.setCheckedAt(1));
+    peer.write(() {});
   } finally {
     peer.close();
   }
@@ -68,15 +68,15 @@ void main() {
       expect(writes, 1);
     });
 
-    test('that only stamps the last check still runs the body twice and its '
-        'write once', () async {
+    test('that is a plain write changing no doc still runs the body twice and '
+        'its write once', () async {
       final root = await writeWriteProject();
       var runs = 0;
       var writes = 0;
       WriteSession.run(
         (session) {
           runs++;
-          if (runs == 1) _peerStamps(session);
+          if (runs == 1) _peerWritesPlain(session);
           session.locked(() => writes++);
         },
         templates: TemplateResolver(),

@@ -13,6 +13,10 @@ const integrationGuardFileName = 'integration_tag_guard_test.dart';
 
 const _spawnMembers = {'run', 'runSync', 'start'};
 
+/// Functions of `lib/` that spawn a process; the scan does not follow `lib/`
+/// imports, so a call to one counts as a spawn.
+const _spawnFunctions = {'runProcessSync'};
+
 /// Returns the 1-based line of the first process spawn call, else null.
 int? spawnLineOf(String source) => _factsOf(source).spawnLine;
 
@@ -47,6 +51,10 @@ int? _spawnLineIn(Token first, LineInfo lineInfo) {
     token != null && !token.isEof;
     token = token.next
   ) {
+    if (token.type == TokenType.IDENTIFIER &&
+        _spawnFunctions.contains(token.lexeme)) {
+      return lineInfo.getLocation(token.offset).lineNumber;
+    }
     if (token.lexeme != 'Process') continue;
     final dot = token.next;
     final member = dot?.next;

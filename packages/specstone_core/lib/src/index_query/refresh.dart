@@ -69,7 +69,9 @@ RefreshResult refreshIndex(IndexStore store, DocsProject project) {
   var reindexed = 0;
   var fullBuild = false;
   final idPrefixes = itemIdPrefixesOf(project.set.docTypes);
-  store.write(() {
+  // Tracked, so a write of stat keys and checked_at alone leaves a peer's
+  // snapshot current.
+  store.writeTracked(() {
     // A peer may have rebuilt or reindexed while this call waited for the
     // lock, so the stamp, the stat keys, and the hashes are read again here.
     fullBuild = store.readStamp() != stamp;

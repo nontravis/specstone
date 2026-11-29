@@ -230,4 +230,32 @@ void main() {
       expect(isReadOnly(File('${folder.path}/missing.md')), isFalse);
     });
   });
+
+  group('restrictToOwner', () {
+    const skipWindows = 'Windows has no folder mode to narrow';
+
+    test('a chmod exit 0 leaves the folder open to its owner only', () {
+      final private = Directory.fromUri(folder.uri.resolve('private'))
+        ..createSync();
+
+      restrictToOwner(private);
+
+      expect(private.statSync().mode & 0x1FF, 448);
+    }, skip: Platform.isWindows ? skipWindows : false);
+
+    test('a non-zero chmod exit throws FileSystemException', () {
+      final missing = Directory.fromUri(folder.uri.resolve('missing'));
+
+      expect(
+        () => restrictToOwner(missing),
+        throwsA(
+          isA<FileSystemException>().having(
+            (e) => e.message,
+            'message',
+            'cannot make it private',
+          ),
+        ),
+      );
+    }, skip: Platform.isWindows ? skipWindows : false);
+  });
 }

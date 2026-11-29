@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:specstone_core/src/executable_lookup.dart';
 import 'package:specstone_core/src/models/git_floor.dart';
 import 'package:specstone_core/src/models/git_version.dart';
+import 'package:specstone_core/src/process_run_sync.dart';
 import 'package:specstone_core/src/setup_migration/migrate_fault.dart';
 
 /// Runs `git` with [arguments] in [workingDirectory].
@@ -118,7 +119,7 @@ ProcessResult _startGitWith(
   required String workingDirectory,
   required Map<String, String>? environment,
   required Encoding? stdoutEncoding,
-}) => Process.runSync(
+}) => runProcessSync(
   _gitProgram(arguments),
   [..._explicitBareRepository, ...arguments],
   workingDirectory: workingDirectory,
@@ -217,7 +218,8 @@ _LocalEnvVars? _localEnvVarsOutcome;
 ///
 /// The query runs with the inherited environment and outside [guardedGit], as
 /// `git --version` does, since it reads no repository. A failure is cached and
-/// thrown again on each call.
+/// thrown again on each call, except an [UnreadableExitCode], which a later
+/// call asks again.
 List<String> _localEnvVars() {
   final outcome = _localEnvVarsOutcome ??= _queryLocalEnvVars();
   final failure = outcome.failure;
@@ -229,13 +231,15 @@ List<String> _localEnvVars() {
 /// cached for every folder, so it must depend on git alone.
 _LocalEnvVars _queryLocalEnvVars() {
   try {
-    final result = Process.runSync(
+    final result = runProcessSync(
       _gitProgram(_localEnvVarsArguments),
       _localEnvVarsArguments,
       workingDirectory: Directory.systemTemp.path,
       stdoutEncoding: utf8,
     );
     return _LocalEnvVars(names: localEnvVarsFrom(result), failure: null);
+  } on UnreadableExitCode {
+    rethrow;
   } on ProcessException catch (failure) {
     return _LocalEnvVars(names: null, failure: failure);
   }

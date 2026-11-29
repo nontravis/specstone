@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:specstone_core/src/process_run_sync.dart';
+
 /// Source of the random part of a temp name; one per isolate.
 final _random = Random.secure();
 
@@ -156,7 +158,12 @@ void restrictToOwner(Directory folder) {
   if (Platform.isWindows) return;
   final ProcessResult result;
   try {
-    result = Process.runSync(chmodPath, [_ownerOnlyFolderMode, folder.path]);
+    result = runProcessSync(chmodPath, [_ownerOnlyFolderMode, folder.path]);
+  } on UnreadableExitCode catch (error) {
+    throw FileSystemException(
+      'chmod status unreadable: ${error.message}',
+      folder.path,
+    );
   } on ProcessException catch (error) {
     throw FileSystemException(
       'cannot start chmod: ${error.message}',
@@ -183,7 +190,12 @@ void _copyMode(File target, File temp) {
   if (mode == temp.statSync().mode & _permissionBits) return;
   final ProcessResult result;
   try {
-    result = Process.runSync(chmodPath, [mode.toRadixString(8), temp.path]);
+    result = runProcessSync(chmodPath, [mode.toRadixString(8), temp.path]);
+  } on UnreadableExitCode catch (error) {
+    throw FileSystemException(
+      'chmod status unreadable: ${error.message}',
+      target.path,
+    );
   } on ProcessException catch (error) {
     throw FileSystemException(
       'cannot start chmod: ${error.message}',

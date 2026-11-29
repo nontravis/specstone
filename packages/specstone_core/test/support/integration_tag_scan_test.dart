@@ -72,6 +72,17 @@ void main() {
       expect(spawnLineOf('final f = $_tearOff;'), 1);
     });
 
+    test('counts a call to the runProcessSync wrapper, not its file name', () {
+      const wrapper = 'runProcessSync';
+      final source = _lines([
+        "import 'package:p/src/process_run_sync.dart';",
+        "final r = $wrapper('git', []);",
+      ]);
+
+      expect(spawnLineOf(source), 2);
+      expect(spawnLineOf("final s = '$wrapper';"), isNull);
+    });
+
     test('ignores an escaped regex mention', () {
       const type = 'Process';
       const mention = "final p = RegExp(r'$type\\.run(');";

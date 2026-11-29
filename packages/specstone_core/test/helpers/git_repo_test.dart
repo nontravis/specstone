@@ -3,6 +3,7 @@ library;
 
 import 'dart:io';
 
+import 'package:specstone_core/src/process_run_sync.dart';
 import 'package:test/test.dart';
 
 import 'git_repo.dart';
@@ -56,7 +57,7 @@ void main() {
       ['add', '-A'],
       ['commit', '-q', '-m', 'legacy'],
     ]) {
-      final result = Process.runSync(
+      final result = runProcessSync(
         'git',
         args,
         workingDirectory: fixture.path,

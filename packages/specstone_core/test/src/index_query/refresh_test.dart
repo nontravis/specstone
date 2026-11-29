@@ -389,6 +389,61 @@ CREATE TRIGGER ${log}_delete AFTER DELETE ON $table
       expect(refresh(project).result.hashed, 0);
       expect(written(), isFalse);
     });
+    for (final (change, edit, reindexed)
+        in <(String, void Function(Directory, IndexStore), int)>[
+          (
+            'a racy file aged out of the window keeps',
+            (Directory project, IndexStore store) => storeCheckedAt(
+              store,
+              File('${project.path}/$featureKey'),
+              const Duration(seconds: 1),
+            ),
+            0,
+          ),
+          (
+            'a touched file keeps',
+            (Directory project, IndexStore store) {
+              final feature = File('${project.path}/$featureKey');
+              feature.setLastModifiedSync(
+                feature.statSync().modified.add(const Duration(minutes: 1)),
+              );
+            },
+            0,
+          ),
+          (
+            'an edit moves',
+            (Directory project, IndexStore store) {
+              final feature = File('${project.path}/$featureKey');
+              feature.writeAsStringSync(
+                feature.readAsStringSync().replaceFirst(
+                  '# Login\n',
+                  '# Logon\n',
+                ),
+              );
+              backdate(project);
+            },
+            1,
+          ),
+        ]) {
+      test('$change the doc generation a peer snapshot holds', () async {
+        final project = await writeLoginProject();
+        backdate(project);
+        edit(project, refresh(project).store);
+        final reader = IndexStore.open(project);
+        addTearDown(reader.close);
+        reader
+          ..beginSnapshot()
+          ..endSnapshot();
+        final written = watchWrites(project);
+
+        expect(refresh(project).result.reindexed, reindexed);
+
+        expect(written(), isTrue);
+        var stale = false;
+        reader.write(() => stale = reader.snapshotIsStale);
+        expect(stale, reindexed > 0);
+      });
+    }
     test(
       'a file still inside the racy window stays hashed after checked_at moves',
       () async {

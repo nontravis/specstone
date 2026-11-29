@@ -1458,6 +1458,25 @@ void main() {
       expect(staleAfter(() => peer.writeCodeFacts(() {})), isFalse);
     });
 
+    test('a plain write nested in a writeTracked write stales a peer '
+        'snapshot, as it does on its own', () async {
+      final r = await root();
+      final reader = IndexStore.open(r);
+      addTearDown(reader.close);
+      final peer = IndexStore.open(r);
+      addTearDown(peer.close);
+      reader.write(() => reader.reset(stamp));
+      reader
+        ..beginSnapshot()
+        ..endSnapshot();
+
+      peer.writeTracked(() => peer.write(() {}));
+
+      var stale = false;
+      reader.write(() => stale = reader.snapshotIsStale);
+      expect(stale, isTrue);
+    });
+
     test('a reset for another binary version drops every row', () async {
       final store = IndexStore.open(await root());
       addTearDown(store.close);

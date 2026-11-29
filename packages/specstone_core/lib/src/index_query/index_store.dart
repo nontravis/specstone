@@ -410,7 +410,7 @@ final class IndexStore {
   bool _holdsWrite = false;
 
   // Whether the open outermost write moves the doc generation at its commit;
-  // false only for a [writeCodeFacts] write.
+  // false in a [writeTracked] write until its body marks a doc change.
   bool _docsChanged = false;
 
   // The statements `_exec` prepared in the open outermost write, by SQL text.
@@ -511,8 +511,10 @@ final class IndexStore {
   };
 
   /// Stores [key] as the stat key of the doc at [docPath]; null clears it.
+  ///
+  /// A stat key tells a refresh what to read again, not what a doc holds, so
+  /// it marks no doc change.
   void setStatKey(String docPath, FileStatKey? key) {
-    _markDocsChanged();
     _exec(
       'UPDATE docs SET stat_size = ?, stat_mtime = ?, stat_ctime = ?, '
       'stat_mode = ? WHERE doc_path = ?',
@@ -527,8 +529,9 @@ final class IndexStore {
           as int?;
 
   /// Stores [checkedAt] as the start of the listing that wrote the index.
+  ///
+  /// Marks no doc change, as [setStatKey] does not.
   void setCheckedAt(int checkedAt) {
-    _markDocsChanged();
     _db.execute('UPDATE meta SET checked_at = ?', [checkedAt]);
   }
 
@@ -541,7 +544,15 @@ final class IndexStore {
   /// Throws [IndexFault] when another call holds the write lock or the index
   /// cannot be written. A nested write whose error ends the outer write fails
   /// the outer one, past any caller that catches it.
-  void write(void Function() body) {
+  ///
+  /// Marks a doc change even nested, so a [writeTracked] write around it
+  /// moves the doc generation as a plain write does.
+  void write(void Function() body) => _write(() {
+    if (_holdsWrite) _docsChanged = true;
+    body();
+  });
+
+  void _write(void Function() body) {
     final nested = !_db.autocommit;
     try {
       _db.execute(nested ? 'SAVEPOINT $_nestedWrite' : 'BEGIN IMMEDIATE');
@@ -576,16 +587,25 @@ final class IndexStore {
   /// current; inside an open write, [body] joins it and the outer commit
   /// moves the generation. The busy timeout is restored after.
   void writeCodeFacts(void Function() body) {
-    final outermost = _db.autocommit;
     _db.execute('PRAGMA busy_timeout = 0');
     try {
-      write(() {
-        if (outermost) _docsChanged = false;
-        body();
-      });
+      writeTracked(body);
     } finally {
       _db.execute('PRAGMA busy_timeout = ${_busyTimeout.inMilliseconds}');
     }
+  }
+
+  /// Runs [body] as [write] does, but its own commit moves the doc generation
+  /// only when [body] changed a doc or its derived rows.
+  ///
+  /// Each store method that changes them marks the change; inside an open
+  /// write, [body] joins it and the outer commit moves the generation.
+  void writeTracked(void Function() body) {
+    final outermost = _db.autocommit;
+    _write(() {
+      if (outermost) _docsChanged = false;
+      body();
+    });
   }
 
   /// Runs [body] in one write transaction held across its awaits.
@@ -619,14 +639,14 @@ final class IndexStore {
 
   void _openWrite() {
     _holdsWrite = true;
-    // Every write moves the generation unless it is [writeCodeFacts]; a new
+    // Every write moves the generation unless it is [writeTracked]; a new
     // write path is then seen by a peer's snapshot without a mark of its own.
     _docsChanged = true;
     _writeStatements = {};
   }
 
   /// Commits the outermost write, moving the doc generation unless it was a
-  /// [writeCodeFacts] write.
+  /// [writeTracked] write that marked no doc change.
   void _commitWrite() {
     if (_docsChanged) _bumpGeneration();
     _db.execute('COMMIT');
@@ -646,8 +666,9 @@ final class IndexStore {
       _db.execute('UPDATE meta SET generation = generation + 1');
 
   /// Returns the doc generation of the meta row, which moves with each commit
-  /// that changes docs or their derived rows but not code-file facts; -1 when
-  /// the row holds none.
+  /// that changes docs or their derived rows; -1 when the row holds none.
+  /// A [writeTracked] commit of code-file facts, stat keys, or checked_at
+  /// alone leaves it.
   int _generation() {
     final row = _db.select('SELECT * FROM meta').firstOrNull;
     if (row == null || !row.keys.contains('generation')) return -1;
@@ -1173,9 +1194,9 @@ final class IndexStore {
   /// Whether another connection committed a change to docs or their derived
   /// rows since the last [beginSnapshot].
   ///
-  /// A commit that stores code-file facts alone is no change. Read it inside a
-  /// write transaction: the snapshot's own transaction never sees a later
-  /// commit.
+  /// A [writeTracked] commit of code-file facts, stat keys, or checked_at
+  /// alone is no change. Read it inside a write transaction: the snapshot's
+  /// own transaction never sees a later commit.
   bool get snapshotIsStale => _generation() != _snapshotGeneration;
 
   /// Ends the read transaction [beginSnapshot] started.

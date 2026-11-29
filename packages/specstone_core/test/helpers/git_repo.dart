@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:specstone_core/src/process_run_sync.dart';
 import 'package:test/test.dart';
 
 /// Git variables that point `git` at a repository other than the fixture.
@@ -37,7 +38,7 @@ const _noBackgroundMaintenance = [
 
 /// Runs `git` with [args] in [dir] as a fixed test author, with no background
 /// maintenance.
-ProcessResult git(Directory dir, List<String> args) => Process.runSync(
+ProcessResult git(Directory dir, List<String> args) => runProcessSync(
   'git',
   [
     '-c',
@@ -60,16 +61,19 @@ void initTestRepo(Directory root) {
   expect(git(root, ['config', 'user.email', 't@t']).exitCode, 0);
 }
 
-/// Whether a `git` program runs on this machine.
+/// Whether a `git` program runs on this machine; an [UnreadableExitCode]
+/// throws rather than reading as no git.
 final bool hasGit = () {
   try {
-    return Process.runSync(
+    return runProcessSync(
           'git',
           ['--version'],
           environment: cleanGitEnvironment(),
           includeParentEnvironment: false,
         ).exitCode ==
         0;
+  } on UnreadableExitCode {
+    rethrow;
   } on ProcessException {
     return false;
   }
