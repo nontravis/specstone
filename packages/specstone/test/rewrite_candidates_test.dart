@@ -176,7 +176,7 @@ void main() {
   test('a move, a rename, and a reorder plan the same rewrites with and '
       'without the prefilter in every project shape', () async {
     for (final shape in await projectShapes()) {
-      if (!runsOn(shape, 'move')) continue;
+      if (!runsOn(shape.name, 'move')) continue;
       _expectSameRewrites(await writeShapeTree(shape), shape.name);
     }
   }, timeout: const Timeout(Duration(minutes: 5)));

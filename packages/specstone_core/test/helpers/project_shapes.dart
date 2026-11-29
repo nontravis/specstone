@@ -26,58 +26,68 @@ final class ProjectShape {
   Map<String, String> get allFiles => {...files, _configPath: config};
 }
 
-/// Returns every shape of the catalog but the baseline tree, which
-/// `writeBaselineTree` writes.
+/// The name of every shape of the catalog, in catalog order: the baseline tree,
+/// which `writeBaselineTree` writes, is not one.
+// D8: one catalog of project shapes for the shape-by-command matrix.
+const List<String> projectShapeNames = [
+  'flat',
+  'nested',
+  'grouped',
+  'feature_grouped',
+  'two_targets',
+  'plugin_era',
+  'floor_pins',
+];
+
+/// Returns every shape of the catalog, in [projectShapeNames] order.
+///
+/// Call it inside a test, as [projectShape].
+Future<List<ProjectShape>> projectShapes() async => [
+  for (final name in projectShapeNames) await projectShape(name),
+];
+
+/// Returns the catalog shape named [name], one of [projectShapeNames].
 ///
 /// Call it inside a test: the two-target shape is written to a temp tree and
 /// read back, so its files stay the ones `writeTwinProject` writes.
-// D8: one catalog of project shapes for the shape-by-command matrix.
-Future<List<ProjectShape>> projectShapes() async {
-  // The shared fixture's persona holds a `## Profile` section the persona type
-  // does not declare, so `format` refuses it; the catalog declares `Snapshot`.
-  final flat = {
-    ...writeProject,
-    'docs/prds/personas/buyer/PERSONA.md':
-        '---\ndraft: true\nreference:\n  - login/email_login\n---\n\n'
-        '# Buyer\n\n## Snapshot\nBuys things.\n',
-  };
-  final nested = withApprovalHashes(
-    withCodeFingerprints({
-      ...checkProjectFiles(),
-      ...nestedFiles(),
-      ...nestedRecords(),
-    }),
-  );
-  final twin = await writeTwinProject();
-  final twinFiles = _readTree(twin);
-  return [
-    _shapeOf('flat', flat),
-    _shapeOf('nested', nested),
-    ProjectShape(
-      name: 'grouped',
-      files: _withoutConfig(groupedFiles()),
-      config: groupedFiles()[_configPath]!,
+Future<ProjectShape> projectShape(String name) async => switch (name) {
+  'flat' => _shapeOf(name, _flatFiles()),
+  'nested' => _shapeOf(
+    name,
+    withApprovalHashes(
+      withCodeFingerprints({
+        ...checkProjectFiles(),
+        ...nestedFiles(),
+        ...nestedRecords(),
+      }),
     ),
-    ProjectShape(
-      name: 'feature_grouped',
-      files: _withoutConfig(featureGroupedFiles()),
-      config: featureGroupedFiles()[_configPath]!,
-    ),
-    _shapeOf('two_targets', twinFiles),
-    ProjectShape(
-      name: 'plugin_era',
-      files: _withoutConfig(flat),
-      config:
-          '${shippedPinsConfig(shippedPinsDefaultPacks, const [])}'
-          'agent_files_version: 1.0.0\n',
-    ),
-    ProjectShape(
-      name: 'floor_pins',
-      files: _withoutConfig(flat),
-      config: shippedPinsAtFloor(),
-    ),
-  ];
-}
+  ),
+  'grouped' => _shapeOf(name, groupedFiles()),
+  'feature_grouped' => _shapeOf(name, featureGroupedFiles()),
+  'two_targets' => _shapeOf(name, _readTree(await writeTwinProject())),
+  'plugin_era' => ProjectShape(
+    name: name,
+    files: _withoutConfig(_flatFiles()),
+    config:
+        '${shippedPinsConfig(shippedPinsDefaultPacks, const [])}'
+        'agent_files_version: 1.0.0\n',
+  ),
+  'floor_pins' => ProjectShape(
+    name: name,
+    files: _withoutConfig(_flatFiles()),
+    config: shippedPinsAtFloor(),
+  ),
+  _ => throw ArgumentError.value(name, 'name', 'is no catalog shape'),
+};
+
+// The shared fixture's persona holds a `## Profile` section the persona type
+// does not declare, so `format` refuses it; the catalog declares `Snapshot`.
+Map<String, String> _flatFiles() => {
+  ...writeProject,
+  'docs/prds/personas/buyer/PERSONA.md':
+      '---\ndraft: true\nreference:\n  - login/email_login\n---\n\n'
+      '# Buyer\n\n## Snapshot\nBuys things.\n',
+};
 
 ProjectShape _shapeOf(String name, Map<String, String> all) => ProjectShape(
   name: name,

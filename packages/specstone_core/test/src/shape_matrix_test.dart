@@ -18,24 +18,25 @@ void main() {
 
   // D8: every write command on every project shape adds only the content
   // waits its own doc names.
+  // One test per cell, so each cell has the whole test timeout.
   for (final command in writeCommands) {
-    test('$command adds only content waits on every project shape', () async {
-      final red = <String>[];
-      for (final shape in await projectShapes()) {
-        if (!runsOn(shape, command)) continue;
-        final root = await writeShapeTree(shape);
-        final head = headOf(root);
-        final added = await newFindingsOf(root, command);
-        if (command == 'migrate' &&
-            (shape.name == 'plugin_era' || shape.name == 'floor_pins')) {
-          expect(headOf(root), isNot(head), reason: '${shape.name} migrates');
-        }
-        red.addAll([
-          for (final line in unallowedLines(command, added))
-            '${shape.name} $command $line',
-        ]);
+    group('$command adds only content waits', () {
+      for (final name in projectShapeNames) {
+        if (!runsOn(name, command)) continue;
+        test('on $name', () async {
+          final root = await writeShapeTree(await projectShape(name));
+          final head = headOf(root);
+          final added = await newFindingsOf(root, command);
+          if (command == 'migrate' &&
+              (name == 'plugin_era' || name == 'floor_pins')) {
+            expect(headOf(root), isNot(head), reason: '$name migrates');
+          }
+          expect([
+            for (final line in unallowedLines(command, added))
+              '$name $command $line',
+          ], isEmpty);
+        });
       }
-      expect(red, isEmpty);
     });
   }
 
@@ -205,11 +206,9 @@ void main() {
   // D8: a project pinned at its floor is refused by every command but migrate.
   test('a project pinned at the pack floors refuses each command but migrate '
       'and leaves the tree committed', () async {
-    final shape = (await projectShapes()).singleWhere(
-      (shape) => shape.name == 'floor_pins',
-    );
+    final shape = await projectShape('floor_pins');
     for (final command in writeCommands) {
-      if (runsOn(shape, command)) continue;
+      if (runsOn(shape.name, command)) continue;
       final root = await writeShapeTree(shape);
 
       expect(

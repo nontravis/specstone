@@ -117,10 +117,10 @@ Directory makeWorkTree(Directory root) {
   return root;
 }
 
-/// Whether [command] runs on [shape]: a project pinned below the shipped packs
-/// is refused by every command but `migrate`.
-bool runsOn(ProjectShape shape, String command) =>
-    shape.name != 'floor_pins' || command == 'migrate';
+/// Whether [command] runs on the shape named [shapeName]: a project pinned
+/// below the shipped packs is refused by every command but `migrate`.
+bool runsOn(String shapeName, String command) =>
+    shapeName != 'floor_pins' || command == 'migrate';
 
 /// Runs [command] once on [root], a committed work tree, and returns the
 /// findings `check` holds after it and not before.
