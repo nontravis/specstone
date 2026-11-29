@@ -1,7 +1,10 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:specstone_core/src/consistency_check/check_report.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
+import 'package:specstone_core/src/consistency_check/mermaid_parse_rules.dart'
+    show mermaidParseSkipPrefix;
 import 'package:specstone_core/src/document_writing/approval_writes.dart'
     show addressOf;
 import 'package:specstone_core/src/document_writing/approve_drafts.dart';
@@ -172,7 +175,7 @@ Future<List<Finding>> newFindingsOf(Directory root, String command) async {
   final carry = story == null
       ? _Carry(moves: moves)
       : _carryOf(root, story, moves);
-  final added = _addedFindings(before, (await checkOf(root)).findings, carry);
+  final added = _addedBetween(before, await checkOf(root), carry);
   return [
     for (final f in added)
       if (!(f.path == createdPath && skeletonKinds.contains(f.kind)) &&
@@ -187,9 +190,31 @@ Future<List<Finding>> findingsAddedBy(
   Directory root,
   void Function() write,
 ) async {
-  final before = (await checkOf(root)).findings;
+  final before = await checkOf(root);
   write();
-  return _addedFindings(before, (await checkOf(root)).findings, const _Carry());
+  return _addedBetween(before, await checkOf(root), const _Carry());
+}
+
+/// Whether [warnings] hold a skipped Mermaid parse, which leaves that run's
+/// `diagram_parse_failed` findings unknown, not absent.
+bool parseWasSkipped(Iterable<String> warnings) =>
+    warnings.any((w) => w.startsWith(mermaidParseSkipPrefix));
+
+/// Like [_addedFindings] on two reports, but compares no `diagram_parse_failed`
+/// when either run skipped its Mermaid parse, since a host-speed skip is no
+/// write.
+List<Finding> _addedBetween(
+  CheckReport before,
+  CheckReport after,
+  _Carry carry,
+) {
+  final unknown =
+      parseWasSkipped(before.warnings) || parseWasSkipped(after.warnings);
+  List<Finding> comparable(CheckReport report) => [
+    for (final f in report.findings)
+      if (!unknown || f.kind != FindingKind.diagramParseFailed) f,
+  ];
+  return _addedFindings(comparable(before), comparable(after), carry);
 }
 
 List<Finding> _addedFindings(
@@ -291,6 +316,11 @@ const Map<FindingKind, Set<String>> _measuredKeys = {
 
 const Set<String> _defaultMeasured = {'actual'};
 
+/// Returns the findings of [after] [before] lacks, none `diagram_parse_failed`
+/// when either report skipped its Mermaid parse.
+List<Finding> addedBetween(CheckReport before, CheckReport after) =>
+    _addedBetween(before, after, const _Carry());
+
 /// The findings of [after] that [before] does not hold, by identity.
 List<Finding> addedFindings(List<Finding> before, List<Finding> after) =>
     _addedFindings(before, after, const _Carry());
@@ -384,14 +414,14 @@ String _createSubFeature(Directory root) => writeIn(root, (s) {
   );
 });
 
-/// The findings `check` holds before [command].
+/// The report `check` gives before [command].
 ///
 /// `migrate` on a project pinned below the shipped packs, which no other
 /// command reads, takes the findings of the same docs pinned at the shipped
 /// packs, so only what the migration changes counts.
-Future<List<Finding>> _checkBefore(Directory root, String command) async {
+Future<CheckReport> _checkBefore(Directory root, String command) async {
   try {
-    return (await checkOf(root)).findings;
+    return await checkOf(root);
   } on TemplateFault catch (fault) {
     if (command != 'migrate' || fault.code != FaultCode.packPinOlder) rethrow;
     final shipped = await writeTree({
@@ -399,7 +429,7 @@ Future<List<Finding>> _checkBefore(Directory root, String command) async {
         if (value.isNotEmpty) key: utf8.decode(value),
       '.specstone/config.yaml': shippedPinsConfig(),
     });
-    return (await checkOf(shipped)).findings;
+    return await checkOf(shipped);
   }
 }
 

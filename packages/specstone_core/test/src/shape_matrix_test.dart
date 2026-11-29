@@ -1,15 +1,21 @@
 @Tags(['integration'])
 library;
 
+import 'package:specstone_core/src/consistency_check/check_report.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
+import 'package:specstone_core/src/consistency_check/mermaid_parse_rules.dart'
+    show mermaidParseSkipPrefix;
 import 'package:specstone_core/src/templates/template_fault.dart';
 import 'package:test/test.dart';
 
+import '../helpers/cold_node.dart';
 import '../helpers/git_repo.dart' show git;
 import '../helpers/project_shapes.dart';
 import '../helpers/shape_matrix.dart';
 
 void main() {
+  useColdHostNode();
+
   // D8: every write command on every project shape adds only the content
   // waits its own doc names.
   for (final command in writeCommands) {
@@ -109,6 +115,27 @@ void main() {
       addedFindings(const [], [bundle('user_story:a/s1', 30000)]),
       hasLength(1),
     );
+  });
+
+  // D8: a skipped Mermaid parse leaves diagram_parse_failed unknown, so no
+  // write is blamed for it.
+  test('a diagram_parse_failed is no added finding when a check skipped its '
+      'Mermaid parse', () {
+    final diagram = Finding(
+      kind: FindingKind.diagramParseFailed,
+      path: 'prds/features/f30/FEATURE.md',
+      line: 30,
+      message: 'the diagram does not parse',
+    );
+    final skipped = CheckReport(
+      findings: const [],
+      warnings: ['${mermaidParseSkipPrefix}node timed out after 10 s'],
+    );
+    final parsed = CheckReport(findings: [diagram]);
+
+    expect(addedBetween(skipped, parsed), isEmpty);
+    expect(addedBetween(parsed, skipped), isEmpty);
+    expect(addedBetween(CheckReport(findings: const []), parsed), [diagram]);
   });
 
   // D8: a doc a write pushes over its size limit is a new finding.

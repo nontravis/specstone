@@ -11,7 +11,8 @@ import 'package:specstone_core/src/index_query/models/mermaid_block.dart';
 import 'package:specstone_core/src/index_query/read_session.dart';
 import 'package:specstone_core/src/rendering/line_ending.dart';
 
-const _skipPrefix = 'Mermaid parse skipped: ';
+/// The start of the warning a run adds when Node did not answer every block.
+const mermaidParseSkipPrefix = 'Mermaid parse skipped: ';
 const _notStoredPrefix = 'Mermaid parse results not stored: ';
 
 final _whitespaceRun = RegExp(r'\s+');
@@ -159,7 +160,8 @@ _FreshParse _storedFresh(ReadSession session, NodeParseOutcome outcome) {
   return _FreshParse(
     rows: {for (final row in rows) row.blockHash: row},
     warnings: [
-      if (outcome.skipReason case final reason?) '$_skipPrefix$reason',
+      if (outcome.skipReason case final reason?)
+        '$mermaidParseSkipPrefix$reason',
       ?notStored,
     ],
   );

@@ -4,8 +4,10 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:specstone_core/src/consistency_check/finding.dart';
 import 'package:test/test.dart';
 
+import '../../specstone_core/test/helpers/cold_node.dart' show warmNode;
 import '../../specstone_core/test/helpers/git_repo.dart' show commitAll;
 import '../../specstone_core/test/helpers/project_shapes.dart';
 import '../../specstone_core/test/helpers/shape_matrix.dart';
@@ -38,13 +40,32 @@ Future<ProcessResult> _spawn(
   );
 }
 
-Future<Set<String>> _kindsOf(String exe, Directory root) async {
+/// The finding kinds one `check --json` run reports, and whether it skipped
+/// its Mermaid parse.
+final class _CheckKinds {
+  const new(this.kinds, {required this.parseSkipped});
+
+  final Set<String> kinds;
+  final bool parseSkipped;
+
+  /// The kinds this run holds and [before] lacked, none of them
+  /// `diagram_parse_failed` when either run skipped its parse: a host-speed
+  /// skip is no write.
+  Set<String> addedSince(_CheckKinds before) {
+    final unknown = parseSkipped || before.parseSkipped;
+    return kinds.difference(before.kinds)..removeWhere(
+      (kind) => unknown && kind == FindingKind.diagramParseFailed.wire,
+    );
+  }
+}
+
+Future<_CheckKinds> _kindsOf(String exe, Directory root) async {
   final run = await _spawn(exe, root, ['check', '--json']);
   final json = jsonDecode(run.stdout as String) as Map<String, Object?>;
-  return {
+  return _CheckKinds({
     for (final finding in json['findings']! as List)
       (finding as Map<String, Object?>)['kind']! as String,
-  };
+  }, parseSkipped: parseWasSkipped((json['warnings']! as List).cast<String>()));
 }
 
 Future<void> _run(
@@ -74,6 +95,7 @@ void main() {
   setUpAll(() async {
     exe = await buildSpecstone();
     flat = (await projectShapes()).first;
+    await warmNode();
   });
 
   // D8: each write command through the built binary adds only the waits its
@@ -174,7 +196,7 @@ void main() {
 
       // One spawn per command: kinds, not counts, so a new finding of a kind
       // `before` held shows in the in-process matrix only.
-      final added = (await _kindsOf(exe, root)).difference(before);
+      final added = (await _kindsOf(exe, root)).addedSince(before);
       final allowed = {
         for (final kind in {
           ...allowedKinds[command]!,
