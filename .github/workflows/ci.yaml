@@ -16,8 +16,9 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # One job for the static checks and the examples check keeps the run's job
-  # count within reach of the account's 20 concurrent jobs.
+  # One job for the static checks, the examples check, and the ubuntu timing
+  # and baseline gates keeps the run's job count within reach of the account's
+  # 20 concurrent jobs; each gate runs even when an earlier step failed.
   checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -44,6 +45,14 @@ jobs:
         run: dart build cli -t bin/specstone.dart -o "$RUNNER_TEMP/build"
       - name: Check every example
         run: tool/check_examples.sh "$RUNNER_TEMP/build/bundle/bin/specstone"
+      - name: Timing gate
+        if: ${{ !cancelled() }}
+        working-directory: packages/specstone
+        run: dart test --tags timing test/nfr_timing_test.dart
+      - name: Baseline gate
+        if: ${{ !cancelled() }}
+        working-directory: packages/specstone
+        run: dart test --tags baseline test/baseline_write_waits_test.dart
 
   test:
     strategy:
@@ -51,21 +60,19 @@ jobs:
       # Each leg runs the files tool/test_shard.dart assigns it, split by
       # Windows seconds from tool/test_timings.json. When a leg drifts, refresh
       # the timings with `dart run tool/refresh_test_timings.dart <run id>`.
-      # Windows gets more core legs since it runs about 2.4x slower per file;
-      # ubuntu gets four since its slowest hosts run about 1.7x its fastest.
+      # Windows runs core slower per file than ubuntu and macOS (about 1.2x
+      # and 1.8x, measured), so it gets more core legs.
+      # The leg counts keep the run's start set within the account's caps of
+      # 20 concurrent jobs and 5 on macOS; ubuntu core runs in test-ubuntu-core.
       matrix:
         include:
-          - { os: windows-latest, suite: core, shards: 5, shard: 0 }
-          - { os: windows-latest, suite: core, shards: 5, shard: 1 }
-          - { os: windows-latest, suite: core, shards: 5, shard: 2 }
-          - { os: windows-latest, suite: core, shards: 5, shard: 3 }
-          - { os: windows-latest, suite: core, shards: 5, shard: 4 }
-          - { os: windows-latest, suite: cli, shards: 2, shard: 0 }
-          - { os: windows-latest, suite: cli, shards: 2, shard: 1 }
-          - { os: ubuntu-latest, suite: core, shards: 4, shard: 0 }
-          - { os: ubuntu-latest, suite: core, shards: 4, shard: 1 }
-          - { os: ubuntu-latest, suite: core, shards: 4, shard: 2 }
-          - { os: ubuntu-latest, suite: core, shards: 4, shard: 3 }
+          - { os: windows-latest, suite: core, shards: 4, shard: 0 }
+          - { os: windows-latest, suite: core, shards: 4, shard: 1 }
+          - { os: windows-latest, suite: core, shards: 4, shard: 2 }
+          - { os: windows-latest, suite: core, shards: 4, shard: 3 }
+          - { os: windows-latest, suite: cli, shards: 3, shard: 0 }
+          - { os: windows-latest, suite: cli, shards: 3, shard: 1 }
+          - { os: windows-latest, suite: cli, shards: 3, shard: 2 }
           - { os: ubuntu-latest, suite: cli, shards: 2, shard: 0 }
           - { os: ubuntu-latest, suite: cli, shards: 2, shard: 1 }
           - { os: macos-latest, suite: core, shards: 2, shard: 0 }
@@ -94,12 +101,6 @@ jobs:
           dart run tool/test_shard.dart ${{ matrix.suite }} ${{ matrix.shards }} ${{ matrix.shard }}
           ${{ matrix.os == 'ubuntu-latest' && '--heaviest-first' || '' }}
           > "$RUNNER_TEMP/shard-files.txt"
-      - name: Test specstone_core with coverage
-        if: matrix.suite == 'core' && matrix.os == 'ubuntu-latest'
-        working-directory: packages/specstone_core
-        run: >-
-          dart run coverage:test_with_coverage -- --concurrency=4
-          $(cat "$RUNNER_TEMP/shard-files.txt")
       - name: Test specstone_core (macOS)
         if: matrix.suite == 'core' && matrix.os == 'macos-latest'
         working-directory: packages/specstone_core
@@ -127,16 +128,19 @@ jobs:
         run: >-
           dart test --exclude-tags timing,baseline
           $(cat "$RUNNER_TEMP/shard-files.txt")
-      # The PowerShell script tests run in test-scripts-windows.
       - name: Test specstone (Windows)
         if: matrix.suite == 'cli' && matrix.os == 'windows-latest'
         shell: pwsh
         working-directory: packages/specstone
+        env:
+          SPECSTONE_PS_TIMING: '1'
         run: >-
-          dart test --exclude-tags 'timing,ps1,baseline' --file-reporter json:test-results.json
+          dart test --exclude-tags 'timing,baseline' --file-reporter json:test-results.json
           @(Get-Content "$env:RUNNER_TEMP/shard-files.txt")
+      # The JSON file names every test with its start and end time, so a
+      # cancelled or timed-out run still shows which test it stood in.
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && matrix.os == 'windows-latest' }}
+        if: ${{ always() && matrix.os == 'windows-latest' }}
         with:
           name: test-results-windows-latest-${{ matrix.suite }}-${{ matrix.shard }}
           path: packages/${{ matrix.suite == 'core' && 'specstone_core' || 'specstone' }}/test-results.json
@@ -145,8 +149,44 @@ jobs:
         with:
           name: coverage-${{ matrix.os }}-${{ matrix.suite }}-${{ matrix.shard }}
           path: packages/specstone/coverage/lcov.info
+
+  # Stands alone since core-coverage reads only these hit maps and so waits
+  # on no other leg. Starts its longest file first, or that file ends the leg
+  # late.
+  test-ubuntu-core:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { shards: 3, shard: 0 }
+          - { shards: 3, shard: 1 }
+          - { shards: 3, shard: 2 }
+    name: test (ubuntu-latest, core, ${{ matrix.shard }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # The dropped-shared-lines test reads the newest release tag's packs.
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: 3.13.5
+      - run: dart pub get --enforce-lockfile
+      - name: Pick the shard's test files
+        run: >-
+          dart run tool/test_shard.dart core ${{ matrix.shards }} ${{ matrix.shard }} --heaviest-first
+          > "$RUNNER_TEMP/shard-files.txt"
+      - name: Test specstone_core with coverage
+        working-directory: packages/specstone_core
+        run: >-
+          dart run coverage:test_with_coverage -- --concurrency=4
+          $(cat "$RUNNER_TEMP/shard-files.txt")
       - uses: actions/upload-artifact@v7
-        if: ${{ !cancelled() && matrix.suite == 'core' && matrix.os == 'ubuntu-latest' }}
+        if: ${{ !cancelled() }}
         with:
           name: core-coverage-shard-${{ matrix.shard }}
           path: packages/specstone_core/coverage/coverage.json
@@ -177,14 +217,10 @@ jobs:
         working-directory: packages/specstone
         run: dart test --tags baseline test/baseline_write_waits_test.dart
 
-  # One job per runner holds both gates, so each runner installs once; the
-  # baseline gate runs even when the timing gate failed.
+  # The macOS runner's job holds both gates, so it installs once; the baseline
+  # gate runs even when the timing gate failed. Ubuntu's gates run in `checks`.
   timing-baseline:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
@@ -202,7 +238,7 @@ jobs:
 
   # Merges the core shards' hit maps and holds the core coverage gate.
   core-coverage:
-    needs: test
+    needs: test-ubuntu-core
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -219,34 +255,10 @@ jobs:
       - name: Check the merged core coverage
         working-directory: packages/specstone_core
         run: |
-          test "$(find coverage/shards -name coverage.json | wc -l)" -eq 4
+          test "$(find coverage/shards -name coverage.json | wc -l)" -eq 3
           dart run coverage:format_coverage --lcov --check-ignore --package=. \
             -i coverage/shards -o coverage/lcov.info --fail-under=80
       - uses: actions/upload-artifact@v7
         with:
           name: coverage-ubuntu-latest-core
           path: packages/specstone_core/coverage/lcov.info
-
-  test-scripts-windows:
-    runs-on: windows-latest
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.5
-      - run: dart pub get --enforce-lockfile
-      - name: Test the PowerShell scripts
-        working-directory: packages/specstone
-        env:
-          SPECSTONE_PS_TIMING: '1'
-        run: >-
-          dart test --tags ps1 -r expanded --timeout 3m
-          --file-reporter json:ps1-results.json
-      # The JSON file names every test with its start and end time, so a
-      # cancelled or timed-out run still shows which test it stood in.
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ps1-results
-          path: packages/specstone/ps1-results.json
