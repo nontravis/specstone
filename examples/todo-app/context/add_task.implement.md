@@ -1,4 +1,4 @@
-<!-- Saved output of `specstone context today_tasks/add_task --for implement --out` (bundle file), 2.2.0-dev.0, 2026-11-28 -->
+<!-- Saved output of `specstone context today_tasks/add_task --for implement --out` (bundle file), 2.2.0-dev.7, 2026-11-29 -->
 
 ==> tech_stack (tech_stack) · specs/TECH_STACK.md <==
 ---
@@ -295,10 +295,198 @@ The app shows each change before the API confirms it, per [NFR-P01](../../../GNF
 - **Pass criteria:** each edge case holds.
   - A failed mark done, and a failed edit, each show the task as it was.
 - **Level:** end to end
-==> bundle: 6 docs, 2651 tokens <==
+
+==> core_components (component_group) · specs/design_system/components/core_components/GROUP.md · summary <==
+# Core components
+
+## Purpose {#purpose}
+
+- The group holds Tidy's only shared components: Button, Checkbox, and Task row.
+- Look here before building any control that more than one screen uses; screens style native fields and links with tokens alone.
+
+==> core_components/button (component) · specs/design_system/components/core_components/button.md <==
+---
+approved: "22e4ef37439c"
+lifecycle: beta
+feature: today_tasks
+---
+
+
+# Button
+
+## Purpose {#purpose}
+
+Button starts one action on the current screen, such as adding a task or undoing a delete.
+
+## When to use {#when_to_use}
+
+- Use Button for an action on the current screen, such as "Add", "Show more", or "Undo".
+- Use a native link, styled with tokens, to open another screen, such as the All tasks list.
+- Use Checkbox, not Button, to toggle an on-or-off state such as done.
+
+## Variants {#variants}
+
+- **Primary** (`variant: primary`) — accent fill with on-accent text, for the one main action of a form or list. For example, "Add", "Sign up", "Sign in", "Send reset link", or "Set password".
+- **Secondary** (`variant: secondary`) — for every other action, such as "Sign out", "Show more", "Undo", or "Cancel".
+- **Danger** (`variant: danger`) — danger color, for the delete action of a Task row.
+
+## States {#states}
+
+- **Disabled** (`disabled: true`) — the button answers no tap or key.
+
+## Props {#props}
+
+| Prop | Type | Notes |
+|---|---|---|
+| label | text | The visible text and the accessible name |
+| variant | choice | primary, secondary, or danger |
+| icon | choice | none, plus, or trash; default none; plus shows `icon-plus` and trash shows `icon-trash`, per [Icons](../../ICON.md#icon-set) |
+| disabled | boolean | True stops the button from acting |
+| onTap | on-tap | Runs the action |
+
+## Examples {#examples}
+
+| Scenario | Props |
+|---|---|
+| Add a task | label "Add", variant primary, icon plus, disabled false |
+| Load more tasks | label "Show more", variant secondary, icon none, disabled false |
+| Delete a task | label "Delete", variant danger, icon trash, disabled false |
+
+## Keyboard {#keyboard}
+
+- Enter and Space activate the focused button.
+
+## Accessibility {#accessibility}
+
+- Button adds nothing to the [accessibility bar](../../ACCESSIBILITY.md#accessibility-bar); its label is its accessible name.
+
+==> core_components/checkbox (component) · specs/design_system/components/core_components/checkbox.md <==
+---
+approved: "16128e1a61d1"
+lifecycle: beta
+feature: today_tasks
+---
+
+
+# Checkbox
+
+## Purpose {#purpose}
+
+Checkbox shows and toggles one on-or-off state, such as a task's done state.
+
+## When to use {#when_to_use}
+
+- Use Checkbox for a task's done state, inside Task row.
+- Use Button, not Checkbox, to start an action.
+
+## States {#states}
+
+- **Checked** (`checked: true`) — the box fills with the accent color and shows a check mark.
+- **Disabled** (`disabled: true`) — the box answers no tap or key.
+
+## Props {#props}
+
+| Prop | Type | Notes |
+|---|---|---|
+| checked | boolean | True when the state is on, such as a done task |
+| label | text | The accessible name; it may be visually hidden |
+| disabled | boolean | True stops the box from toggling |
+| onChange | on-tap | Runs when the box toggles |
+
+## Examples {#examples}
+
+| Scenario | Props |
+|---|---|
+| Not-done task | checked false, label "Buy milk", disabled false |
+| Done task | checked true, label "Buy milk", disabled false |
+
+## Keyboard {#keyboard}
+
+- Space toggles the focused box.
+
+## Accessibility {#accessibility}
+
+- The label stays the accessible name even when it is visually hidden.
+- Every other rule is the library's [accessibility bar](../../ACCESSIBILITY.md#accessibility-bar).
+
+==> core_components/task_row (component) · specs/design_system/components/core_components/task_row.md <==
+---
+approved: "15f7969724a6"
+lifecycle: beta
+feature: today_tasks
+---
+
+
+# Task row
+
+## Purpose {#purpose}
+
+Task row shows one task in a list, with its done state, title, due date label, and delete action.
+
+## When to use {#when_to_use}
+
+- Use Task row for each task on the Today list and the All tasks list.
+- Use no Task row for content other than a task.
+
+## Anatomy {#anatomy}
+
+- **Checkbox** — the task's done state, per [Checkbox](checkbox.md).
+- **Title** — the task's title.
+- **Due date label** — the label the list gives the task's due date.
+- **Delete button** — a danger [Button](button.md) that deletes the task.
+
+## States {#states}
+
+- **Editing** (`state: editing`) — the title is an editable field, with the due date control beside it.
+- **Deleted** (`state: deleted`) — the row shows "Task deleted" and an "Undo" Button in place of the task.
+- **Done** (`done: true`) — the title shows struck through, in muted text, and the due date label never reads "Overdue".
+- **Overdue** (`overdue: true`) — the due date label shows "Overdue" in the danger color.
+
+## Props {#props}
+
+| Prop | Type | Notes |
+|---|---|---|
+| title | text | The task's title |
+| dueLabel | text | The due date label; empty for a task with no due date |
+| overdue | boolean | True for an overdue task |
+| done | boolean | True for a done task |
+| state | choice | default, editing, or deleted |
+| onToggleDone | on-tap | Runs when the Checkbox toggles |
+| onEdit | on-tap | Runs when the User activates the title |
+| onSave | on-tap | Runs on Enter in the editing state, carrying the edited title and due date |
+| onCancel | on-tap | Runs on Escape in the editing state, leaving the task unchanged |
+| onDelete | on-tap | Runs when the delete Button is picked |
+| onUndo | on-tap | Runs when "Undo" is picked |
+
+## Examples {#examples}
+
+| Scenario | Props |
+|---|---|
+| Task due today | title "Buy milk", dueLabel "Today", overdue false, done false, state default |
+| Overdue task | title "Pay rent", dueLabel "Overdue · 10 Jan", overdue true, done false, state default |
+| Done task | title "Buy milk", dueLabel "Today", overdue false, done true, state default |
+| Task being edited | title "Buy milk", dueLabel "Today", overdue false, done false, state editing |
+| Task just deleted | title "Buy milk", dueLabel "Today", overdue false, done false, state deleted |
+
+## Keyboard {#keyboard}
+
+- In the editing state, Enter saves and Escape cancels, per [Inline task edit](../../../../prds/features/f02_today_tasks/us05_edit_task/fr01_inline_edit.md).
+- Its Checkbox and Buttons take their own keys.
+
+## Accessibility {#accessibility}
+
+- An overdue row carries the word "Overdue", so color never carries the meaning alone.
+- A done row pairs the struck-through title with a checked Checkbox, so color never carries the meaning alone.
+- Every other rule is the library's [accessibility bar](../../ACCESSIBILITY.md#accessibility-bar).
+==> bundle: 10 docs, 4408 tokens <==
 - tech_stack (tech_stack)
 - today_tasks (feature)
 - today_tasks/add_task (user_story)
 - today_tasks/add_task/add_task (fr)
 - today_tasks/add_task/retry_safe_create (fr)
 - today_tasks/add_task/failed_save_undo (fr)
+- core_components (component_group) · summary
+- core_components/button (component)
+- core_components/checkbox (component)
+- core_components/task_row (component)
+Read a summary doc whole with: specstone context <name> --for implement

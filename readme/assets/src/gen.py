@@ -384,7 +384,7 @@ def diagram_c():
                      ["superpowers", "BMAD", "AI Hero", "yours"]))
     out.append(group(ix, left[2][0], nw, left[2][1], "Existing specs",
                      ["Spec Kit", "Kiro", "BMAD docs", "your docs"]))
-    out.append(node(ox, right[0][0], nw, right[0][1], "Agent context", "≤ 3 calls per task", "link"))
+    out.append(node(ox, right[0][0], nw, right[0][1], "Agent context", "4-6 calls per task", "link"))
     out.append(group(ox, right[1][0], nw, right[1][1], "Plan & build plugins",
                      ["superpowers", "BMAD", "AI Hero", "yours"]))
     out.append(node(ox, right[2][0], nw, right[2][1], "Shareable HTML", "specstone build"))

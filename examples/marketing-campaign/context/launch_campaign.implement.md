@@ -1,4 +1,4 @@
-<!-- Saved output of `specstone context launch_campaign --for implement --out` (bundle file), 2.2.0-dev.0, 2026-11-28 -->
+<!-- Saved output of `specstone context launch_campaign --for implement --out` (bundle file), 2.2.0-dev.7, 2026-11-29 -->
 
 ==> launch_campaign (feature) · prds/features/f01_launch_campaign/FEATURE.md <==
 ---

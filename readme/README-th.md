@@ -47,7 +47,8 @@ AI agent เขียนโค้ดได้เร็ว แต่ถ้าแ�
    ```
 
    คำสั่งนี้สร้าง draft ตั้งต้น ไฟล์ตั้งค่าโปรเจกต์ และ skill สำหรับ agent ของคุณ โปรเจกต์เริ่มด้วย pack `prd-core` และ
-   `software-tech` ถ้าต้องการ pack อื่น เช่น `marketing` ให้เพิ่มด้วย `specstone migrate --add <pack>`
+   `software-tech` ถ้าอยากเริ่มด้วย pack อื่น ให้รัน `specstone init --pack marketing` แทน (`specstone init --list-packs` แสดง
+   pack ทั้งหมด) ถ้าจะเปลี่ยนทีหลัง ใช้ `specstone migrate --add <pack>` หรือ `--remove <pack>`
 
 3. เปิด Claude Code ในโฟลเดอร์นั้น (Codex และ Cursor ได้ skill ชุดเดียวกัน) แล้วสั่งว่า:
 
@@ -82,12 +83,12 @@ AI agent เขียนโค้ดได้เร็ว แต่ถ้าแ�
 
 | ตัวอย่าง | Pack | แสดงอะไร | agent ได้อะไร |
 |---|---|---|---|
-| [Todo app](../examples/todo-app/): เว็บแอปที่มี design system ของตัวเอง | `prd-core`, `software-tech`, `software-design-system` | แผนของ story หนึ่งเรื่อง | 10.7 KB จาก 76.2 KB ใน 4 tool call |
+| [Todo app](../examples/todo-app/): เว็บแอปที่มี design system ของตัวเอง | `prd-core`, `software-tech`, `software-design-system` | แผนของ story หนึ่งเรื่อง | 17.7 KB จาก 76.2 KB ใน 6 tool call |
 | [Personal branding](../examples/personal-branding/): แบรนด์ของ Nonthawit | `prd-core`, `marketing`, `personal-branding` | กฎของ story หนึ่งเรื่อง | 6.4 KB จาก 45.5 KB ใน 4 tool call |
 | [Marketing campaign](../examples/marketing-campaign/): แคมเปญเปิดตัว Specstone | `prd-core`, `marketing` | แผนแคมเปญ | 5.0 KB จาก 15.3 KB ใน 6 tool call |
 
 "agent ได้อะไร" คือขนาดไฟล์ที่ `specstone context` ส่งให้ เทียบกับเอกสาร PRD และ spec ทั้งหมดในโปรเจกต์ และจำนวน
-tool call ที่ agent ตัวใหม่ใช้จนพร้อมเริ่มงาน README ของแต่ละตัวอย่างมี prompt และรายละเอียดเต็ม
+tool call ที่ agent ตัวใหม่ใช้จนพร้อมเริ่มงาน โดยนับการโหลด skill ด้วย README ของแต่ละตัวอย่างมี prompt และรายละเอียดเต็ม
 
 ## แนวคิดหลัก
 
@@ -108,7 +109,8 @@ tool call ที่ agent ตัวใหม่ใช้จนพร้อมเ
 
 ## Pack และการปรับแต่ง
 
-Pack ที่มากับ Specstone โดย `specstone init` pin `prd-core` และ `software-tech` ให้ และเพิ่ม pack อื่นได้ด้วย `specstone migrate --add <pack>`:
+Pack ที่มากับ Specstone `specstone init` pin `prd-core` และ `software-tech` ให้ `specstone init --pack <pack>` pin pack ที่คุณระบุ
+และ `specstone migrate --add <pack>` เพิ่ม pack ทีหลังได้:
 
 | Pack | ใช้กับ |
 |---|---|

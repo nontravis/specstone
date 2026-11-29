@@ -47,7 +47,9 @@ AI agents write code fast. They also guess when the plan lives in someone's head
    ```
 
    It writes the starting drafts, the project config, and the skills for your agents. The project starts on the
-   `prd-core` and `software-tech` packs; add another with `specstone migrate --add <pack>`, such as `marketing`.
+   `prd-core` and `software-tech` packs. To start on other packs, run `specstone init --pack marketing` instead
+   (`specstone init --list-packs` shows them all); to change them later, use `specstone migrate --add <pack>` or
+   `--remove <pack>`.
 
 3. Open Claude Code in the folder (Codex and Cursor get the same skills) and ask it:
 
@@ -82,12 +84,13 @@ under `auto`; targets and budgets in the briefs are example values. CI runs `spe
 
 | Example | Packs | Shows | What the agent got |
 |---|---|---|---|
-| [Todo app](examples/todo-app/): a web app with its own design system | `prd-core`, `software-tech`, `software-design-system` | the plan for one story | 10.7 KB of 76.2 KB, in 4 tool calls |
+| [Todo app](examples/todo-app/): a web app with its own design system | `prd-core`, `software-tech`, `software-design-system` | the plan for one story | 17.7 KB of 76.2 KB, in 6 tool calls |
 | [Personal branding](examples/personal-branding/): Nonthawit's brand | `prd-core`, `marketing`, `personal-branding` | one story's rules | 6.4 KB of 45.5 KB, in 4 tool calls |
 | [Marketing campaign](examples/marketing-campaign/): Specstone's own launch | `prd-core`, `marketing` | the campaign plan | 5.0 KB of 15.3 KB, in 6 tool calls |
 
 "What the agent got" is the size of the `specstone context` file against every PRD and spec doc in the project, and
-the tool calls a fresh agent spent to ground itself. Each example README has the prompts and the full count.
+the tool calls a fresh agent spent to ground itself, loading the skill included. Each example README has the prompts
+and the full count.
 
 ## Concepts
 
@@ -108,7 +111,8 @@ the tool calls a fresh agent spent to ground itself. Each example README has the
 
 ## Custom packs
 
-Shipped packs; `specstone init` pins `prd-core` and `software-tech`, and `specstone migrate --add <pack>` adds another:
+Shipped packs. `specstone init` pins `prd-core` and `software-tech`, `specstone init --pack <pack>` pins the ones you
+name, and `specstone migrate --add <pack>` adds one later:
 
 | Pack | For |
 |---|---|

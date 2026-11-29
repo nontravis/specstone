@@ -1,4 +1,4 @@
-<!-- Saved output of `specstone context real_run_posts/follow_real_run --for implement --out` (bundle file), 2.2.0-dev.0, 2026-11-28 -->
+<!-- Saved output of `specstone context real_run_posts/follow_real_run --for implement --out` (bundle file), 2.2.0-dev.7, 2026-11-29 -->
 
 ==> real_run_posts (feature) · prds/features/f01_real_run_posts/FEATURE.md <==
 ---

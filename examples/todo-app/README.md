@@ -60,10 +60,12 @@ The Specstone project sits in [project/](project/). It holds the agent files `sp
 
 ## What the agent got
 
-Grounding took 4 tool calls: load the skill, run `specstone context today_tasks/add_task --for implement --out`, and
-read the two files it saved. The context file is [context/add_task.implement.md](context/add_task.implement.md):
-10.7 KB, against 76.2 KB for every PRD and spec doc in the project.
+Grounding took 6 tool calls: load the skill, run `specstone context today_tasks/add_task --for implement --out`, read
+the file it saved, and read the second file it saved, the references list, in three parts. The context file is
+[context/add_task.implement.md](context/add_task.implement.md): 17.7 KB, against 76.2 KB for every PRD and spec doc in
+the project.
 
-From that alone the agent wrote a ten-task plan, each task test first, and a table of 19 rules the code must honor,
-each with its source doc. One gap shows: the context file carried no design-system doc, so the plan ends by asking
-which component the add field uses. It is logged for a Specstone fix.
+From that alone the agent wrote a thirteen-task plan, each task test first, and a table of 24 rules the code must
+honor, each with its source doc. The context file now carries the three design-system components the story uses
+(Button, Checkbox, and Task row), so the plan builds the add field from them. The plan opens with five decisions for
+the owner, such as how long the app waits before it counts an add as unanswered.
