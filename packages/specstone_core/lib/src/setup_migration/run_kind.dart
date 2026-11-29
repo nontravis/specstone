@@ -47,16 +47,17 @@ enum RunKind {
 /// [RunKind.resume] when a migrate journal is pending; else the pins are
 /// compared, in code point order, with the available pack versions: the first
 /// newer pin throws `pack_pin_newer`. After the pin refusal and before any
-/// [RunKind.upgrade] or [RunKind.none] result, an `agent_files_version` above
-/// the running Version throws `agent_files_newer`, whatever the older pins and
-/// agent files hold. Then any older pin gives [RunKind.upgrade]. With every pin
-/// equal, a doc off its layout, generated blocks aside, then any agent file
-/// drift (`agentFileDrifts`, the predicate `check` uses, a malformed marker
-/// included), skill and agent file drift (`skillAndAgentFileDrifts`), or an
-/// agent file group `agent_file_groups` does not list (`unlistedGroupsOf`),
-/// then two or more code targets over a per-target doc at a one-target path
-/// (`treeMovesOf`), then a row the matrix fold pass folds, gives
-/// [RunKind.upgrade], otherwise [RunKind.none].
+/// [RunKind.upgrade] or [RunKind.none] result, an `agent_files_version` that
+/// ranks above the running Version (`stampRankOf`; a dev stamp of the next
+/// line ranks above only over an agent file that drifts) throws
+/// `agent_files_newer`, whatever the older pins hold. Then any older pin gives
+/// [RunKind.upgrade]. With every pin equal, a doc off its layout, generated
+/// blocks aside, then any agent file drift (`agentFileDrifts`, the predicate
+/// `check` uses, a malformed marker included), skill and agent file drift
+/// (`skillAndAgentFileDrifts`), or an agent file group `agent_file_groups`
+/// does not list (`unlistedGroupsOf`), then two or more code targets over a
+/// per-target doc at a one-target path (`treeMovesOf`), then a row the matrix
+/// fold pass folds, gives [RunKind.upgrade], otherwise [RunKind.none].
 /// [homeDirectory] is the personal pack home, or null. With [hasPinChanges], a
 /// run that would be [RunKind.none] or [RunKind.upgrade] is [RunKind.upgrade]
 /// whatever the pins and files hold; the refusals above still apply. A pin
@@ -87,7 +88,17 @@ RunKind chooseRun(
     if (compare > 0) throw pinNewerFault(name, pin, carried);
     if (compare < 0) older = true;
   }
-  requireAgentFilesNotNewer(config.agentFilesVersion, runningVersion);
+  late final hasRefusalDrift = _hasCheckedDrift(
+    root,
+    templates,
+    homeDirectory,
+    pins.keys,
+  );
+  requireAgentFilesNotNewer(
+    config.agentFilesVersion,
+    runningVersion,
+    hasFileDrift: () => hasRefusalDrift,
+  );
   if (older || hasPinChanges) return RunKind.upgrade;
   if (_hasDocOffLayout(root, templates, homeDirectory)) return RunKind.upgrade;
   if (_hasAgentFileDrift(root, templates, homeDirectory)) {
@@ -136,11 +147,20 @@ bool _hasFoldableRow(
   return MatrixFoldPass.plan(project.matrixMode, project.set, docs) != null;
 }
 
-/// Throws `agent_files_newer` when [stamp] is above [running].
+/// Throws `agent_files_newer` when [stamp] ranks [StampRank.above] [running].
 ///
-/// A null [stamp] passes.
-void requireAgentFilesNotNewer(ReleaseVersion? stamp, ReleaseVersion running) {
-  if (stamp == null || stamp.compareTo(running) <= 0) return;
+/// A null [stamp] passes. [hasFileDrift] says whether an agent file differs
+/// from what [running] writes; it is read only for the dev stamp of a pair
+/// `stampRankOf` sets equal.
+void requireAgentFilesNotNewer(
+  ReleaseVersion? stamp,
+  ReleaseVersion running, {
+  required bool Function() hasFileDrift,
+}) {
+  if (stampRankOf(stamp, running, hasFileDrift: hasFileDrift) !=
+      StampRank.above) {
+    return;
+  }
   throw MigrateFault(
     MigrateFaultCode.agentFilesNewer,
     'the agent files were written by Specstone $stamp, and this Specstone is '
@@ -184,6 +204,35 @@ bool _hasDocOffLayout(
     check: true,
   );
   return report.files.any((file) => file.status == FileStatus.formatted);
+}
+
+/// Whether an agent file differs from what the binary writes, read as `check`
+/// reads it.
+///
+/// Resolves the kept [packNames] at their carried versions: no pin is checked
+/// and a removed pack is never loaded, so the read cannot throw before the
+/// run choice.
+bool _hasCheckedDrift(
+  Directory root,
+  TemplateResolver templates,
+  Directory? homeDirectory,
+  Iterable<String> packNames,
+) {
+  final projectRoot = Directory(root.resolveSymbolicLinksSync());
+  final config = ProjectConfig.read(projectRoot);
+  final set = templates.resolveCarried(
+    packNames: packNames,
+    homeDirectory: homeDirectory,
+  );
+  return hasCheckedAgentFileDrift(
+    AgentFileInputs(
+      projectRoot: projectRoot,
+      cliVersion: specstoneVersion,
+      codeRootFolders: codeFoldersOf(projectRoot, set, targets: config.targets),
+      agentFileRoots: config.agentFileRoots,
+      agentFileGroups: agentFileGroupsOf(config.agentFileGroups),
+    ),
+  );
 }
 
 bool _hasAgentFileDrift(

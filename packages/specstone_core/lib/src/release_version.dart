@@ -62,6 +62,25 @@ final class ReleaseVersion implements Comparable<ReleaseVersion> {
     return _preRelease.length.compareTo(other._preRelease.length);
   }
 
+  /// Orders this `agent_files_version` stamp against [other] as [compareTo]
+  /// does, except that a dev Version and a full release of its base line
+  /// compare equal.
+  int compareAsStamp(ReleaseVersion other) =>
+      _isDevOfLineOf(other) || other._isDevOfLineOf(this)
+      ? 0
+      : compareTo(other);
+
+  /// Whether this is `<MAJOR>.<MINOR>.0-dev.<N>` and [release] is a full
+  /// release `<MAJOR>.<MINOR - 1>.<any>`.
+  bool _isDevOfLineOf(ReleaseVersion release) =>
+      _fields[2] == '0' &&
+      _preRelease.length == 2 &&
+      _preRelease[0] == 'dev' &&
+      _digitsOnly.hasMatch(_preRelease[1]) &&
+      !release.isPreRelease &&
+      release._fields[0] == _fields[0] &&
+      _fields[1] == _incremented(release._fields[1]);
+
   @override
   String toString() => _text;
 }
@@ -78,3 +97,16 @@ int _compareIdentifier(String a, String b) {
 /// the greater, equal lengths compare digit by digit.
 int _compareNumbers(String a, String b) =>
     a.length == b.length ? a.compareTo(b) : a.length.compareTo(b.length);
+
+/// Adds one to a digit string without a leading zero, in one pass from the
+/// last digit: `'9'` gives `'10'`, `'199'` gives `'200'`.
+String _incremented(String digits) {
+  var last = digits.length - 1;
+  while (last >= 0 && digits[last] == '9') {
+    last--;
+  }
+  final zeros = '0' * (digits.length - last - 1);
+  if (last < 0) return '1$zeros';
+  final bumped = String.fromCharCode(digits.codeUnitAt(last) + 1);
+  return '${digits.substring(0, last)}$bumped$zeros';
+}

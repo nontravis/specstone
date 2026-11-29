@@ -963,6 +963,20 @@ void main() {
       expect(found.map((f) => f.waitsFor), everyElement(WaitsFor.owner));
     });
 
+    test('a dev stamp of the next line names upgrade over a stale file and '
+        'finds nothing over current files', () async {
+      final stamp = devOfNextLine(specstoneVersion);
+
+      final stale = await findingsOf({'AGENTS.md': staleBlock}, version: stamp);
+      final current = await findingsOf({}, version: stamp);
+
+      expect(
+        {for (final f in stale) f.path: f.message},
+        {'AGENTS.md': _newer(blockLead, stamp)},
+      );
+      expect(current, isEmpty);
+    }, skip: skipUnlessFullRelease(specstoneVersion));
+
     test('a missing file and an unlisted top name upgrade too', () async {
       final missing = await findingsOf({
         settingsFilePath: null,

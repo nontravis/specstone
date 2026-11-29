@@ -38,6 +38,37 @@ void main() {
     });
   }
 
+  const stampPairs = <(String, String, int)>[
+    ('2.3.0-dev.12', '2.2.0', 0),
+    ('2.3.0-dev.12', '2.2.2', 0),
+    ('2.2.2', '2.3.0-dev.12', 0),
+    ('2.10.0-dev.1', '2.9.4', 0),
+    ('2.1.0-dev.1', '2.0.3', 0),
+    ('2.3.0-dev.12', '2.2.2-beta.1', 1),
+    ('2.3.0-dev.12', '2.1.0', 1),
+    ('2.3.0-dev.12', '2.3.0', -1),
+    ('2.3.0-dev.12', '3.2.0', -1),
+    ('2.3.0-dev.12', '2.3.0-dev.11', 1),
+    ('2.3.1-dev.1', '2.2.0', 1),
+    ('2.3.0-dev', '2.2.0', 1),
+    ('2.3.0-beta.1', '2.2.0', 1),
+    ('3.0.0-dev.1', '2.9.0', 1),
+    ('2.20.0-dev.3', '2.19.5', 0),
+    ('2.1100.0-dev.1', '2.1099.0', 0),
+    ('2.3.0-dev.x', '2.2.0', 1),
+    ('2.3.0-dev.1.2', '2.2.0', 1),
+  ];
+
+  for (final (stamp, running, sign) in stampPairs) {
+    test('install_update Version: as a stamp, $stamp against $running gives '
+        '$sign', () {
+      final a = ReleaseVersion.tryParse(stamp)!;
+      final b = ReleaseVersion.tryParse(running)!;
+      expect(a.compareAsStamp(b).sign, sign);
+      if (sign == 0) expect(a.compareTo(b), isNot(0));
+    });
+  }
+
   for (final text in ascendingVersions) {
     test('install_update Version: $text equals a second parse of itself', () {
       final first = ReleaseVersion.tryParse(text)!;
@@ -113,6 +144,16 @@ void main() {
       expect(big.compareTo(bigger), isNegative);
       expect(ReleaseVersion.tryParse('1.0.0-${'1' * 3000000}x'), isNotNull);
       expect(ReleaseVersion.tryParse('1.0.0-0${'1' * 3000000}'), isNull);
+    });
+
+    test('a dev Version whose minor carries over 3M digits equals its base '
+        'line as a stamp', () {
+      final dev = ReleaseVersion.tryParse('0.1${'0' * 3000000}.0-dev.1')!;
+      final base = ReleaseVersion.tryParse('0.${'9' * 3000000}.5')!;
+      final below = ReleaseVersion.tryParse('0.${'9' * 2999999}8.5')!;
+
+      expect(dev.compareAsStamp(base), 0);
+      expect(dev.compareAsStamp(below), 1);
     });
   });
 

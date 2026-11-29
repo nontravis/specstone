@@ -40,6 +40,17 @@ List<AgentFolderGroup> unlistedGroupsOf(AgentFileInputs inputs) => [
     if (!inputs.agentFileGroups.contains(group)) group,
 ];
 
+/// Whether any agent file, skill or agent file, or unoffered group of [inputs]
+/// differs from what the binary writes.
+///
+/// Joins the three predicates `check` reads for a stale agent block
+/// (`agentFileDrifts`, `skillAndAgentFileDrifts`, `unofferedGroupsOf`); the
+/// stale project files line and the `agent_files_newer` refusal call it.
+bool hasCheckedAgentFileDrift(AgentFileInputs inputs) =>
+    agentFileDrifts(inputs).isNotEmpty ||
+    skillAndAgentFileDrifts(inputs).isNotEmpty ||
+    unofferedGroupsOf(inputs).isNotEmpty;
+
 /// Returns the groups of [unlistedGroupsOf] none of whose folders is refused at
 /// the project root or is no folder there (D16); a run leaves such a group
 /// as it is, so no `migrate` can offer it.

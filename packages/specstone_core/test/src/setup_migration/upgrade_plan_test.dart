@@ -2284,6 +2284,23 @@ void _agentFilesTests() {
       expect(rewrite.changes, ['pins', 'agent_files_version']);
     });
 
+    test('a pin-moving upgrade replaces a dev stamp of the next line with the '
+        'running Version', () async {
+      final project = await writeTree({
+        '.specstone/config.yaml':
+            '${_oldPins}code_root: code\n'
+            'agent_files_version: ${devOfNextLine(specstoneVersion)}\n',
+        'code/lib/a.dart': 'class A {}\n',
+      });
+
+      final plan = _planAt(project);
+
+      final rewrite = _rewriteAt(plan, '.specstone/config.yaml');
+      expect(rewrite.text, contains('code_root: code\n$_stamp'));
+      expect('agent_files_version'.allMatches(rewrite.text), hasLength(1));
+      expect(rewrite.changes, ['pins', 'agent_files_version']);
+    }, skip: skipUnlessFullRelease(specstoneVersion));
+
     test('a layout-only upgrade writes no config and leaves the '
         'stamp as it is', () async {
       final project = await writeTree({

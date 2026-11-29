@@ -4,11 +4,14 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:specstone_core/src/consistency_check/finding.dart'
+    show FindingKind;
 import 'package:specstone_core/src/document_writing/move_journal.dart';
 import 'package:specstone_core/src/release_version.dart';
 import 'package:specstone_core/src/setup_migration/agent_files.dart';
 import 'package:specstone_core/src/setup_migration/migrate_fault.dart';
 import 'package:specstone_core/src/setup_migration/run_kind.dart';
+import 'package:specstone_core/src/setup_migration/stale_project.dart';
 import 'package:specstone_core/src/setup_migration/upgrade_plan.dart';
 import 'package:specstone_core/src/shipped_generators.dart'
     show shippedGenerators;
@@ -18,6 +21,7 @@ import 'package:specstone_core/src/version.dart';
 import 'package:specstone_test_support/specstone_test_support.dart';
 import 'package:test/test.dart';
 
+import '../../helpers/check_fixture.dart' show checkOf, writeCheckProject;
 import '../../helpers/record_fixture.dart' show oneTargetConfig, twinConfig;
 import '../../helpers/shipped_pins.dart';
 import '../../helpers/skill_files.dart';
@@ -37,11 +41,13 @@ RunKind _choose(
   Directory root, {
   Directory? home,
   bool hasPinChanges = false,
+  List<String> removedPacks = const [],
 }) => chooseRun(
   root,
   templates: TemplateResolver(),
   homeDirectory: home,
   hasPinChanges: hasPinChanges,
+  removedPacks: removedPacks,
 );
 
 Matcher _pinNewer() => throwsA(
@@ -72,6 +78,12 @@ Future<Directory> _project(Map<String, String> files) async {
   });
   return Directory.fromUri(base.uri.resolve('proj/'));
 }
+
+String _withoutCursorGroups() => shippedPinsConfig(shippedPinsDefaultPacks, [
+  'claude_code',
+  'shared',
+  'codex_agents',
+]);
 
 String _inline() => inlineBlock(cliVersion: specstoneVersion);
 
@@ -184,6 +196,120 @@ void main() {
     expect(() => _choose(root), _pinNewer());
   });
 
+  group('a dev stamp of the next line', () {
+    final stamp = devOfNextLine(specstoneVersion);
+    final config = '${shippedPinsConfig()}agent_files_version: $stamp\n';
+
+    test('passes with every agent file current', () async {
+      final root = await writeTree({'.specstone/config.yaml': config});
+
+      expect(() => _choose(root), returnsNormally);
+    });
+
+    test('over a differing agent file refuses agent_files_newer', () async {
+      final root = await writeTree({
+        '.specstone/config.yaml': config,
+        '.specstone/AGENT.md': 'other bytes\n',
+      });
+
+      expect(() => _choose(root), _agentFilesNewer(stamp: stamp));
+    });
+
+    test('with an older pin and current files is upgrade', () async {
+      final home = await acmeHome();
+      final root = await writeTree({
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}$acmeOldPinLine'
+            'agent_files_version: $stamp\n',
+      });
+
+      expect(_choose(root, home: home), RunKind.upgrade);
+    });
+
+    test('with an older pin over a differing file refuses '
+        'agent_files_newer', () async {
+      final home = await acmeHome();
+      final root = await writeTree({
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}$acmeOldPinLine'
+            'agent_files_version: $stamp\n',
+        '.specstone/AGENT.md': 'other bytes\n',
+      });
+
+      expect(() => _choose(root, home: home), _agentFilesNewer(stamp: stamp));
+    });
+
+    test('removing an unloadable pack is upgrade', () async {
+      final root = await writeTree({
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}  ghost: 1.0.0\n'
+            'agent_files_version: $stamp\n',
+      });
+
+      expect(
+        _choose(root, hasPinChanges: true, removedPacks: ['ghost']),
+        RunKind.upgrade,
+      );
+    });
+
+    test('over a group no migrate can offer passes, as check and the stale '
+        'line see no drift', () async {
+      final root = await writeCheckProject(
+        extra: {
+          '.specstone/config.yaml':
+              '${_withoutCursorGroups()}agent_files_version: $stamp\n',
+          '.cursor': 'not a folder\n',
+        },
+      );
+
+      expect(() => _choose(root), returnsNormally);
+      expect(staleProjectLine(root, runningVersion: specstoneVersion), isNull);
+      final report = await checkOf(root);
+      expect(
+        report.findings.where((f) => f.kind == FindingKind.agentBlockStale),
+        isEmpty,
+      );
+    });
+
+    group('over each kind of agent file drift refuses agent_files_newer', () {
+      final skillPath = skillFileTexts().keys.firstWhere(
+        (path) => path.startsWith('.claude/skills/'),
+      );
+
+      for (final (kind, config, files) in [
+        (
+          'a skill file',
+          '${shippedPinsConfig()}agent_files_version: $stamp\n',
+          {...skillFileTexts(), skillPath: 'hand edit\n'},
+        ),
+        (
+          'a listed repository top',
+          '${shippedPinsConfig()}code_root: app\nagent_file_roots:\n  - app\n'
+              'agent_files_version: $stamp\n',
+          {
+            'app/.git/HEAD': 'ref\n',
+            'app/AGENTS.md': 'top\n${_inline().replaceFirst('Rules', 'Rule')}',
+          },
+        ),
+        (
+          'a group the config does not list',
+          '${_withoutCursorGroups()}'
+              'agent_files_version: $stamp\n',
+          skillFileTexts(),
+        ),
+      ]) {
+        test(kind, () async {
+          final root = await writeTree({
+            '.specstone/config.yaml': config,
+            ...files,
+          });
+
+          expect(() => _choose(root), _agentFilesNewer(stamp: stamp));
+        });
+      }
+    });
+  }, skip: skipUnlessFullRelease(specstoneVersion));
+
   group('an agent_files_version above the running Version', () {
     String config({String pins = '', String? stamp}) =>
         '${pins.isEmpty ? shippedPinsConfig() : pins}'
@@ -195,35 +321,32 @@ void main() {
       expect(() => _choose(root), _agentFilesNewer());
     });
 
-    test('a dev stamp of the next minor refuses agent_files_newer with every '
-        'pin equal', () async {
-      final running = ReleaseVersion.tryParse(specstoneVersion)!;
-      final stamp = '${running.major}.${int.parse(running.minor) + 1}.0-dev.39';
-      final root = await writeTree({
-        '.specstone/config.yaml': config(stamp: stamp),
-      });
-
-      expect(() => _choose(root), _agentFilesNewer(stamp: stamp));
-    });
-
     group('a dev stamp of 1.3.0-dev.39 against a running Version', () {
-      for (final (running, isNewer) in [
-        ('1.2.0', true),
-        ('1.2.0-beta.1', true),
-        ('1.3.0-beta.1', true),
-        ('1.3.0-dev.38', true),
-        ('1.3.0-dev.39', false),
-        ('1.3.0-dev.40', false),
-        ('1.3.0-rc.1', false),
-        ('1.3.0', false),
-        ('1.4.0-dev.1', false),
+      for (final (running, drift, isNewer) in [
+        ('1.2.0', false, false),
+        ('1.2.0', true, true),
+        ('1.2.7', false, false),
+        ('1.1.0', false, true),
+        ('1.2.0-beta.1', false, true),
+        ('1.3.0-beta.1', false, true),
+        ('1.3.0-dev.38', false, true),
+        ('1.3.0-dev.39', true, false),
+        ('1.3.0-dev.40', false, false),
+        ('1.3.0-rc.1', false, false),
+        ('1.3.0', false, false),
+        ('1.4.0-dev.1', false, false),
       ]) {
-        test('$running ${isNewer ? 'refuses' : 'accepts'}', () {
+        test('$running${drift ? ' over a differing file' : ''} '
+            '${isNewer ? 'refuses' : 'accepts'}', () {
           final stamp = ReleaseVersion.tryParse('1.3.0-dev.39')!;
           final version = ReleaseVersion.tryParse(running)!;
 
           expect(
-            () => requireAgentFilesNotNewer(stamp, version),
+            () => requireAgentFilesNotNewer(
+              stamp,
+              version,
+              hasFileDrift: () => drift,
+            ),
             isNewer
                 ? throwsA(
                     isA<MigrateFault>()
@@ -251,6 +374,7 @@ void main() {
           () => requireAgentFilesNotNewer(
             null,
             ReleaseVersion.tryParse('1.2.0')!,
+            hasFileDrift: () => true,
           ),
           returnsNormally,
         );

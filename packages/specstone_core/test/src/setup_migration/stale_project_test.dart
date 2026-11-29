@@ -73,6 +73,32 @@ void main() {
 
       expect(_line(root), _newer);
     });
+
+    for (final (stamp, running, form, line) in [
+      (
+        '2.3.0-dev.39',
+        '2.2.1',
+        'upgrade',
+        '$_lead come from specstone 2.3.0-dev.39, newer than this specstone '
+            '2.2.1; run specstone upgrade',
+      ),
+      (
+        '2.2.1',
+        '2.3.0-dev.39',
+        'differ',
+        '$_lead differ from what specstone 2.3.0-dev.39 writes; run '
+            'specstone migrate',
+      ),
+    ]) {
+      test('$stamp against $running takes the $form form', () async {
+        final root = await _project(
+          config: 'agent_files_version: $stamp\n',
+          files: _staleAgentMd,
+        );
+
+        expect(staleProjectLine(root, runningVersion: running), line);
+      });
+    }
   });
 
   group('one line for every stale file', () {

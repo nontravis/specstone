@@ -3,7 +3,8 @@
 # when any finding is left or the dry run plans anything.
 # The README and saved outputs sit beside project/, where check never reads them as code.
 # Usage: tool/check_examples.sh <path to the specstone binary>; needs jq. Build the binary from this checkout with
-# `dart build cli` in packages/specstone, as CI does; a dev build stamps a higher Version than version.dart holds.
+# `dart build cli` in packages/specstone, as CI does. A source build of this checkout takes the stamp a dev build of
+# the next line wrote while its own output and the agent files agree, and refuses it once one file departs from that output.
 set -euo pipefail
 command -v jq >/dev/null || { echo "tool/check_examples.sh needs jq"; exit 1; }
 
@@ -40,14 +41,14 @@ for dir in "${dirs[@]}"; do
     status=1
     continue
   fi
-  # A pack bump or an agent file change with no migrate in the example plans work here. A migrate run by a CLI
-  # stamped above this checkout's version.dart (a dev build) leaves a stamp this source build refuses.
+  # A pack bump or an agent file change with no migrate in the example plans work here. A migrate the examples took
+  # from a dev build of the next line leaves a stamp this source build takes only while the files agree with its output.
   # Only stdout is the plan; a stderr warning shows only when the plan check fails.
   rc=0
   plan="$(cd "$dir/project" && "$specstone" migrate --dry-run 2>"$errors")" || rc=$?
   if [[ "$rc" != 0 || "$plan" != "nothing to migrate" ]]; then
     echo "examples/$name: migrate --dry-run (exit $rc) is not \"nothing to migrate\"; run specstone migrate there"
-    echo "  with a CLI built from this checkout by dart build cli, never a dev build:"
+    echo "  with a CLI built from this checkout by dart build cli:"
     if [[ -n "$plan" ]]; then
       while IFS= read -r line; do echo "  $line"; done <<<"$plan"
     fi

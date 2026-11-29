@@ -219,6 +219,25 @@ void main() {
       );
     });
 
+    test(
+      'a dev stamp of the next line gives way to the running Version',
+      () async {
+        final base = await _base(settled({}));
+        final inputs = _inputs(base);
+        final dev = ReleaseVersion.tryParse(devOfNextLine(specstoneVersion));
+
+        expect(
+          agentFilesStampAfter(
+            inputs,
+            planAgentWrites(inputs, full: false),
+            current: dev,
+          ),
+          same(runningVersion),
+        );
+      },
+      skip: skipUnlessFullRelease(specstoneVersion),
+    );
+
     test('a stale block the plan leaves keeps the stamp as it was', () async {
       final base = await _base(settled({'proj/CLAUDE.md': staleBlock}));
       final inputs = _inputs(base);
@@ -2862,6 +2881,60 @@ void main() {
         ),
         AgentFixDirection.upgrade,
       );
+    });
+
+    test('a dev stamp of the next line picks upgrade', () {
+      expect(
+        agentFixDirectionOf(
+          ReleaseVersion.tryParse(devOfNextLine(specstoneVersion)),
+        ),
+        AgentFixDirection.upgrade,
+      );
+    }, skip: skipUnlessFullRelease(specstoneVersion));
+  });
+
+  group('stampRankOf', () {
+    for (final (stamp, running, drift, rank) in [
+      (null, '2.2.1', false, StampRank.below),
+      ('2.3.0-dev.39', '2.2.1', false, StampRank.equal),
+      ('2.3.0-dev.39', '2.2.1', true, StampRank.above),
+      ('2.2.1', '2.3.0-dev.39', true, StampRank.equal),
+      ('2.2.1', '2.2.1', true, StampRank.equal),
+      ('2.2.0', '2.2.1', true, StampRank.below),
+      ('3.0.0', '2.2.1', false, StampRank.above),
+      ('2.4.0-dev.1', '2.2.1', false, StampRank.above),
+      ('2.3.0-dev.39', '2.2.1-beta.1', false, StampRank.above),
+    ]) {
+      test('$stamp against $running${drift ? ' over a differing file' : ''} '
+          'is ${rank.name}', () {
+        expect(
+          stampRankOf(
+            stamp == null ? null : ReleaseVersion.tryParse(stamp),
+            ReleaseVersion.tryParse(running)!,
+            hasFileDrift: () => drift,
+          ),
+          rank,
+        );
+      });
+    }
+
+    test('reads the files only for the dev stamp of a pair', () {
+      for (final (stamp, running) in [
+        (null, '2.2.1'),
+        ('2.2.1', '2.3.0-dev.39'),
+        ('2.2.1', '2.2.1'),
+        ('2.2.0', '2.2.1'),
+        ('3.0.0', '2.2.1'),
+        ('2.4.0-dev.1', '2.2.1'),
+        ('2.3.0-dev.39', '2.2.1-beta.1'),
+      ]) {
+        stampRankOf(
+          stamp == null ? null : ReleaseVersion.tryParse(stamp),
+          ReleaseVersion.tryParse(running)!,
+          hasFileDrift: () =>
+              fail('read the files for $stamp against $running'),
+        );
+      }
     });
   });
 }

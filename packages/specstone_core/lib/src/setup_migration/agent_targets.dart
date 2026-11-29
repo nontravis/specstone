@@ -512,7 +512,9 @@ AgentWritePlan planAgentWrites(AgentFileInputs inputs, {required bool full}) {
 /// [plan] to [inputs] holds: the running Version when the agent files end as
 /// the CLI writes them, else [current], the key as it was.
 ///
-/// The stamp never goes down: a [current] above the running Version stays.
+/// The stamp never goes down: a [current] that ranks above the running Version
+/// by the pair rule (`compareAsStamp`) stays; a dev stamp of the next line
+/// ranks equal, so it gives way.
 /// Reads [inputs] before any write: the end state is the drifts before the
 /// run, minus the paths [plan] writes or trashes and the tops it lists.
 ReleaseVersion? agentFilesStampAfter(
@@ -520,7 +522,9 @@ ReleaseVersion? agentFilesStampAfter(
   AgentWritePlan plan, {
   required ReleaseVersion? current,
 }) {
-  if (current != null && current.compareTo(runningVersion) > 0) return current;
+  if (current != null && current.compareAsStamp(runningVersion) > 0) {
+    return current;
+  }
   return _endsCurrent(inputs, plan) ? runningVersion : current;
 }
 
@@ -529,17 +533,42 @@ final ReleaseVersion runningVersion =
     ReleaseVersion.tryParse(specstoneVersion) ??
     (throw StateError('specstoneVersion is no Version: $specstoneVersion'));
 
+/// How an `agent_files_version` stamp ranks against a running Version.
+enum StampRank { below, equal, above }
+
+/// Ranks [stamp] against [running] by the Version order, except for a pair
+/// `compareAsStamp` makes equal: the release-stamp side is equal, and the
+/// dev-stamp side is equal while [hasFileDrift] is false, else above.
+///
+/// [hasFileDrift] is read for that one case alone. A null [stamp] is below.
+StampRank stampRankOf(
+  ReleaseVersion? stamp,
+  ReleaseVersion running, {
+  required bool Function() hasFileDrift,
+}) {
+  if (stamp == null) return StampRank.below;
+  final order = stamp.compareTo(running);
+  final isPair = order != 0 && stamp.compareAsStamp(running) == 0;
+  if (isPair && order < 0) return StampRank.equal;
+  if (isPair) return hasFileDrift() ? StampRank.above : StampRank.equal;
+  return order > 0
+      ? StampRank.above
+      : order == 0
+      ? StampRank.equal
+      : StampRank.below;
+}
+
 /// The command that brings stale agent files back to what a binary writes.
 enum AgentFixDirection { migrate, upgrade }
 
-/// Returns [AgentFixDirection.upgrade] when the files come from a newer
-/// Version than the running one, else [AgentFixDirection.migrate].
+/// Returns [AgentFixDirection.upgrade] when [stamp] ranks [StampRank.above]
+/// the running Version, else [AgentFixDirection.migrate].
 ///
-/// A [stamp] that is null, below, or equal to the running Version picks
-/// `migrate`: an equal stamp over changed files means a hand edit or a local
-/// build of that number.
+/// Names the fix for files that differ, so the drift is given: a dev stamp of
+/// the running Version's next line ranks above.
 AgentFixDirection agentFixDirectionOf(ReleaseVersion? stamp) =>
-    stamp != null && stamp.compareTo(runningVersion) > 0
+    stampRankOf(stamp, runningVersion, hasFileDrift: () => true) ==
+        StampRank.above
     ? AgentFixDirection.upgrade
     : AgentFixDirection.migrate;
 

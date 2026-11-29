@@ -2,9 +2,9 @@ import 'dart:io';
 
 import 'package:specstone_core/src/release_version.dart';
 import 'package:specstone_core/src/setup_migration/agent_targets.dart'
-    show AgentFileInputs, agentFileDrifts, agentFileGroupsOf;
+    show AgentFileInputs, StampRank, agentFileGroupsOf, stampRankOf;
 import 'package:specstone_core/src/setup_migration/skill_agent_files.dart'
-    show skillAndAgentFileDrifts, unofferedGroupsOf;
+    show hasCheckedAgentFileDrift;
 import 'package:specstone_core/src/templates/project_config.dart'
     show
         AgentFilesStampUnreadable,
@@ -33,28 +33,24 @@ String? staleProjectLine(
     agentFileRoots: const [],
     agentFileGroups: agentFileGroupsOf(readAgentFileGroups(projectRoot)),
   );
-  if (agentFileDrifts(inputs).isEmpty &&
-      skillAndAgentFileDrifts(inputs).isEmpty &&
-      unofferedGroupsOf(inputs).isEmpty) {
-    return null;
-  }
+  if (!hasCheckedAgentFileDrift(inputs)) return null;
   final version = switch (stamp) {
     AgentFilesStampVersion(:final version) => version,
     _ => null,
   };
   final running = ReleaseVersion.tryParse(runningVersion);
-  final order = version == null || running == null
-      ? null
-      : version.compareTo(running);
+  final rank = version == null || running == null
+      ? StampRank.below
+      : stampRankOf(version, running, hasFileDrift: () => true);
   const lead = "specstone: this project's agent files";
-  return switch (order) {
-    final order? when order > 0 =>
+  return switch (rank) {
+    StampRank.above =>
       '$lead come from specstone $version, newer than this specstone '
           '$runningVersion; run specstone upgrade',
-    0 =>
+    StampRank.equal =>
       '$lead differ from what specstone $runningVersion writes; '
           'run specstone migrate',
-    _ =>
+    StampRank.below =>
       '$lead are older than specstone $runningVersion; run specstone migrate',
   };
 }

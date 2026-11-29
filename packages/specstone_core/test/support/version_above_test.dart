@@ -16,4 +16,14 @@ void main() {
 
     expect(above, greaterThan(running));
   });
+
+  test('gives the dev Version of the next line, pre-release dropped', () {
+    expect(devOfNextLine('2.2.1'), '2.3.0-dev.39');
+    expect(devOfNextLine('2.10.0-beta.1'), '2.11.0-dev.39');
+  });
+
+  test('skips only under a pre-release Version', () {
+    expect(skipUnlessFullRelease('2.2.1'), isNull);
+    expect(skipUnlessFullRelease('2.3.0-beta.1'), isNotNull);
+  });
 }
