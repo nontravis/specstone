@@ -84,6 +84,13 @@ void main() {
     git(repo.work, ['merge', '-q', '--no-ff', '-m', 'merge $name', name]);
   }
 
+  // Lands one commit on develop as a squash landing does: no merge commit.
+  void landOnDevelop(String name) {
+    git(repo.work, ['checkout', '-q', 'develop']);
+    File('${repo.work.path}/$name.txt').writeAsStringSync('$name\n');
+    commitAll(repo.work, name);
+  }
+
   // Runs the tool on [ref] and expects its install line to name [version].
   Future<void> expectVersion(String version, {String ref = 'develop'}) async {
     final result = await repo.run(tool, args: ['--branch', ref]);
@@ -382,6 +389,108 @@ void main() {
     },
   );
 
+  test('each squash landing on develop raises its dev Version', () async {
+    landOnDevelop('one');
+    await expectVersion('0.10.0-dev.2');
+
+    landOnDevelop('two');
+    await expectVersion('0.10.0-dev.3');
+  });
+
+  test('a branch with commits of its own builds at its fork point', () async {
+    landOnDevelop('one');
+    git(repo.work, ['checkout', '-q', '-b', 'topic-a']);
+    for (final name in ['a1', 'a2']) {
+      File('${repo.work.path}/$name.txt').writeAsStringSync('$name\n');
+      commitAll(repo.work, name);
+    }
+    landOnDevelop('two');
+    landOnDevelop('three');
+
+    await expectVersion('0.10.0-dev.2', ref: 'topic-a');
+    await expectVersion('0.10.0-dev.4');
+  });
+
+  test('a branch that merged develop in takes develop at the merge', () async {
+    git(repo.work, ['checkout', '-q', '-b', 'topic-b']);
+    File('${repo.work.path}/b1.txt').writeAsStringSync('b1\n');
+    commitAll(repo.work, 'b1');
+    landOnDevelop('one');
+    landOnDevelop('two');
+    git(repo.work, ['checkout', '-q', 'topic-b']);
+    git(repo.work, [
+      'merge',
+      '-q',
+      '--no-ff',
+      '-m',
+      'merge develop',
+      'develop',
+    ]);
+    File('${repo.work.path}/b2.txt').writeAsStringSync('b2\n');
+    commitAll(repo.work, 'b2');
+
+    await expectVersion('0.10.0-dev.3', ref: 'topic-b');
+    await expectVersion('0.10.0-dev.3');
+  });
+
+  test(
+    'a branch merged with a merge commit builds at its fork point',
+    () async {
+      git(repo.work, ['checkout', '-q', '-b', 'topic-c']);
+      for (final name in ['c1', 'c2']) {
+        File('${repo.work.path}/$name.txt').writeAsStringSync('$name\n');
+        commitAll(repo.work, name);
+      }
+      git(repo.work, ['checkout', '-q', 'develop']);
+      git(repo.work, [
+        'merge',
+        '-q',
+        '--no-ff',
+        '-m',
+        'merge topic-c',
+        'topic-c',
+      ]);
+
+      await expectVersion('0.10.0-dev.1', ref: 'topic-c');
+      await expectVersion('0.10.0-dev.2');
+    },
+  );
+
+  test(
+    'a tag develop lacks counts the chain of the commit holding it',
+    () async {
+      git(repo.work, ['checkout', '-q', '-b', 'side', 'v0.9.0']);
+      File('${repo.work.path}/side.txt').writeAsStringSync('side\n');
+      commitAll(repo.work, 'side');
+      git(repo.work, ['tag', 'v0.10.0']);
+      landOnDevelop('one');
+      landOnDevelop('two');
+      git(repo.work, ['checkout', '-q', '-b', 'topic-d', 'develop']);
+      git(repo.work, ['merge', '-q', '--no-ff', '-m', 'merge side', 'side']);
+
+      await expectVersion('0.11.0-dev.4', ref: 'topic-d');
+    },
+  );
+
+  test(
+    'a develop sharing no history with the commit leaves its own chain',
+    () async {
+      git(repo.work, ['checkout', '-q', '--orphan', 'unrelated']);
+      File('${repo.work.path}/unrelated.txt').writeAsStringSync('u\n');
+      commitAll(repo.work, 'unrelated');
+      git(repo.work, ['branch', '-q', '-f', 'develop', 'unrelated']);
+
+      await expectVersion('0.10.0-dev.2', ref: 'feature/example');
+    },
+  );
+
+  test('with no local develop the commit counts its own chain', () async {
+    git(repo.work, ['checkout', '-q', 'feature/example']);
+    git(repo.work, ['branch', '-q', '-D', 'develop']);
+
+    await expectVersion('0.10.0-dev.2', ref: 'feature/example');
+  });
+
   test('a minor of any length moves up by one', () async {
     for (final (minor, next) in [
       ('9223372036854775807', '9223372036854775808'),
@@ -654,8 +763,13 @@ void main() {
     const verify = 'rev-parse --verify --quiet develop^{commit}';
     final shim = 'cat-file -e $commit:$shimPath';
     final tags = 'tag --no-column --merged $commit';
-    final count =
-        'rev-list --first-parent --merges --count refs/tags/v0.9.0..$commit';
+    const hasDevelop = 'rev-parse --verify --quiet refs/heads/develop^{commit}';
+    final landing =
+        'rev-list --first-parent --ancestry-path --parents '
+        '$commit..refs/heads/develop';
+    final base = 'merge-base $commit refs/heads/develop';
+    final isBehind = 'merge-base --is-ancestor refs/tags/v0.9.0 $commit';
+    final count = 'rev-list --first-parent --count refs/tags/v0.9.0..$commit';
     final short = 'rev-parse --short $commit';
     git(repo.work, ['checkout', '-q', '-b', 'old']);
     git(repo.work, ['rm', '-q', shimPath]);
@@ -679,12 +793,17 @@ void main() {
           'cat-file -e $oldCommit:$shimPath',
         ],
       ),
-      ('no home', <String>[], {'HOME': ''}, [verify, shim, tags, count]),
+      (
+        'no home',
+        <String>[],
+        {'HOME': ''},
+        [verify, shim, tags, hasDevelop, landing, base, isBehind, count],
+      ),
       (
         'relative TMPDIR',
         <String>[],
         {'TMPDIR': 'rel/tmp'},
-        [verify, shim, tags, count, short],
+        [verify, shim, tags, hasDevelop, landing, base, isBehind, count, short],
       ),
     ]) {
       File('${repo.sandbox.logs.path}/git.log').writeAsStringSync('');

@@ -28,6 +28,7 @@ enum FaultCode {
   referenceDocOutsideProject('reference_doc_outside_project', 78),
   referenceTitleNotFound('reference_title_not_found', 78),
   packNotFound('pack_not_found', 78),
+  packUnreadable('pack_unreadable', 78),
   packVersionInvalid('pack_version_invalid', 78),
   packNameMismatch('pack_name_mismatch', 78),
   personalPackConflict('personal_pack_conflict', 78),

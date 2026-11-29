@@ -2,10 +2,11 @@ import 'dart:io';
 
 import 'forwarding_entities.dart';
 
-/// Returns how many real-path resolves of a file or folder [body] makes.
-int countRealPathResolves(void Function() body) {
+/// Returns how many real-path resolves of a file or folder [body] makes, once
+/// [body] has finished.
+Future<int> countRealPathResolves(Future<void> Function() body) async {
   final hook = _CountingHook();
-  IOOverrides.runWithIOOverrides(body, hook);
+  await IOOverrides.runWithIOOverrides(body, hook);
   return hook.resolves;
 }
 

@@ -1,6 +1,7 @@
 @Tags(['integration'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:specstone_core/src/consistency_check/mermaid_node_run.dart';
@@ -213,6 +214,112 @@ $_twoResultLines
     expect(outcome.answered.keys, ['same']);
   });
 
+  test('begin returns while the child parses, its stdin fed before it '
+      'answers, and the outcome is the one parse gives', () async {
+    final release = File.fromUri(temp.uri.resolve('release.txt'));
+    final running = await MermaidNodeRun(
+      start: fake("""
+  await stdin.drain<void>();
+  while (!File(r'${release.path}').existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+$_twoResultLines
+"""),
+    ).begin(_blocks);
+
+    var answered = false;
+    unawaited(running.finish().then((_) => answered = true));
+    await running.fed;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(answered, isFalse);
+
+    release.createSync();
+    final outcome = await running.finish();
+    expect(outcome.skipReason, isNull);
+    expect(outcome.answered.keys, ['h0', 'h1']);
+  });
+
+  test('the timeout counts from finish, so a child held past it before '
+      'finish still answers', () async {
+    const timeout = Duration(seconds: 3);
+    final release = File.fromUri(temp.uri.resolve('late_release.txt'));
+    final running = await MermaidNodeRun(
+      start: fake("""
+  await stdin.drain<void>();
+  while (!File(r'${release.path}').existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+$_twoResultLines
+"""),
+      timeout: timeout,
+    ).begin(_blocks);
+
+    await running.fed;
+    await Future<void>.delayed(timeout + const Duration(milliseconds: 500));
+    release.createSync();
+    final outcome = await running.finish();
+
+    expect(outcome.skipReason, isNull);
+    expect(outcome.answered.keys, ['h0', 'h1']);
+  });
+
+  test('a child that never reads stdin ends at the deadline with the timeout '
+      'reason and no live child', () async {
+    final script = fake(
+      '  await Future<void>.delayed(const Duration(minutes: 1));',
+    );
+    late Process child;
+    final running = await MermaidNodeRun(
+      start: (arguments) async => child = await script(arguments),
+      timeout: const Duration(seconds: 2),
+    ).begin(_blocks);
+
+    await running.fed.timeout(
+      const Duration(seconds: 15),
+      onTimeout: () => fail('the feed never ended'),
+    );
+    final outcome = await running.finish();
+
+    expect(outcome.skipReason, 'node timed out after 2 s');
+    await child.exitCode.timeout(
+      const Duration(seconds: 10),
+      onTimeout: () => fail('the child still runs'),
+    );
+  });
+
+  test('a feed that throws something other than an IOException ends fed with '
+      'that error', () async {
+    final running = await MermaidNodeRun(
+      start: (_) async => _BrokenStdinProcess(),
+    ).begin(_blocks);
+
+    await expectLater(running.fed, throwsStateError);
+  });
+
+  test('cancel kills the child', () async {
+    final pidFile = File.fromUri(temp.uri.resolve('pid.txt'));
+    final running = await MermaidNodeRun(
+      start: fake("""
+  File(r'${pidFile.path}').writeAsStringSync('\$pid');
+  await stdin.drain<void>();
+  await Future<void>.delayed(const Duration(minutes: 1));
+"""),
+    ).begin(_blocks);
+    while (!pidFile.existsSync() || pidFile.readAsStringSync().trim().isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    final pid = int.parse(pidFile.readAsStringSync().trim());
+    expect(Process.killPid(pid, ProcessSignal.sigcont), isTrue);
+
+    await running.cancel();
+
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (Process.killPid(pid, ProcessSignal.sigcont)) {
+      if (DateTime.now().isAfter(deadline)) fail('the child still runs');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+  });
+
   test('no block starts no process and gives no reason', () async {
     var starts = 0;
     final outcome = await MermaidNodeRun(
@@ -280,4 +387,38 @@ $_twoResultLines
     expect(outcome.answered['h1']!.blockLine, 2);
     expect(outcome.answered['h1']!.message, isNotEmpty);
   }, timeout: const Timeout(Duration(seconds: 60)));
+}
+
+/// A child whose stdin throws a [StateError] on the first write.
+final class _BrokenStdinProcess implements Process {
+  final _exit = Completer<int>();
+
+  @override
+  IOSink get stdin => _BrokenSink();
+
+  @override
+  Stream<List<int>> get stdout => const Stream.empty();
+
+  @override
+  Stream<List<int>> get stderr => const Stream.empty();
+
+  @override
+  Future<int> get exitCode => _exit.future;
+
+  @override
+  int get pid => 0;
+
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
+    if (!_exit.isCompleted) _exit.complete(-9);
+    return true;
+  }
+}
+
+final class _BrokenSink implements IOSink {
+  @override
+  void write(Object? object) => throw StateError('broken stdin');
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }

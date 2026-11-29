@@ -74,6 +74,17 @@ String? movedRelativePath(String path, String docPath, List<PathMove> moves) {
   return _keptDotSlash(path, after);
 }
 
+/// Returns the `/`-separated path from the folder of the doc [fromDocPath] to
+/// the doc [toDocPath], both DocPaths.
+///
+/// Each doc is read from its own root, the docs root or the project root for
+/// a record, so the walk runs in project-root paths and a link between a doc
+/// and a record reaches across the two roots.
+String relativeDocHref(String fromDocPath, String toDocPath) => relativeHref(
+  projectPathOfDocPath(fromDocPath),
+  projectPathOfDocPath(toDocPath),
+);
+
 /// Returns [path], written in the doc at [fromDocPath], as the path that
 /// reaches the same file or folder from the doc at [toDocPath], or null when
 /// it is unchanged.

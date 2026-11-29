@@ -3,8 +3,6 @@ import 'package:specstone_core/src/doc_model/doc_anchors.dart'
 import 'package:specstone_core/src/doc_model/markdown_lines.dart'
     show atxHeadingOf;
 import 'package:specstone_core/src/doc_model/models/id_read.dart';
-import 'package:specstone_core/src/doc_model/records_root.dart'
-    show projectPathOfDocPath;
 import 'package:specstone_core/src/doc_model/reference_grammar.dart'
     show
         ScenarioRef,
@@ -13,7 +11,7 @@ import 'package:specstone_core/src/doc_model/reference_grammar.dart'
         readDocAddress,
         readScenarioRef;
 import 'package:specstone_core/src/document_writing/moved_paths.dart'
-    show relativeHref;
+    show relativeDocHref;
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/doc_mentions.dart'
     show docNamedBy, namesakesIn;
@@ -127,9 +125,9 @@ List<String> citeLinkMarkdown(String citingDocPath, CiteLink link) {
   final isSelf = link.docPath == citingDocPath;
   final path = isSelf
       ? ''
-      : relativeHref(
-          projectPathOfDocPath(citingDocPath),
-          projectPathOfDocPath(link.docPath),
+      : relativeDocHref(
+          citingDocPath,
+          link.docPath,
         ).split('/').map(Uri.encodeComponent).join('/');
   String destination(String? anchor) => switch (anchor) {
     final anchor? => '$path#$anchor',

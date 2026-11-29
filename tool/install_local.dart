@@ -143,8 +143,9 @@ Future<void> _requireShim(String ref, String commit) async {
 /// Returns the dev Version of [commit]: `<MAJOR>.<MINOR+1>.0-dev.<N>`.
 ///
 /// MAJOR and MINOR are the highest Version tag's merged into [commit], and N is
-/// the count of merge commits on its first-parent chain after the lowest tag of
-/// that MAJOR.MINOR. Refuses when no `v<Version>` tag is merged into it.
+/// the count of commits after the lowest tag of that MAJOR.MINOR on the
+/// first-parent chain up to [commit]'s fork point from `develop`. Refuses when
+/// no `v<Version>` tag is merged into it.
 Future<String> _devVersionOf(String commit) async {
   final tags = <String, ReleaseVersion>{};
   for (final name in LineSplitter.split(
@@ -170,17 +171,70 @@ Future<String> _devVersionOf(String commit) async {
         (tag) => tag.value.major == base.major && tag.value.minor == base.minor,
       )
       .reduce((a, b) => a.value.compareTo(b.value) <= 0 ? a : b);
+  final lineRef = 'refs/tags/${line.key}';
+  var fork = await _forkPointOf(commit);
+  // A tag `develop` lacks has no fork point behind it: count from the commit.
+  if (!await _isAncestor(lineRef, fork)) fork = commit;
   // The full ref, so a branch of the same name cannot move the count.
   final count = await _git([
     'rev-list',
     '--first-parent',
-    '--merges',
     '--count',
-    'refs/tags/${line.key}..$commit',
+    '$lineRef..$fork',
   ]);
   // A BigInt, since a Version field is a digit string of any length.
   final nextMinor = BigInt.parse(base.minor) + BigInt.one;
   return '${base.major}.$nextMinor.0-dev.$count';
+}
+
+/// Returns where [commit] leaves the first-parent chain of the local
+/// `develop`, else [commit] itself.
+///
+/// For a commit `develop` holds, that is the first parent of the commit that
+/// brought it in, so a branch merged with a merge commit builds where it
+/// forked, never above the merge. Otherwise the merge base counts. With no
+/// local `develop`, or none sharing history with [commit], the commit's own
+/// chain counts.
+Future<String> _forkPointOf(String commit) async {
+  const develop = 'refs/heads/$_defaultRef';
+  final tip = await _git(
+    ['rev-parse', '--verify', '--quiet', '$develop^{commit}'],
+    okExits: const {0, 1},
+  );
+  if (tip.isEmpty) return commit;
+  // Newest first; the last line is the landing: `<sha> <first parent> ...`.
+  final landings = await _git([
+    'rev-list',
+    '--first-parent',
+    '--ancestry-path',
+    '--parents',
+    '$commit..$develop',
+  ]);
+  if (landings.isNotEmpty) {
+    final parts = LineSplitter.split(landings).last.split(' ');
+    if (parts.length > 1) return parts[1];
+  }
+  // Exit 1: no common ancestor.
+  final base = await _git(
+    ['merge-base', commit, develop],
+    okExits: const {0, 1},
+  );
+  return base.isEmpty ? commit : base;
+}
+
+/// Whether [ancestor] is [descendant] or lies behind it.
+Future<bool> _isAncestor(String ancestor, String descendant) async {
+  final result = await _run('git', [
+    'merge-base',
+    '--is-ancestor',
+    ancestor,
+    descendant,
+  ]);
+  if (result.exitCode > 1) {
+    final line = LineSplitter.split(_failureText(result)).first.trim();
+    throw _Refusal('git merge-base --is-ancestor failed: $line');
+  }
+  return result.exitCode == 0;
 }
 
 /// Sets `specstoneVersion` in the `version.dart` of [export] to [version].

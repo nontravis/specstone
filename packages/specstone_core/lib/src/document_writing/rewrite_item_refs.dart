@@ -14,7 +14,7 @@ import 'package:specstone_core/src/document_writing/item_ref_entries.dart';
 import 'package:specstone_core/src/document_writing/models/text_edit.dart';
 import 'package:specstone_core/src/document_writing/move_item.dart';
 import 'package:specstone_core/src/document_writing/moved_paths.dart'
-    show rebasedHref, relativeHref;
+    show rebasedHref, relativeDocHref;
 import 'package:specstone_core/src/document_writing/rewrite_labels.dart'
     show ScenarioRelabel, rewriteScenarioSteps, rewriteScenarioTraces;
 import 'package:specstone_core/src/document_writing/scenario_items.dart'
@@ -1356,7 +1356,7 @@ _Written _writtenOf(String written, DestinationKind kind) {
 
 String _pathBetween(String place, _Named after) => place == after.docPath
     ? ''
-    : relativeHref(
+    : relativeDocHref(
         place,
         after.docPath,
       ).split('/').map(Uri.encodeComponent).join('/');

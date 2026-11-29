@@ -7,6 +7,8 @@ import 'dart:io';
 import 'dart:isolate';
 
 import 'package:specstone_core/src/consistency_check/doc_lines.dart';
+import 'package:specstone_core/src/consistency_check/mermaid_parser.dart'
+    show mermaidParserHash;
 import 'package:specstone_core/src/consistency_check/models/doc_lines.dart';
 import 'package:specstone_core/src/doc_model/doc_type_matcher.dart';
 import 'package:specstone_core/src/index_query/diagram_parse.dart';
@@ -24,6 +26,8 @@ import 'package:specstone_core/src/index_query/models/matrix_line.dart';
 import 'package:specstone_core/src/index_query/models/section_counts.dart';
 import 'package:specstone_core/src/index_query/refresh.dart';
 import 'package:specstone_core/src/rendering/docs_project.dart';
+import 'package:specstone_core/src/rendering/mermaid_script.g.dart'
+    show mermaidParserSha256;
 import 'package:specstone_core/src/rendering/render_fault.dart';
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
 import 'package:specstone_core/src/templates/merged_set.dart';
@@ -1454,7 +1458,7 @@ void main() {
       expect(staleAfter(() => peer.writeCodeFacts(() {})), isFalse);
     });
 
-    test('a reset for a changed stamp drops every row', () async {
+    test('a reset for another binary version drops every row', () async {
       final store = IndexStore.open(await root());
       addTearDown(store.close);
       store.write(() {
@@ -1466,11 +1470,130 @@ void main() {
 
       store.write(
         () => store.reset(
-          const IndexStamp(binaryVersion: specstoneVersion, docTypes: 'y'),
+          const IndexStamp(binaryVersion: 'another', docTypes: 'x'),
         ),
       );
 
       expect(store.loadCodeFiles(), isEmpty);
+    });
+  });
+
+  group('IndexStore reset keeps the check caches', () {
+    const key = CodeFileKey(root: '/work/app', path: 'lib/a.dart');
+    const stat = FileStatKey(size: 12, modified: 3, changed: 4, mode: 33188);
+    const stamp = IndexStamp(binaryVersion: specstoneVersion, docTypes: 'x');
+    const current = DiagramParse(blockHash: 'current', parses: true);
+    const stale = DiagramParse(blockHash: 'stale', parses: true);
+
+    late IndexStore store;
+    late Directory r;
+
+    Future<void> seeded() async {
+      r = await root();
+      store = IndexStore.open(r);
+      addTearDown(store.close);
+      store.write(() {
+        store
+          ..reset(stamp)
+          ..putCodeFiles({key: CodeFileFacts(stat: stat, fingerprint: 'a')})
+          ..putDiagramParses([current], parserHash: mermaidParserHash)
+          ..putDiagramParses([stale], parserHash: 'old-parser');
+      });
+    }
+
+    bool keepsDiagram() => store.diagramParsesOf({
+      'current',
+    }, parserHash: mermaidParserHash).isNotEmpty;
+
+    test('a rebuild for a changed doc-type stamp keeps both caches', () async {
+      await seeded();
+
+      store.write(
+        () => store.reset(
+          const IndexStamp(binaryVersion: specstoneVersion, docTypes: 'y'),
+        ),
+      );
+
+      expect(store.loadCodeFiles().keys, [key]);
+      expect(keepsDiagram(), isTrue);
+    });
+
+    test('a diagram row of another parser is deleted by a rebuild', () async {
+      await seeded();
+
+      store.write(() => store.reset(stamp));
+
+      expect(
+        store.diagramParsesOf({'stale'}, parserHash: 'old-parser'),
+        isEmpty,
+      );
+    });
+
+    test('a diagram row stored under another row format is dropped, so its '
+        'block parses again', () async {
+      await seeded();
+      store.write(
+        () => store.putDiagramParses([
+          const DiagramParse(blockHash: 'old-format', parses: true),
+        ], parserHash: mermaidParserSha256),
+      );
+
+      store.write(() => store.reset(stamp));
+
+      expect(mermaidParserHash, isNot(mermaidParserSha256));
+      expect(
+        store.diagramParsesOf({'old-format'}, parserHash: mermaidParserSha256),
+        isEmpty,
+      );
+      expect(keepsDiagram(), isTrue);
+    });
+
+    test(
+      'deleting diagram rows through writeCodeFacts moves no generation',
+      () async {
+        await seeded();
+        int generation() {
+          final db = sqlite3.open(file(r, indexFilePath).path);
+          try {
+            return db.select('SELECT generation FROM meta').single['generation']
+                as int;
+          } finally {
+            db.close();
+          }
+        }
+
+        final before = generation();
+        store.writeCodeFacts(() => store.deleteDiagramParses(['current']));
+
+        expect(keepsDiagram(), isFalse);
+        expect(generation(), before);
+      },
+    );
+
+    test('a rebuild for another binary version keeps diagrams and drops code '
+        'files', () async {
+      await seeded();
+
+      store.write(
+        () => store.reset(
+          const IndexStamp(binaryVersion: 'another', docTypes: 'x'),
+        ),
+      );
+
+      expect(store.loadCodeFiles(), isEmpty);
+      expect(keepsDiagram(), isTrue);
+    });
+
+    test('a rebuild of another layout drops both caches', () async {
+      await seeded();
+      sqlite3.open(file(r, indexFilePath).path)
+        ..execute('UPDATE meta SET layout = ${indexLayoutVersion - 1}')
+        ..close();
+
+      store.write(() => store.reset(stamp));
+
+      expect(store.loadCodeFiles(), isEmpty);
+      expect(keepsDiagram(), isFalse);
     });
   });
 
@@ -1605,16 +1728,20 @@ void main() {
         expect(row.message, isNull);
       },
     );
-    test('reset drops every row', () async {
-      final store = await stored();
-      store.write(
-        () => store.reset(const IndexStamp(binaryVersion: '1', docTypes: 'x')),
-      );
-      expect(
-        store.diagramParsesOf({'block-1', 'block-2'}, parserHash: parserHash),
-        isEmpty,
-      );
-    });
+    test(
+      'reset drops the rows of a parser other than the current one',
+      () async {
+        final store = await stored();
+        store.write(
+          () =>
+              store.reset(const IndexStamp(binaryVersion: '1', docTypes: 'x')),
+        );
+        expect(
+          store.diagramParsesOf({'block-1', 'block-2'}, parserHash: parserHash),
+          isEmpty,
+        );
+      },
+    );
     test('putDoc and deleteDoc leave the rows alone', () async {
       final store = await stored();
       store.write(() {

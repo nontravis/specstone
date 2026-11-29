@@ -72,11 +72,6 @@ PackList listPacks(
       );
     } on TemplateFault catch (fault) {
       warnings.add('~/.specstone/packs/$name/: ${fault.message}');
-    } on FileSystemException catch (error) {
-      warnings.add(
-        '~/.specstone/packs/$name/: '
-        '${error.osError?.message ?? error.message}',
-      );
     }
   }
   entries.sort((a, b) => compareCodePoints(a.name, b.name));

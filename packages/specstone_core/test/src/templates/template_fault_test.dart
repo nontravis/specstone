@@ -26,6 +26,7 @@ void main() {
     'reference_doc_outside_project',
     'reference_title_not_found',
     'pack_not_found',
+    'pack_unreadable',
     'pack_version_invalid',
     'pack_name_mismatch',
     'personal_pack_conflict',
@@ -43,9 +44,9 @@ void main() {
   ];
 
   group('FaultCode', () {
-    test('wire codes equal the 37 catalog codes in order', () {
+    test('wire codes equal the 38 catalog codes in order', () {
       expect(FaultCode.values.map((c) => c.wire), catalog);
-      expect(FaultCode.values, hasLength(37));
+      expect(FaultCode.values, hasLength(38));
     });
 
     test('only the two unknown-id codes exit 64, the rest 78', () {

@@ -31,6 +31,43 @@ final class NodeParseOutcome {
   final String? skipReason;
 }
 
+/// A `node` child that is parsing blocks.
+final class RunningParse {
+  const new _({
+    required this.fed,
+    required Future<NodeParseOutcome> Function() finish,
+    required Future<void> Function() cancel,
+  }) : _finish = finish,
+       _cancel = cancel;
+
+  /// A parse that has nothing to wait for: [outcome] is its answer.
+  new _settled(NodeParseOutcome outcome)
+    : this._(
+        fed: Future.value(),
+        finish: () => Future.value(outcome),
+        cancel: Future.value,
+      );
+
+  /// Completes when every byte is written to the child and its stdin is
+  /// closed, or the child is gone; a child that never reads ends at the
+  /// timeout.
+  final Future<void> fed;
+
+  final Future<NodeParseOutcome> Function() _finish;
+  final Future<void> Function() _cancel;
+
+  /// Waits for the child and returns the outcome [MermaidNodeRun.parse]
+  /// answers; never throws.
+  ///
+  /// The timeout counts from this call, so work done between the start and
+  /// this call does not spend it. The child's output is read from the start,
+  /// so it never blocks on a full pipe meanwhile.
+  Future<NodeParseOutcome> finish() => _finish();
+
+  /// Kills the child and waits for it to end; its answers are dropped.
+  Future<void> cancel() => _cancel();
+}
+
 /// Parses Mermaid blocks in one `node` child, bounded by a timeout.
 final class MermaidNodeRun {
   new({
@@ -50,43 +87,86 @@ final class MermaidNodeRun {
   ///
   /// Blocks sharing a hash go in once. A timeout keeps the results read before
   /// the kill; any other failure answers no block. No block starts no process.
-  Future<NodeParseOutcome> parse(List<PendingBlock> pending) async {
+  Future<NodeParseOutcome> parse(List<PendingBlock> pending) async =>
+      (await begin(pending)).finish();
+
+  /// Starts the child on [pending] and returns once it runs, so the caller can
+  /// work while it parses.
+  ///
+  /// The caller ends the [RunningParse] with `finish` or `cancel`.
+  Future<RunningParse> begin(List<PendingBlock> pending) async {
     final blocks = _distinctByHash(pending);
-    if (blocks.isEmpty) return const NodeParseOutcome(answered: {});
+    if (blocks.isEmpty) {
+      return RunningParse._settled(const NodeParseOutcome(answered: {}));
+    }
     final Process process;
     try {
       process = await _start(['-e', mermaidParseScript]);
     } on ProcessException catch (error) {
-      return NodeParseOutcome(
-        answered: const {},
-        skipReason: _startFailureReason(error),
+      return RunningParse._settled(
+        NodeParseOutcome(
+          answered: const {},
+          skipReason: _startFailureReason(error),
+        ),
       );
     }
-    final run = await _drive(process, blocks);
-    return _outcome(blocks, run);
-  }
-
-  Future<_ChildRun> _drive(Process process, List<PendingBlock> blocks) async {
     final lines = <String>[];
     final stdoutReadable = _readLines(process.stdout, lines);
     final stderrLine = _firstLine(process.stderr);
-    final fed = _feed(process.stdin, blocks);
-    var timedOut = false;
-    final exitCode = await process.exitCode.timeout(
-      _timeout,
-      onTimeout: () {
-        timedOut = true;
-        process.kill(ProcessSignal.sigkill);
-        return -1;
-      },
+    // A child that never reads stdin leaves the feed unflushed; the same
+    // budget that bounds the exit bounds the feed. The deadline kills the
+    // child and ends `fed` itself, not waiting on the broken pipe.
+    var feedTimedOut = false;
+    final fedCompleter = Completer<void>();
+    final feedDeadline = Timer(_timeout, () {
+      feedTimedOut = true;
+      process.kill(ProcessSignal.sigkill);
+      if (!fedCompleter.isCompleted) fedCompleter.complete();
+    });
+    // An error that is no broken pipe is the caller's to see, as `fed`'s own.
+    unawaited(
+      _feed(process.stdin, blocks).then(
+        (_) {
+          feedDeadline.cancel();
+          if (!fedCompleter.isCompleted) fedCompleter.complete();
+        },
+        onError: (Object error, StackTrace stack) {
+          feedDeadline.cancel();
+          if (!fedCompleter.isCompleted) {
+            fedCompleter.completeError(error, stack);
+          }
+        },
+      ),
     );
-    await fed;
-    return _ChildRun(
-      lines: lines,
-      stdoutReadable: await stdoutReadable,
-      stderrLine: await stderrLine,
-      exitCode: exitCode,
-      timedOut: timedOut,
+    final fed = fedCompleter.future;
+    return RunningParse._(
+      fed: fed,
+      finish: () async {
+        var timedOut = false;
+        final exitCode = await process.exitCode.timeout(
+          _timeout,
+          onTimeout: () {
+            timedOut = true;
+            process.kill(ProcessSignal.sigkill);
+            return -1;
+          },
+        );
+        await fed;
+        return _outcome(
+          blocks,
+          _ChildRun(
+            lines: lines,
+            stdoutReadable: await stdoutReadable,
+            stderrLine: await stderrLine,
+            exitCode: exitCode,
+            timedOut: timedOut || feedTimedOut,
+          ),
+        );
+      },
+      cancel: () async {
+        process.kill(ProcessSignal.sigkill);
+        await process.exitCode;
+      },
     );
   }
 

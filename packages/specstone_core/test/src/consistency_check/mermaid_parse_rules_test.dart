@@ -13,7 +13,10 @@ import 'package:specstone_core/src/consistency_check/check_run.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
 import 'package:specstone_core/src/consistency_check/mermaid_node_run.dart';
 import 'package:specstone_core/src/consistency_check/mermaid_parse_rules.dart';
+import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_store.dart';
+import 'package:specstone_core/src/rendering/generated_blocks.dart';
+import 'package:specstone_core/src/shipped_generators.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
@@ -213,6 +216,88 @@ void main() {
     await _check(project, next.runner);
 
     expect(next.sent.single, unorderedEquals([_parsing, _refused]));
+  });
+
+  test('a full-project run deletes the rows of blocks no doc holds, and a run on one doc keeps them', () async {
+    final project = await _project(architecture: _parsing);
+    await _check(project, _FakeNode({}).runner);
+    File.fromUri(project.uri.resolve('docs/$loginArchitecture'))
+        .writeAsStringSync(_architectureWith(_refused));
+    int rows() {
+      final db = sqlite3.open(
+        File.fromUri(project.uri.resolve(indexFilePath)).path,
+      );
+      try {
+        return db.select('SELECT block_hash FROM diagram_parses').length;
+      } finally {
+        db.close();
+      }
+    }
+
+    await _check(
+      project,
+      _FakeNode({_refused: _refusedAnswer}).runner,
+      docPath: loginArchitecture,
+    );
+    expect(rows(), 2);
+
+    int generation() {
+      final db = sqlite3.open(
+        File.fromUri(project.uri.resolve(indexFilePath)).path,
+      );
+      try {
+        return db.select('SELECT generation FROM meta').single['generation']
+            as int;
+      } finally {
+        db.close();
+      }
+    }
+
+    final before = generation();
+    await _check(project, _FakeNode({_refused: _refusedAnswer}).runner);
+    expect(rows(), 1);
+    expect(generation(), before);
+  });
+
+  test('a child that never reads stdin ends the run at the timeout with the warning and no live child', () async {
+    final node = _FakeNode(
+      {},
+      neverReadsStdin: true,
+      timeout: const Duration(seconds: 1),
+    );
+    final project = await _project(architecture: _parsing);
+
+    final report = await _check(
+      project,
+      node.runner,
+    ).timeout(const Duration(seconds: 15));
+
+    expect(_mermaidWarnings(report), [
+      'Mermaid parse skipped: node timed out after 1 s',
+    ]);
+    expect(node.kills, 1);
+  });
+
+  test('a rule that throws kills the child the run started', () async {
+    final node = _FakeNode({}, hangOn: {_parsing});
+    final project = await _project(architecture: _parsing);
+    final session = openSession(project);
+    addTearDown(session.close);
+
+    await expectLater(
+      runCheck(
+        session,
+        mermaidRunner: node.runner,
+        generators: GeneratorRegistry<DocIndex>({
+          for (final kind in shippedGenerators().kinds)
+            kind: (_, _, _, _) => throw StateError('a rule'),
+        }),
+      ),
+      throwsStateError,
+    );
+
+    expect(node.starts, 1);
+    expect(node.kills, 1);
   });
 
   test('a mermaid block in an untyped markdown file is not read', () async {
@@ -450,14 +535,25 @@ final class _Answer {
 /// A text in [hangOn] gets no line, and the process then runs until the
 /// runner's [timeout] kills it.
 final class _FakeNode {
-  new(this._answers, {this.hangOn = const {}, this.timeout});
+  new(
+    this._answers, {
+    this.hangOn = const {},
+    this.timeout,
+    this.neverReadsStdin = false,
+  });
 
   final Map<String, _Answer> _answers;
   final Set<String> hangOn;
   final Duration? timeout;
 
+  /// Whether the child leaves its stdin unread, so the feed never flushes.
+  final bool neverReadsStdin;
+
   /// How many processes the runner started.
   int starts = 0;
+
+  /// How many children a kill ended.
+  int kills = 0;
 
   /// The block texts each start received, in input order.
   final List<List<String>> sent = [];
@@ -469,8 +565,9 @@ final class _FakeNode {
     final input = StreamController<List<int>>();
     final output = StreamController<List<int>>();
     final exit = Completer<int>();
-    unawaited(_answer(input.stream, output, exit));
+    if (!neverReadsStdin) unawaited(_answer(input.stream, output, exit));
     return _FakeProcess(IOSink(input), output.stream, exit.future, () {
+      kills++;
       if (!output.isClosed) unawaited(output.close());
       if (!exit.isCompleted) exit.complete(_killedStatus);
     });

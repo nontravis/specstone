@@ -1,10 +1,8 @@
 import 'package:specstone_core/src/doc_model/models/doc_address.dart';
-import 'package:specstone_core/src/doc_model/records_root.dart'
-    show projectPathOfDocPath;
 import 'package:specstone_core/src/doc_model/reference_grammar.dart'
     show readDocAddress;
 import 'package:specstone_core/src/document_writing/moved_paths.dart'
-    show relativeHref;
+    show relativeDocHref;
 import 'package:specstone_core/src/index_query/cite_resolution.dart';
 import 'package:specstone_core/src/templates/merged_set.dart';
 
@@ -65,9 +63,9 @@ AddressHrefFix fixOfAddressHref(
     return AddressHrefAmbiguous([for (final doc in docs) doc.docPath]);
   }
   final docPath = docs.single.docPath;
-  final path = relativeHref(
-    projectPathOfDocPath(fromDocPath),
-    projectPathOfDocPath(docPath),
+  final path = relativeDocHref(
+    fromDocPath,
+    docPath,
   ).split('/').map(Uri.encodeComponent).join('/');
   final key = address.sectionKey;
   final isSelf = docPath == fromDocPath;

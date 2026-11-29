@@ -2,7 +2,7 @@ import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_link.dart'
     show DocTarget, resolveDocLink;
 import 'package:specstone_core/src/document_writing/rewrite_refs.dart'
-    show LinkPlace, relativeHref, withLinkPlaces;
+    show LinkPlace, relativeDocHref, withLinkPlaces;
 
 /// A heading anchor in a doc: the doc's DocPath and the anchor.
 final class AnchorPlace {
@@ -59,7 +59,7 @@ LinkPlace? _followedPlace(String href, String docPath, AnchorMoves moves) {
       path: switch (place.docPath) {
         final to when to == target => null,
         final to when to == docPath => '',
-        final to => relativeHref(docPath, to),
+        final to => relativeDocHref(docPath, to),
       },
       anchor: place.anchor == anchor ? null : place.anchor,
     );
