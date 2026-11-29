@@ -138,6 +138,9 @@ Future<CheckReport> runCheck(
     await parse.cancel();
     rethrow;
   }
+  if (scope.isProject && codeTarget == null) {
+    pruneMermaidParses(session, context);
+  }
   context.saveCodeFiles(prunes: scope.isProject && codeTarget == null);
   return CheckReport(
     findings: [...findings, ...parsed.findings],

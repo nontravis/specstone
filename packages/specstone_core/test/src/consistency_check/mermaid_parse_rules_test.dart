@@ -218,6 +218,33 @@ void main() {
     expect(next.sent.single, unorderedEquals([_parsing, _refused]));
   });
 
+  test('a full-project run deletes the rows of blocks no doc holds, and a run on one doc keeps them', () async {
+    final project = await _project(architecture: _parsing);
+    await _check(project, _FakeNode({}).runner);
+    File.fromUri(project.uri.resolve('docs/$loginArchitecture'))
+        .writeAsStringSync(_architectureWith(_refused));
+    int rows() {
+      final db = sqlite3.open(
+        File.fromUri(project.uri.resolve(indexFilePath)).path,
+      );
+      try {
+        return db.select('SELECT block_hash FROM diagram_parses').length;
+      } finally {
+        db.close();
+      }
+    }
+
+    await _check(
+      project,
+      _FakeNode({_refused: _refusedAnswer}).runner,
+      docPath: loginArchitecture,
+    );
+    expect(rows(), 2);
+
+    await _check(project, _FakeNode({_refused: _refusedAnswer}).runner);
+    expect(rows(), 1);
+  });
+
   test('a rule that throws kills the child the run started', () async {
     final node = _FakeNode({}, hangOn: {_parsing});
     final project = await _project(architecture: _parsing);

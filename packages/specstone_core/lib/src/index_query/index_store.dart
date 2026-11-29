@@ -227,6 +227,9 @@ CREATE VIRTUAL TABLE doc_search USING fts5(
 /// plus a counter below this limit.
 const int _searchRowsPerDoc = 1 << 32;
 
+/// The most hashes one `DELETE ... IN` names, under SQLite's variable limit.
+const _deleteChunk = 500;
+
 const _tables = [
   'meta',
   'docs',
@@ -866,6 +869,30 @@ final class IndexStore {
           row.message,
           row.blockLine,
         ],
+      );
+    }
+  }
+
+  /// Returns the block hash of every stored diagram parse row.
+  Set<String> diagramParseHashes() => {
+    for (final row in _db.select(
+      'SELECT DISTINCT block_hash FROM diagram_parses',
+    ))
+      row['block_hash'] as String,
+  };
+
+  /// Deletes the diagram parse rows of [blockHashes], under any parser.
+  ///
+  /// Call it inside [write].
+  void deleteDiagramParses(List<String> blockHashes) {
+    if (blockHashes.isEmpty) return;
+    _markDocsChanged();
+    for (var start = 0; start < blockHashes.length; start += _deleteChunk) {
+      final chunk = blockHashes.skip(start).take(_deleteChunk).toList();
+      final marks = List.filled(chunk.length, '?').join(', ');
+      _db.execute(
+        'DELETE FROM diagram_parses WHERE block_hash IN ($marks)',
+        chunk,
       );
     }
   }
