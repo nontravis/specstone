@@ -60,8 +60,9 @@ The Specstone project sits in [project/](project/). It holds the agent files `sp
 
 ## What the agent got
 
-Grounding took 6 tool calls: load the skill, run `specstone context today_tasks/add_task --for implement --out`, read
-the file it saved, and read the second file it saved, the references list, in three parts. The context file is
+Grounding took 4 tool calls: load the skill, run `specstone context today_tasks/add_task --for implement --out`, read
+the file it saved, and read the second file it saved, the references list, in one read by its read plan. The context
+file is
 [context/add_task.implement.md](context/add_task.implement.md): 17.7 KB, against 76.2 KB for every PRD and spec doc in
 the project.
 

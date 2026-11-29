@@ -84,9 +84,9 @@ under `auto`; targets and budgets in the briefs are example values. CI runs `spe
 
 | Example | Packs | Shows | What the agent got |
 |---|---|---|---|
-| [Todo app](examples/todo-app/): a web app with its own design system | `prd-core`, `software-tech`, `software-design-system` | the plan for one story | 17.7 KB of 76.2 KB, in 6 tool calls |
+| [Todo app](examples/todo-app/): a web app with its own design system | `prd-core`, `software-tech`, `software-design-system` | the plan for one story | 17.7 KB of 76.2 KB, in 4 tool calls |
 | [Personal branding](examples/personal-branding/): Nonthawit's brand | `prd-core`, `marketing`, `personal-branding` | one story's rules | 6.4 KB of 45.5 KB, in 4 tool calls |
-| [Marketing campaign](examples/marketing-campaign/): Specstone's own launch | `prd-core`, `marketing` | the campaign plan | 5.0 KB of 15.3 KB, in 6 tool calls |
+| [Marketing campaign](examples/marketing-campaign/): Specstone's own launch | `prd-core`, `marketing` | the campaign plan | 5.0 KB of 15.3 KB, in 8 tool calls |
 
 "What the agent got" is the size of the `specstone context` file against every PRD and spec doc in the project, and
 the tool calls a fresh agent spent to ground itself, loading the skill included. Each example README has the prompts
