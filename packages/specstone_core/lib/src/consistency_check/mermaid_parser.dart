@@ -12,8 +12,17 @@ final String mermaidParseScript = utf8.decode(
   base64Decode(mermaidParseScriptBase64),
 );
 
-/// The `sha256` hex over the bundled parser, the parse script, and patches.
-String get mermaidParserHash => mermaidParserSha256;
+/// The version of the Dart code that shapes a stored diagram parse row.
+///
+/// Bump it when `_decodeLine` in `mermaid_node_run.dart` or `_oneLined` and
+/// `oneLineMessage` in `mermaid_parse_rules.dart` change the message, diagram,
+/// or line a row holds. The index keeps its rows across a rebuild, so a row of
+/// another version must not be read as current.
+const int diagramRowFormat = 1;
+
+/// The key of the stored parse rows: the `sha256` hex over the bundled parser,
+/// the parse script, and patches, then the [diagramRowFormat].
+String get mermaidParserHash => '$mermaidParserSha256+row$diagramRowFormat';
 
 /// Returns the mermaid script with every node patch applied, so it loads in
 /// Node.

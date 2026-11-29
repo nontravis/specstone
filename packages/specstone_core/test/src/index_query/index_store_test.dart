@@ -26,6 +26,8 @@ import 'package:specstone_core/src/index_query/models/matrix_line.dart';
 import 'package:specstone_core/src/index_query/models/section_counts.dart';
 import 'package:specstone_core/src/index_query/refresh.dart';
 import 'package:specstone_core/src/rendering/docs_project.dart';
+import 'package:specstone_core/src/rendering/mermaid_script.g.dart'
+    show mermaidParserSha256;
 import 'package:specstone_core/src/rendering/render_fault.dart';
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
 import 'package:specstone_core/src/templates/merged_set.dart';
@@ -1483,9 +1485,12 @@ void main() {
     const current = DiagramParse(blockHash: 'current', parses: true);
     const stale = DiagramParse(blockHash: 'stale', parses: true);
 
-    Future<(IndexStore, Directory)> seeded() async {
-      final r = await root();
-      final store = IndexStore.open(r);
+    late IndexStore store;
+    late Directory r;
+
+    Future<void> seeded() async {
+      r = await root();
+      store = IndexStore.open(r);
       addTearDown(store.close);
       store.write(() {
         store
@@ -1494,15 +1499,14 @@ void main() {
           ..putDiagramParses([current], parserHash: mermaidParserHash)
           ..putDiagramParses([stale], parserHash: 'old-parser');
       });
-      return (store, r);
     }
 
-    bool keepsDiagram(IndexStore store) => store.diagramParsesOf({
+    bool keepsDiagram() => store.diagramParsesOf({
       'current',
     }, parserHash: mermaidParserHash).isNotEmpty;
 
     test('a rebuild for a changed doc-type stamp keeps both caches', () async {
-      final (store, _) = await seeded();
+      await seeded();
 
       store.write(
         () => store.reset(
@@ -1511,11 +1515,11 @@ void main() {
       );
 
       expect(store.loadCodeFiles().keys, [key]);
-      expect(keepsDiagram(store), isTrue);
+      expect(keepsDiagram(), isTrue);
     });
 
     test('a diagram row of another parser is deleted by a rebuild', () async {
-      final (store, _) = await seeded();
+      await seeded();
 
       store.write(() => store.reset(stamp));
 
@@ -1525,9 +1529,28 @@ void main() {
       );
     });
 
+    test('a diagram row stored under another row format is dropped, so its '
+        'block parses again', () async {
+      await seeded();
+      store.write(
+        () => store.putDiagramParses([
+          const DiagramParse(blockHash: 'old-format', parses: true),
+        ], parserHash: mermaidParserSha256),
+      );
+
+      store.write(() => store.reset(stamp));
+
+      expect(mermaidParserHash, isNot(mermaidParserSha256));
+      expect(
+        store.diagramParsesOf({'old-format'}, parserHash: mermaidParserSha256),
+        isEmpty,
+      );
+      expect(keepsDiagram(), isTrue);
+    });
+
     test('a rebuild for another binary version keeps diagrams and drops code '
         'files', () async {
-      final (store, _) = await seeded();
+      await seeded();
 
       store.write(
         () => store.reset(
@@ -1536,11 +1559,11 @@ void main() {
       );
 
       expect(store.loadCodeFiles(), isEmpty);
-      expect(keepsDiagram(store), isTrue);
+      expect(keepsDiagram(), isTrue);
     });
 
     test('a rebuild of another layout drops both caches', () async {
-      final (store, r) = await seeded();
+      await seeded();
       sqlite3.open(file(r, indexFilePath).path)
         ..execute('UPDATE meta SET layout = ${indexLayoutVersion - 1}')
         ..close();
@@ -1548,7 +1571,7 @@ void main() {
       store.write(() => store.reset(stamp));
 
       expect(store.loadCodeFiles(), isEmpty);
-      expect(keepsDiagram(store), isFalse);
+      expect(keepsDiagram(), isFalse);
     });
   });
 
