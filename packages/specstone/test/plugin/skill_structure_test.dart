@@ -1567,17 +1567,17 @@ void _cliCallsExistTests() {
     final job = (workflow['jobs'] as YamlMap)['test'] as YamlMap;
     final matrix = (job['strategy'] as YamlMap)['matrix'] as YamlMap;
     expect(
-      matrix['os'],
-      unorderedEquals(['ubuntu-latest', 'macos-latest', 'windows-latest']),
+      {
+        for (final row in matrix['include'] as YamlList)
+          if ((row as YamlMap)['suite'] == 'cli') row['os'],
+      },
+      {'ubuntu-latest', 'macos-latest', 'windows-latest'},
     );
-    expect([
-      for (final leg in matrix['leg'] as YamlList) (leg as YamlMap)['suite'],
-    ], contains('cli'));
     final cliRuns = [
       for (final step in job['steps'] as YamlList)
         if (step is YamlMap &&
             step['working-directory'] == 'packages/specstone' &&
-            '${step['if']}'.contains("matrix.leg.suite == 'cli'") &&
+            '${step['if']}'.contains("matrix.suite == 'cli'") &&
             '${step['run']}'.startsWith('dart test'))
           '${step['run']}',
     ];

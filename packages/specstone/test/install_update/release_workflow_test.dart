@@ -49,6 +49,25 @@ Set<String> _upstream(YamlMap workflow, String name) {
   };
 }
 
+const _legs = <String, int>{
+  'windows-latest core': 5,
+  'ubuntu-latest core': 3,
+  'macos-latest core': 2,
+  'windows-latest cli': 2,
+  'ubuntu-latest cli': 2,
+  'macos-latest cli': 2,
+};
+
+String? _excludeTags(String run) =>
+    RegExp(r"--exclude-tags '?([^\s']+)").firstMatch(run)?[1];
+
+List<YamlMap> _suiteTests(YamlMap job, String suite) => [
+  for (final s in _steps(job))
+    if (s.containsKey('run') &&
+        '${s['if']}'.contains("matrix.suite == '$suite'"))
+      s,
+];
+
 const _archiveNames = {
   'specstone-macos-arm64.tar.gz',
   'specstone-macos-x64.tar.gz',
@@ -65,15 +84,16 @@ void main() {
     ci = _load('ci.yaml');
   });
 
-  test('no leg of the ci test, timing, or baseline job can pass while its '
-      'tests fail', () {
-    for (final name in ['test', 'timing', 'baseline']) {
+  test('no leg of the ci test or lane jobs can pass while its tests fail', () {
+    for (final name in ['test', 'timing', 'baseline', 'timing-baseline']) {
       final job = _job(ci, name);
       expect(job.containsKey('continue-on-error'), isFalse, reason: name);
       expect(job.containsKey('if'), isFalse, reason: name);
       for (final s in _steps(job)) {
         expect(s.containsKey('continue-on-error'), isFalse, reason: '$s');
-        if (name != 'test') {
+        if (name == 'timing-baseline' && s['name'] == 'Baseline gate') {
+          expect(s['if'], r'${{ !cancelled() }}');
+        } else if (name != 'test') {
           expect(s.containsKey('if'), isFalse, reason: '$s');
         }
       }
@@ -124,79 +144,143 @@ void main() {
     }
   });
 
-  test('the ci test matrix runs the three runners', () {
+  test('the ci test matrix lists each leg per runner', () {
     final job = _job(ci, 'test');
     final matrix = (job['strategy'] as YamlMap)['matrix'] as YamlMap;
     expect(job['runs-on'], r'${{ matrix.os }}');
-    expect(matrix['os'], ['ubuntu-latest', 'macos-latest', 'windows-latest']);
-    expect(matrix.containsKey('include'), isFalse);
-    expect(matrix.containsKey('exclude'), isFalse);
+    expect(matrix.keys, ['include']);
+    final groups = <String, List<YamlMap>>{};
+    for (final row in (matrix['include'] as YamlList).cast<YamlMap>()) {
+      groups.putIfAbsent('${row['os']} ${row['suite']}', () => []).add(row);
+    }
+    expect(groups.keys, unorderedEquals(_legs.keys));
+    for (final MapEntry(:key, :value) in groups.entries) {
+      final shards = _legs[key]!;
+      expect(value.map((r) => r['shards']), everyElement(shards), reason: key);
+      expect(
+        value.map((r) => r['shard']),
+        unorderedEquals(List.generate(shards, (i) => i)),
+        reason: key,
+      );
+    }
+    final env = (ci['env'] as YamlMap?)?.keys ?? const <Object?>[];
+    expect(env, isNot(contains('CORE_SHARDS')));
+    expect(env, isNot(contains('CLI_SHARDS')));
   });
 
-  test('the ci cli suite runs one leg per CLI_SHARDS shard', () {
-    final shards = int.parse('${(ci['env'] as YamlMap)['CLI_SHARDS']}');
-    final legs =
-        (((_job(ci, 'test')['strategy'] as YamlMap)['matrix'] as YamlMap)['leg']
-                as YamlList)
-            .where((leg) => (leg as YamlMap)['suite'] == 'cli');
+  test('every test leg runs the files the shard tool prints', () {
+    final job = _job(ci, 'test');
+    expect(((job['defaults'] as YamlMap)['run'] as YamlMap)['shell'], 'bash');
+    final pick = _steps(job)
+        .singleWhere((s) => s['name'] == "Pick the shard's test files");
+    expect(pick.containsKey('working-directory'), isFalse);
     expect(
-      legs.map((leg) => (leg as YamlMap)['shard']),
-      List.generate(shards, (i) => i),
+      pick['run'],
+      r'dart run tool/test_shard.dart ${{ matrix.suite }} '
+      r'${{ matrix.shards }} ${{ matrix.shard }} '
+      r'> "$RUNNER_TEMP/shard-files.txt"',
     );
-    final steps = _steps(_job(ci, 'test'));
-    final cliSteps = steps.where(
-      (s) => '${s['if']}'.contains("matrix.leg.suite == 'cli'"),
-    );
-    final cliTests = cliSteps.where((s) => s.containsKey('run')).toList();
-    expect(cliTests, hasLength(3));
-    for (final s in cliTests) {
-      final run = '${s['run']}';
-      expect(run, contains(r'--total-shards=${{ env.CLI_SHARDS }}'));
-      expect(run, contains(r'--shard-index=${{ matrix.leg.shard }}'));
+    const excludes = {
+      'ubuntu-latest cli': 'timing,baseline',
+      'macos-latest cli': 'timing,baseline',
+      'windows-latest cli': 'timing,ps1,baseline',
+    };
+    for (final suite in ['core', 'cli']) {
+      final tests = _suiteTests(job, suite);
+      expect(tests, hasLength(3), reason: suite);
+      for (final os in ['ubuntu-latest', 'macos-latest', 'windows-latest']) {
+        final key = '$os $suite';
+        final step = tests.singleWhere(
+          (s) =>
+              '${s['if']}' ==
+              "matrix.suite == '$suite' && "
+                  "matrix.os == '$os'",
+          orElse: () => fail('no single $key test step'),
+        );
+        final run = '${step['run']}';
+        if (os == 'windows-latest') {
+          expect(step['shell'], 'pwsh', reason: key);
+          if (suite == 'cli') {
+            expect(run, contains("--exclude-tags 'timing,ps1,baseline'"));
+          }
+          expect(
+            run,
+            endsWith(r'@(Get-Content "$env:RUNNER_TEMP/shard-files.txt")'),
+            reason: key,
+          );
+        } else {
+          expect(step.containsKey('shell'), isFalse, reason: key);
+          expect(
+            run,
+            endsWith(r'$(cat "$RUNNER_TEMP/shard-files.txt")'),
+            reason: key,
+          );
+        }
+        expect(run, isNot(contains('--shard-by-suite')), reason: key);
+        expect(run, isNot(contains('--total-shards')), reason: key);
+        if (suite == 'core') expect(run, contains('--concurrency=4'));
+        final exclude = _excludeTags(run);
+        expect(exclude, excludes[key], reason: key);
+      }
     }
-    final upload = cliSteps.singleWhere(
-      (s) => '${s['uses']}'.startsWith('actions/upload-'),
-    );
-    expect(
-      '${(upload['with'] as YamlMap)['name']}',
-      contains('matrix.leg.shard'),
-    );
+    final coverage = {
+      'core': 'dart run coverage:test_with_coverage',
+      'cli': '--coverage-path=coverage/lcov.info',
+    };
+    for (final MapEntry(:key, :value) in coverage.entries) {
+      final ubuntu = _suiteTests(job, key).singleWhere(
+        (s) => '${s['if']}'.contains("matrix.os == 'ubuntu-latest'"),
+      );
+      expect('${ubuntu['run']}', contains(value), reason: key);
+    }
   });
 
-  // D18
-  test('the ci core suite runs one leg per CORE_SHARDS shard', () {
-    final shards = int.parse('${(ci['env'] as YamlMap)['CORE_SHARDS']}');
-    final legs =
-        (((_job(ci, 'test')['strategy'] as YamlMap)['matrix'] as YamlMap)['leg']
-                as YamlList)
-            .where((leg) => (leg as YamlMap)['suite'] == 'core');
-    expect(
-      legs.map((leg) => (leg as YamlMap)['shard']),
-      List.generate(shards, (i) => i),
-    );
-    final coreSteps = _steps(_job(ci, 'test'))
-        .where((s) => '${s['if']}'.contains("matrix.leg.suite == 'core'"));
-    final coreTests = coreSteps.where((s) => s.containsKey('run')).toList();
-    expect(coreTests, hasLength(2));
-    for (final s in coreTests) {
-      final run = '${s['run']}';
-      expect(run, contains(r'--total-shards=${{ env.CORE_SHARDS }}'));
-      expect(run, contains(r'--shard-index=${{ matrix.leg.shard }}'));
+  test('the Windows test legs keep a JSON report for the timing refresh', () {
+    final job = _job(ci, 'test');
+    for (final suite in ['core', 'cli']) {
+      final windows = _suiteTests(
+        job,
+        suite,
+      ).singleWhere((s) => '${s['if']}'.contains("'windows-latest'"));
+      expect(
+        '${windows['run']}',
+        contains('--file-reporter json:test-results.json'),
+        reason: suite,
+      );
     }
-    final upload = coreSteps.singleWhere(
-      (s) => '${s['uses']}'.startsWith('actions/upload-'),
+    final upload = _steps(job).singleWhere(
+      (s) =>
+          '${s['uses']}'.startsWith('actions/upload-') &&
+          s['if'] == r"${{ !cancelled() && matrix.os == 'windows-latest' }}",
     );
-    final name = '${(upload['with'] as YamlMap)['name']}';
+    expect(
+      (upload['with'] as YamlMap)['name'],
+      r'test-results-windows-latest-${{ matrix.suite }}-${{ matrix.shard }}',
+    );
+    final refresh = File('${repoRoot().path}/tool/refresh_test_timings.dart')
+        .readAsStringSync();
+    expect(refresh, contains('test-results-windows-latest-*'));
+  });
+
+  test('the coverage uploads name their shard', () {
+    final uploads = _steps(_job(ci, 'test'))
+        .where((s) => '${s['uses']}'.startsWith('actions/upload-'));
+    final cli = uploads.singleWhere(
+      (s) => '${(s['with'] as YamlMap)['name']}'.startsWith('coverage-'),
+    );
+    expect('${(cli['with'] as YamlMap)['name']}', contains('matrix.shard'));
+    final core = uploads.singleWhere(
+      (s) => '${(s['with'] as YamlMap)['name']}'.startsWith('core-coverage-'),
+    );
+    final name = '${(core['with'] as YamlMap)['name']}';
     expect(name, startsWith('core-coverage-shard-'));
-    expect(name, contains('matrix.leg.shard'));
-    expect(
-      '${(upload['with'] as YamlMap)['path']}',
-      endsWith('/coverage.json'),
-    );
+    expect(name, contains('matrix.shard'));
+    expect('${(core['with'] as YamlMap)['path']}', endsWith('/coverage.json'));
   });
 
   // D18
-  test('the core-coverage job merges every core shard against the floor', () {
+  test('the core-coverage job merges every ubuntu core shard against the '
+      'floor', () {
     final job = _job(ci, 'core-coverage');
     expect(job['needs'], 'test');
     final download = _steps(job)
@@ -206,44 +290,66 @@ void main() {
     final countLine = check
         .split('\n')
         .singleWhere((line) => line.contains('coverage.json'));
-    expect(countLine, contains(r'-eq ${{ env.CORE_SHARDS }}'));
+    expect(countLine, endsWith('-eq ${_legs['ubuntu-latest core']}'));
     expect(check, contains('--fail-under=80'));
   });
 
-  test('the timing gate runs in its own job on the three runners', () {
-    final timing = _job(ci, 'timing');
-    final matrix = (timing['strategy'] as YamlMap)['matrix'] as YamlMap;
-    expect(matrix['os'], ['ubuntu-latest', 'macos-latest', 'windows-latest']);
-    final timingRuns = _steps(timing).map((s) => '${s['run'] ?? ''}');
-    expect(timingRuns.where((r) => r.contains('--tags timing')), [
+  test('the timing and baseline gates each run on the three runners', () {
+    for (final (name, step, command) in [
+      (
+        'timing',
+        'Timing gate',
+        'dart test --tags timing '
+            'test/nfr_timing_test.dart',
+      ),
+      (
+        'baseline',
+        'Baseline gate',
+        'dart test --tags baseline '
+            'test/baseline_write_waits_test.dart',
+      ),
+    ]) {
+      final job = _job(ci, name);
+      expect(job['runs-on'], 'windows-latest', reason: name);
+      expect(job.containsKey('strategy'), isFalse, reason: name);
+      expect(job['timeout-minutes'], 20, reason: name);
+      expect(_run(job, step), command, reason: name);
+      expect(
+        _steps(job)
+            .map((s) => '${s['run'] ?? ''}')
+            .where((r) => r.contains('--tags')),
+        [command],
+        reason: name,
+      );
+    }
+    final lanes = _job(ci, 'timing-baseline');
+    final strategy = lanes['strategy'] as YamlMap;
+    expect((strategy['matrix'] as YamlMap)['os'], [
+      'ubuntu-latest',
+      'macos-latest',
+    ]);
+    expect(strategy['fail-fast'], isFalse);
+    expect(lanes['runs-on'], r'${{ matrix.os }}');
+    expect(lanes['timeout-minutes'], 20);
+    final gates = _steps(lanes)
+        .where((s) => ['Timing gate', 'Baseline gate'].contains(s['name']));
+    expect(gates.map((s) => s['name']), ['Timing gate', 'Baseline gate']);
+    expect(gates.map((s) => s['run']), [
       'dart test --tags timing test/nfr_timing_test.dart',
+      'dart test --tags baseline test/baseline_write_waits_test.dart',
     ]);
     for (final s in _steps(_job(ci, 'test'))) {
       expect('${s['run'] ?? ''}', isNot(contains('--tags timing')));
     }
-  });
-
-  test('the baseline gate runs in its own job on the three runners', () {
-    final baseline = _job(ci, 'baseline');
-    expect((baseline['strategy'] as YamlMap)['fail-fast'], isFalse);
-    expect(baseline['timeout-minutes'], 20);
-    final matrix = (baseline['strategy'] as YamlMap)['matrix'] as YamlMap;
-    expect(matrix['os'], ['ubuntu-latest', 'macos-latest', 'windows-latest']);
-    expect(
-      _steps(baseline)
-          .map((s) => '${s['run'] ?? ''}')
-          .where((r) => r.contains('--tags baseline')),
-      ['dart test --tags baseline test/baseline_write_waits_test.dart'],
-    );
     final cliRuns = [
       for (final s in _steps(_job(ci, 'test')))
         if (s['working-directory'] == 'packages/specstone') '${s['run']}',
     ];
     expect(cliRuns, isNotEmpty);
     for (final run in cliRuns) {
-      final match = RegExp(r'--exclude-tags (\S+)').firstMatch(run);
-      expect(match, isNotNull, reason: run);
-      expect(match![1]!.split(','), contains('baseline'), reason: run);
+      final exclude = _excludeTags(run);
+      expect(exclude, isNotNull, reason: run);
+      expect(exclude!.split(','), contains('baseline'), reason: run);
     }
   });
 
