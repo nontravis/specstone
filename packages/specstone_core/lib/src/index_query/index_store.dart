@@ -883,10 +883,8 @@ final class IndexStore {
 
   /// Deletes the diagram parse rows of [blockHashes], under any parser.
   ///
-  /// Call it inside [write].
+  /// Call it inside [write] or [writeCodeFacts]; it marks no doc changed.
   void deleteDiagramParses(List<String> blockHashes) {
-    if (blockHashes.isEmpty) return;
-    _markDocsChanged();
     for (var start = 0; start < blockHashes.length; start += _deleteChunk) {
       final chunk = blockHashes.skip(start).take(_deleteChunk).toList();
       final marks = List.filled(chunk.length, '?').join(', ');

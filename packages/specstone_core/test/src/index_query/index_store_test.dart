@@ -1548,6 +1548,28 @@ void main() {
       expect(keepsDiagram(), isTrue);
     });
 
+    test(
+      'deleting diagram rows through writeCodeFacts moves no generation',
+      () async {
+        await seeded();
+        int generation() {
+          final db = sqlite3.open(file(r, indexFilePath).path);
+          try {
+            return db.select('SELECT generation FROM meta').single['generation']
+                as int;
+          } finally {
+            db.close();
+          }
+        }
+
+        final before = generation();
+        store.writeCodeFacts(() => store.deleteDiagramParses(['current']));
+
+        expect(keepsDiagram(), isFalse);
+        expect(generation(), before);
+      },
+    );
+
     test('a rebuild for another binary version keeps diagrams and drops code '
         'files', () async {
       await seeded();

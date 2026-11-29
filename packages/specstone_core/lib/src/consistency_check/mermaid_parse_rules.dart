@@ -168,8 +168,8 @@ _FreshParse _storedFresh(ReadSession session, NodeParseOutcome outcome) {
 /// Deletes the stored parse rows of blocks no indexed doc holds.
 ///
 /// Only a run over the whole project may call it: a run on one doc sees that
-/// doc's blocks alone. It takes the write lock only when a row goes, and an
-/// Index that refuses the write keeps the rows.
+/// doc's blocks alone. It writes as the code file cache does: only when a row
+/// goes, with no doc generation moved, and a busy Index keeps the rows.
 void pruneMermaidParses(ReadSession session, CheckContext context) {
   final held = {
     for (final doc in context.index.docs)
@@ -178,7 +178,10 @@ void pruneMermaidParses(ReadSession session, CheckContext context) {
   final gone = [...session.store.diagramParseHashes().difference(held)];
   if (gone.isEmpty) return;
   try {
-    session.writeIndex((store) => store.deleteDiagramParses(gone));
+    session.writeIndex(
+      (store) => store.deleteDiagramParses(gone),
+      codeFactsOnly: true,
+    );
   } on IndexFault {
     return;
   }
