@@ -41,15 +41,15 @@ exit status:
 
 1. **0:** stdout is the index: per saved file a `==> bundle: … · <path> <==` header, the read-first one followed by
    its read plan line, then one line per doc with its line range and, within 200 lines and 8 KiB, its sections' first
-   lines. A refs header takes its read plan line in `implement` and `design`, none in `review`. Read the files with the host's read; they are the
-   task's docs: open no doc file, and they win over a plan's wording.
+   lines. A refs header takes its read plan line in `implement` and `design`, none in `review`. Read the files with
+   the host's file read; they are the task's docs: open no doc file, and they win over a plan's wording.
    - **Read plan:** in `implement`, `design`, and `review`, read the read-first file whole: every range the plan
      line names, in order, each read passing the range's first and last line, before the task's first other action.
      A range larger than one host read goes in consecutive parts to its end. Skip none; a `review` check then greps
      its refs file once. A read-first size warning stops no read: ask nothing, go on.
    - **Refs file:** in `implement` and `design`, read each range of the refs read plan holding a part the task
-     needs, whole, by first and last line, never one read per part, as the read plan above. Find parts in `implement` by the
-     refs head, in `design` by the stdout index. In `implement`, a refs header showing ` · <n> moved` adds a read of
+     needs, whole, by first and last line, never one read per part, as above. Find parts in `implement` by the refs
+     head, in `design` by the stdout index. In `implement`, a refs header showing ` · <n> moved` adds a read of
      the refs head after the read plan. A ` · moved` refs part is a task doc: read its range before acting on a fact
      it holds. None is a doc read. In `query`, read the parts of its one file.
    - Once the index lists docs only, search the files for a section's `## ` header.
