@@ -90,6 +90,20 @@ AI agent เขียนโค้ดได้เร็ว แต่ถ้าแ�
 "agent ได้อะไร" คือขนาดไฟล์ที่ `specstone context` ส่งให้ เทียบกับเอกสาร PRD และ spec ทั้งหมดในโปรเจกต์ และจำนวน
 tool call ที่ agent ตัวใหม่ใช้จนพร้อมเริ่มงาน โดยนับการโหลด skill ด้วย README ของแต่ละตัวอย่างมี prompt และรายละเอียดเต็ม
 
+## การตั้งค่า
+
+ตั้งค่าใน `.specstone/config.yaml` ยกเว้น environment variable ทุกค่าเป็นทางเลือก เว้นแต่ตารางระบุไว้
+
+| ค่า | ตั้งที่ | ค่าเริ่มต้น | ทำอะไร |
+|---|---|---|---|
+| `SPECSTONE_APPROVE_MODE` | environment variable | `ask` | `auto` ให้ `specstone approve --auto` อนุมัติ draft ที่ผ่านทุกการทดสอบ clean-draft ส่วน `ask` หรือค่าอื่นใด คำสั่งนั้นจะไม่อนุมัติอะไรและส่งทุก draft ให้คุณ |
+| `packs:` | config | ต้องมี `prd-core` | จับคู่แต่ละ pack ที่โปรเจกต์ใช้กับเวอร์ชันที่ปักไว้ในรูป `MAJOR.MINOR.PATCH` pack ที่ไม่ได้ระบุจะไม่ถูกโหลด |
+| `code_root:` หรือ `targets:` | config | `code_root: .` | โฟลเดอร์ (เทียบกับ root ของโปรเจกต์) ที่ pointer ของโค้ดใช้เป็นฐาน `targets:` ให้แต่ละ target มี `code_root:` ของตัวเอง ใช้แทน `code_root:` ไม่ใช้คู่กัน |
+| `verification_coverage:` | config | ปิด | `fr` (หรือ `true`) หรือ `edge_case` เปิดการตรวจ Verification matrix ต้องมีประเภทเอกสารที่มี section `verification_matrix` |
+| `number_label_prefixes:` | config | ไม่มี | prefix เลขป้ายของโปรเจกต์เอง เช่น `[FO-, CO-]` ให้ `check` หาจุดที่อ้างด้วยป้ายแทนลิงก์ |
+| `cleanup.*` | config | 24 ชั่วโมง, 256 MB, 7 วัน | `bundles_max_age_hours` และ `bundles_max_mb` จำกัด bundle ที่บันทึกไว้ ส่วน `reports_max_age_days` จำกัด report ที่บันทึกไว้ แต่ละค่าเป็นจำนวนเต็มบวก |
+| `check.mermaid_parse_timeout_seconds` | config | `10` | จำนวนวินาทีที่ Node หนึ่งรอบใช้ parse diagram Mermaid ได้ เกินแล้ว `check` รายงาน `diagram_parse_timed_out` ที่ทุก block ที่ยังไม่ได้คำตอบ |
+
 ## แนวคิดหลัก
 
 <img src="assets/a-layers.png" alt="คน skill CLI และ core อยู่เหนือเอกสาร PRD และ spec ซึ่ง pack เป็นตัวกำหนดรูปแบบ" width="100%">

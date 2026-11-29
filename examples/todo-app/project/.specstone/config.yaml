@@ -7,4 +7,4 @@ agent_file_groups:
   - shared
   - codex_agents
   - cursor_agents
-agent_files_version: 2.1.0
+agent_files_version: 2.3.0-dev.1

@@ -464,6 +464,20 @@ bool _hasReadPlan(ContextAnswer answer) => switch (answer.json['for']) {
   _ => false,
 };
 
+/// Whether [answer] gives its refs file a read plan: `implement` and `design`
+/// do; `review`, `query`, and an answer with no mode do not.
+bool _hasRefsPlan(ContextAnswer answer) =>
+    answer.json['for'] == BundleMode.implement.wire ||
+    answer.json['for'] == BundleMode.design.wire;
+
+/// Returns the refs file's plan line with its line feed, empty when [answer]
+/// has no refs file or [_hasRefsPlan] is false.
+String _refsPlanLine(ContextAnswer answer) => switch (answer.refs) {
+  final refs? when _hasRefsPlan(answer) =>
+    '${_readPlanLine(readPlanOf(refs))}\n',
+  _ => '',
+};
+
 /// Whether [answer] is a review's two files.
 bool _isReview(ContextAnswer answer) =>
     answer.json['for'] == BundleMode.review.wire;
@@ -510,14 +524,16 @@ List<String> _readFirstOverBudgetWarnings(ContextAnswer answer) {
 /// range in that file. The read-first header is followed by the read plan line
 /// of an `implement`, `design`, or `review` answer, and the index ends with
 /// both lines again. An `implement` answer prints the refs file's header line
-/// alone, its index heading the refs file. Each line lists its sections' first
-/// lines while the counted index stays within 200 lines and 8 KiB, header
-/// lines, the read plan line, and the code target line counted with it, both
-/// files' for `design` and the read-first file's for `implement` and `review`;
-/// past either bound no line lists a section, and every doc still prints. A
-/// `review` answer prints its refs file's header line alone, as `implement`
-/// does. A given [withSections] replaces that bound, for a writer that counts
-/// several indexes together.
+/// and its read plan line, its index heading the refs file; a `design` answer
+/// prints the refs read plan line right after the refs header, before its
+/// index lines. Each line lists its sections' first lines while the counted
+/// index stays within 200 lines and 8 KiB, header lines, the read plan lines,
+/// and the code target line counted with it, both files' for `design`, and
+/// for `implement` the read-first file's with the refs read plan line;
+/// `review` counts the read-first file's alone. Past either bound no line
+/// lists a section, and every doc still prints. A `review` answer prints its
+/// refs file's header line alone, with no plan line. A given [withSections]
+/// replaces that bound, for a writer that counts several indexes together.
 String bundleIndex(
   ContextAnswer answer,
   String shownPath, {
@@ -557,7 +573,8 @@ bool fitsIndexBound(String counted) =>
     utf8.encode(counted).length <= _indexByteCap;
 
 /// Returns the index of [answer]'s files; [forCap] leaves out the header of a
-/// refs file that prints its header alone, as the bound counts it.
+/// refs file that prints its header and plan line alone, as the bound counts
+/// it: the plan line counts, the header does not.
 String _indexText(
   ContextAnswer answer,
   String shownPath, {
@@ -583,10 +600,11 @@ String _indexText(
           saved.file,
           saved.path,
           withSections: withSections,
-          plan: i == 0 ? planLine : '',
+          plan: i == 0 ? planLine : _refsPlanLine(answer),
         )
-      else if (!forCap)
-        _fileHeader(saved.file, saved.path, countsMoved: true),
+      else
+        (forCap ? '' : _fileHeader(saved.file, saved.path, countsMoved: true)) +
+            _refsPlanLine(answer),
     ending,
   ].join();
 }
@@ -598,7 +616,8 @@ String _indexText(
 /// The object describes the read-first file; an `implement` or `design` answer
 /// adds its `reads`, one `[first, last]` pair per read range. A split answer
 /// adds a `refs` object of the same shape, `{out, tokens, lines, docs}`, for
-/// the file saved at [refsPath]. A design answer also lists its feature pattern
+/// the file saved at [refsPath]; an `implement` or `design` one adds the refs
+/// file's own `reads` last. A design answer also lists its feature pattern
 /// parts under `featurePatterns`, as `{id, doc, lines}`; `docs` lists no part
 /// but an appended one or an ancestor spec piece, whose entry has
 /// `cited: false` and `cites: true` when inbound. A review answer's `docs` each
@@ -620,11 +639,7 @@ Map<String, Object> bundleIndexJson(
       codeTarget: answer.codeTarget,
       withKinds: isReview,
     ),
-    if (_hasReadPlan(answer))
-      'reads': [
-        for (final range in readPlanOf(readFirst.file).ranges)
-          [range.first, range.last],
-      ],
+    if (_hasReadPlan(answer)) 'reads': _readsJson(readFirst.file),
     if (answer.json['for'] == BundleMode.design.wire)
       'featurePatterns': [
         for (final entry in answer.entries)
@@ -638,9 +653,17 @@ Map<String, Object> bundleIndexJson(
     for (final file in refs)
       'refs': isReview
           ? _headerJson(file.file, file.path)
-          : _fileJson(file.file, file.path),
+          : {
+              ..._fileJson(file.file, file.path),
+              if (_hasRefsPlan(answer)) 'reads': _readsJson(file.file),
+            },
   };
 }
+
+/// Returns [file]'s read plan as one `[first, last]` pair per range.
+List<List<int>> _readsJson(BundleText file) => [
+  for (final range in readPlanOf(file).ranges) [range.first, range.last],
+];
 
 /// Returns each file [answer] saves, the read-first file first, with its
 /// path; the refs file's is [refsPath], which a split answer needs.

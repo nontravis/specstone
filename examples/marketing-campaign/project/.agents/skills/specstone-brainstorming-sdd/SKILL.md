@@ -75,7 +75,7 @@ exists. Show the Owner each reply's `Report:` line, then its relay block word fo
    `change note:` path. One group (no `==> group` line): one writer, no `docs`. Two or more: one fresh writer per
    group, one at a time, `docs:` its group's `targets:` line; then one cross-group writer, `group reports:` each group
    writer's report, `docs:` each doc their `Elsewhere:` lines name. Only the first writer takes `bundles:`, its
-   group's files and read plan line, while no doc write ran since.
+   group's files and each read plan line, while no doc write ran since.
 2. Run the writers' `Delete:`, `Move:`, and `Rename:` lines by `references/rounds.md` section 1.
 3. Dispatch one fresh `specstone-sdd-auditor`, `job: builder-check`, with the change note's path, the drafts list, and
    each writer's report.

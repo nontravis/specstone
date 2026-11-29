@@ -29,6 +29,6 @@ specstone structure <doc> …
 
 It never refuses `argument_missing`, and it is also the project gate: on 78 with `project_not_found`, stop as
 `../SKILL.md` gives. Pick from its map each doc the change reaches, then name them all in the one `context` call
-above. The `structure` call counts toward the call bound; a plan task runs none.
+above. `../SKILL.md` gives how it counts; a plan task runs none.
 
-Then read the files that call saves by its read plan and the refs head and moved parts, as `../SKILL.md` gives.
+Then read the files that call saves by their read plans, as `../SKILL.md` gives.

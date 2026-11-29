@@ -41,7 +41,7 @@ touches, the trade-off behind each choice, and its test.
   name your own there (Output Format). Each group planner and the merge planner take their own.
 - **`group`, `bundles`, `check`, `part`** (a group planner, required together): `group: <k> of <n>`, its group's
   number; `bundles:`, its group's entry of the grouping pass's `Groups:` block, its `targets:` line, its two files,
-  and its read plan line; `check:`, that pass's `Check:` file; `part:`,
+  and each read plan line; `check:`, that pass's `Check:` file; `part:`,
   `<folder>/reports/plan-engineer.part.<XXXXXX>.md`, the file its group's tasks go to (Workflow step 8).
 - **`parts`** (the merge planner, required): each group planner's part file with its report (Workflow step 8).
 - **Missing `targets`** and no change note: write the report with the gap under `Open questions:`, and stop.
@@ -92,7 +92,7 @@ adds `--target <code target>`, and the plan holds that target's tasks alone. Wit
    nothing before it, neither `.specstone/` nor the binary.
    - **0, one work group** (no `==> group` line): the saved files are the docs, as they stand: read them per the
      `specstone-read-sdd` skill, the read-first file whole by the read plan line the call printed, every range in
-     order, and the refs file by line range, finding a fact in them by the host's text search before any `get`.
+     order, and the refs file by each read plan range holding a part the task needs, finding a fact in them by the host's text search before any `get`.
    - **0, two or more work groups** (one `==> group <k> of <n>: …` line per group): run a grouping pass. In it, read
      no group file, run step 3's one `check`, then write the report with `Plan:` reading `none (groups)` and the
      `Groups:` block (Output Format), and write no plan. The group planners and the merge planner plan the groups.
@@ -297,6 +297,7 @@ Groups:
   <read-first file path, as its header printed it>
   <read plan line, as printed>
   <refs file path, as its header printed it>
+  <refs read plan line, as printed>
 Check: <the check file of Workflow step 3>
 ```
 
@@ -310,7 +311,7 @@ Check: <the check file of Workflow step 3>
 - **`Plan:`**: `none` when no target and no `(decided)` decision gets a task, and from a group planner, whose tasks
   are in its `part:` file; `none (groups)` after a grouping pass, with the `Groups:` block and the `Check:` line.
 - **`Groups:`**: one entry per group the Ground call printed: its number, its `targets:` line, each saved file's path
-  as its header printed it, and the read-first file's read plan line, as printed.
+  as its header printed it, and each saved file's read plan line, as printed.
 - **`Checked folders:`**: a line of a group planner's part file (Workflow step 8), never in the relay block or the
   report file.
 - **Findings**: each name no Ground bundle printed, each file or symbol not found, a CLI error with its target, and

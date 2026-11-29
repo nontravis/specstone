@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:specstone_core/src/plan_hash.dart';
 import 'package:specstone_core/src/portable_path.dart';
 import 'package:specstone_core/src/release_version.dart';
+import 'package:specstone_core/src/templates/check_settings.dart';
 import 'package:specstone_core/src/templates/cleanup_bounds.dart';
 import 'package:specstone_core/src/templates/code_target.dart';
 import 'package:specstone_core/src/templates/models/matrix_mode.dart';
@@ -140,7 +141,8 @@ RootMatch? matchProjectRoot(Directory start) => matchRootUpward(
 /// The project config: the pack version each pack is pinned to, the code
 /// targets code paths are written from, the repository tops already offered
 /// agent files, the Version stamp of the run that wrote them, the Verification
-/// matrix mode, and the bounds that keep the saved bundles and reports small.
+/// matrix mode, the bounds that keep the saved bundles and reports small, and
+/// the settings of `check`.
 final class ProjectConfig {
   new _({
     required this.pins,
@@ -152,6 +154,7 @@ final class ProjectConfig {
     required this.numberLabelPrefixes,
     required this.matrixMode,
     required this.cleanup,
+    required this.check,
   });
 
   /// Reads `.specstone/config.yaml` under the project [root].
@@ -160,9 +163,9 @@ final class ProjectConfig {
   /// no byte is read through it, then `unknown_key` for a key other than
   /// `packs`, `code_root`, `targets`, `agent_file_roots`,
   /// `agent_files_version`, `agent_file_groups`, `number_label_prefixes`,
-  /// `verification_coverage`, and `cleanup`, a `packs`
-  /// key that is not kebab-case, or a `cleanup` key other than its three
-  /// bounds,
+  /// `verification_coverage`, `cleanup`, and `check`, a `packs`
+  /// key that is not kebab-case, a `cleanup` key other than its three
+  /// bounds, or a `check` key other than its one budget,
   /// `missing_key` when `packs` is absent, `pack_version_invalid` for a bad
   /// pin, `prd_core_missing` when `packs` pins no `prd-core`, and
   /// `unknown_value` for a `code_root` that is not a string, is empty, is
@@ -172,8 +175,9 @@ final class ProjectConfig {
   /// `number_label_prefixes` that is no list of capital letters and `-`, for a
   /// `verification_coverage` outside `false`, `true`, `fr`, and `edge_case`,
   /// for a `cleanup` that is not a map or holds a bound that is not a positive
-  /// integer, and for a `targets` that is empty, sits beside `code_root:`, or
-  /// holds two targets on one code folder.
+  /// integer, for a `check` that is not a map or holds a budget that is not a
+  /// positive integer, and for a `targets` that is empty, sits beside
+  /// `code_root:`, or holds two targets on one code folder.
   ///
   /// A `packs` key is checked before its pin parses, so the first fault in file
   /// order wins, and before any pack file is opened.
@@ -196,6 +200,7 @@ final class ProjectConfig {
         _numberLabelPrefixesKey,
         verificationCoverageKey,
         cleanupKey,
+        checkKey,
       },
       file: projectConfigPath,
       format: 'config',
@@ -237,6 +242,7 @@ final class ProjectConfig {
       numberLabelPrefixes: _readNumberLabelPrefixes(map),
       matrixMode: _readMatrixMode(map),
       cleanup: CleanupBounds.fromConfig(map, file: projectConfigPath),
+      check: CheckSettings.fromConfig(map, file: projectConfigPath),
     );
   }
 
@@ -287,6 +293,9 @@ final class ProjectConfig {
   /// The bounds the prune commands keep `bundles/` and `reports/` within; each
   /// default when the config has no `cleanup`.
   final CleanupBounds cleanup;
+
+  /// The settings of `check:`; each default when the config has no `check`.
+  final CheckSettings check;
 
   /// The config path, relative to the project root.
   String get file => projectConfigPath;

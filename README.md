@@ -92,6 +92,21 @@ under `auto`; targets and budgets in the briefs are example values. CI runs `spe
 the tool calls a fresh agent spent to ground itself, loading the skill included. Each example README has the prompts
 and the full count.
 
+## Configuration
+
+Set these in `.specstone/config.yaml`, except the environment variable. Every setting is optional unless the table says
+otherwise.
+
+| Setting | Where | Default | What it does |
+|---|---|---|---|
+| `SPECSTONE_APPROVE_MODE` | environment variable | `ask` | `auto` lets `specstone approve --auto` approve the drafts that pass every clean-draft test. Under `ask`, or any other value, that command approves nothing and hands every draft to you. |
+| `packs:` | config | `prd-core` required | Maps each pack the project uses to its pinned version, `MAJOR.MINOR.PATCH`. A pack not listed is not loaded. |
+| `code_root:` or `targets:` | config | `code_root: .` | The folder, relative to the project root, that code pointers resolve from. `targets:` gives each named target its own `code_root:`; use it in place of `code_root:`, never beside it. |
+| `verification_coverage:` | config | off | `fr` (or `true`) or `edge_case` turns on the Verification matrix checks. It needs a doc type with a `verification_matrix` section. |
+| `number_label_prefixes:` | config | none | Your own number label prefixes, such as `[FO-, CO-]`, for `check` to find cited in place of a link. |
+| `cleanup.*` | config | 24 hours, 256 MB, 7 days | `bundles_max_age_hours` and `bundles_max_mb` bound the saved bundles; `reports_max_age_days` bounds the saved reports. Each takes a positive integer. |
+| `check.mermaid_parse_timeout_seconds` | config | `10` | Seconds one Node run may take to parse Mermaid diagrams. Past it, `check` reports `diagram_parse_timed_out` on each block left unanswered. |
+
 ## Concepts
 
 <img src="readme/assets/a-layers.png" alt="People, skills, the CLI, and the core sit above the PRD and spec docs, which a pack shapes." width="100%">

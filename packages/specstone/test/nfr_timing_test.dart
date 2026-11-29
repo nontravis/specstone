@@ -378,6 +378,7 @@ void main() {
     final out = first.stdout.toString();
     for (final kind in const [
       'diagram_parse_failed',
+      'diagram_parse_timed_out',
       'implements_path_unresolved',
       'implements_symbol_unresolved',
       'implements_missing',

@@ -579,6 +579,93 @@ void main() {
       }
     });
 
+    group('check settings', () {
+      Future<Directory> withCheck(String lines) =>
+          _withConfig('${lines}packs:\n  prd-core: 1.0.0\n');
+
+      for (final (name, lines) in [
+        ('an absent map', ''),
+        ('a bare key', 'check:\n'),
+        ('an absent budget key', 'check: {}\n'),
+        ('a null budget', 'check:\n  mermaid_parse_timeout_seconds:\n'),
+      ]) {
+        test('$name reads no budget', () async {
+          final root = await withCheck(lines);
+
+          expect(ProjectConfig.read(root).check.mermaidParseTimeout, isNull);
+        });
+      }
+
+      test('a set budget reads back as given', () async {
+        final root = await withCheck(
+          'check:\n  mermaid_parse_timeout_seconds: 25\n',
+        );
+
+        expect(
+          ProjectConfig.read(root).check.mermaidParseTimeout,
+          const Duration(seconds: 25),
+        );
+      });
+
+      for (final (name, line) in [
+        ('a scalar', 'check: 7'),
+        ('a list', 'check: [7]'),
+      ]) {
+        test('$name is unknown_value for check', () async {
+          final root = await withCheck('$line\n');
+
+          expect(
+            () => ProjectConfig.read(root),
+            throwsA(
+              _fault(
+                FaultCode.unknownValue,
+                key: 'check',
+              ).having((f) => f.code.exitStatus, 'exitStatus', 78),
+            ),
+          );
+        });
+      }
+
+      test('an extra inner key is unknown_key at check.<key>', () async {
+        final root = await withCheck('check:\n  tmp_days: 3\n');
+
+        expect(
+          () => ProjectConfig.read(root),
+          throwsA(_fault(FaultCode.unknownKey, key: 'check.tmp_days')),
+        );
+      });
+
+      for (final value in ['0', '-1', "'10'", '1.5', '[10]', 'true']) {
+        test('mermaid_parse_timeout_seconds: $value is unknown_value at '
+            'check.mermaid_parse_timeout_seconds', () async {
+          final root = await withCheck(
+            'check:\n  mermaid_parse_timeout_seconds: $value\n',
+          );
+
+          expect(
+            () => ProjectConfig.read(root),
+            throwsA(
+              _fault(
+                FaultCode.unknownValue,
+                key: 'check.mermaid_parse_timeout_seconds',
+              ).having((f) => f.code.exitStatus, 'exitStatus', 78),
+            ),
+          );
+        });
+      }
+
+      test('a budget past int range reads as the largest that fits', () async {
+        final root = await withCheck(
+          'check:\n  mermaid_parse_timeout_seconds: 99999999999999999999\n',
+        );
+
+        final budget = ProjectConfig.read(root).check.mermaidParseTimeout;
+
+        expect(budget, greaterThan(const Duration(days: 365)));
+        expect(() => budget! + const Duration(seconds: 1), returnsNormally);
+      });
+    });
+
     group('targets', () {
       test('two '
           'targets read in file order, each with its own code root', () async {

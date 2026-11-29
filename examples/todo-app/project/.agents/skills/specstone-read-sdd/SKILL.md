@@ -41,17 +41,17 @@ exit status:
 
 1. **0:** stdout is the index: per saved file a `==> bundle: … · <path> <==` header, the read-first one followed by
    its read plan line, then one line per doc with its line range and, within 200 lines and 8 KiB, its sections' first
-   lines. In `implement` and `review` the refs file prints its header alone. Read them with the host's file read; they are the
+   lines. A refs header takes its read plan line in `implement` and `design`, none in `review`. Read the files with the host's read; they are the
    task's docs: open no doc file, and they win over a plan's wording.
    - **Read plan:** in `implement`, `design`, and `review`, read the read-first file whole: every range the plan
      line names, in order, each read passing the range's first and last line, before the task's first other action.
      A range larger than one host read goes in consecutive parts to its end. Skip none; a `review` check then greps
      its refs file once. A read-first size warning stops no read: ask nothing, go on.
-   - **Refs file:** open parts by line range, found in `implement` by the refs file's head, in `design` by the stdout
-     index. In `implement`, a refs header showing ` · <n> moved` adds a read of the refs head after the read plan. A
-     refs part marked ` · moved` is one of the task's docs: open it by its range before acting on a fact it holds.
-     Read each by its own range, a part over one host read in consecutive parts, and no read of them is a doc read.
-     In `query`, read the parts of its one file.
+   - **Refs file:** in `implement` and `design`, read each range of the refs read plan holding a part the task
+     needs, whole, by first and last line, never one read per part, as the read plan above. Find parts in `implement` by the
+     refs head, in `design` by the stdout index. In `implement`, a refs header showing ` · <n> moved` adds a read of
+     the refs head after the read plan. A ` · moved` refs part is a task doc: read its range before acting on a fact
+     it holds. None is a doc read. In `query`, read the parts of its one file.
    - Once the index lists docs only, search the files for a section's `## ` header.
 2. **78 with `project_not_found`:** tell the Owner no Specstone project is found here; `specstone init` starts one.
    Then stop: run nothing more; read and write no doc.
@@ -73,16 +73,16 @@ or `tee`; hand edit no doc file.
 
 ## Count the calls
 
-Up to the task's first other action (its first code or task-file read, edit, or design output), count each
-`structure` and `context` call, `argument_missing` refusal, read, and search; loading this skill counts none. A
-further target in the same call adds none; a doc design work newly reaches takes its own. Aim for three, measured
-after: never by skipping a range.
+Up to the task's first other action (its first code or task-file read, edit, or design output), count each `context`
+call, `argument_missing` refusal, read, and search; leave out one `structure` call that finds a target the task does
+not name, count any further `structure` call. Loading this skill counts none. Aim for three, measured after: never by
+skipping a range.
 
 ## Whole sections from the reader
 
 You may dispatch `specstone-sdd-reader` for whole sections, as
 `../specstone-expert-sdd/references/dispatch.md` gives.
-Hand it each saved file's path exactly as its header printed it, the read plan line as printed, the mode, and the
+Hand it each saved file's path exactly as its header printed it, each read plan line as printed, the mode, and the
 task: no doc text, no index lines, and no path you join yourself. It runs no `context`.
 
 ## Red flags

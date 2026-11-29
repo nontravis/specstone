@@ -8,6 +8,7 @@ import 'package:specstone_core/src/document_writing/journal_bounds.dart'
     show requireWritableTarget;
 import 'package:specstone_core/src/document_writing/root_trust.dart';
 import 'package:specstone_core/src/rendering/render_fault.dart';
+import 'package:specstone_core/src/templates/check_settings.dart';
 import 'package:specstone_core/src/templates/cleanup_bounds.dart';
 import 'package:specstone_core/src/templates/code_target.dart';
 import 'package:specstone_core/src/templates/merged_set.dart';
@@ -49,6 +50,7 @@ final class DocsProject {
     required this.matrixMode,
     required this.numberLabelPrefixes,
     required this.cleanup,
+    required this.check,
     required this.matcher,
     required this.set,
   }) : _codeRoots = codeRoots,
@@ -108,6 +110,7 @@ final class DocsProject {
       matrixMode: config.matrixMode,
       numberLabelPrefixes: config.numberLabelPrefixes,
       cleanup: config.cleanup,
+      check: config.check,
       matcher: DocTypeMatcher(set, targetNames: config.targetNames),
       set: set,
     );
@@ -123,6 +126,9 @@ final class DocsProject {
   /// The bounds that keep the saved bundles and reports small; read once at
   /// open.
   final CleanupBounds cleanup;
+
+  /// The settings of `check:`; read once at open.
+  final CheckSettings check;
 
   /// The roots and whether this machine's Owner trusts them for writes.
   final RootTrust trust;

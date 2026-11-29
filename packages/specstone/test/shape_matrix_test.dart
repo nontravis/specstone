@@ -40,21 +40,23 @@ Future<ProcessResult> _spawn(
   );
 }
 
-/// The finding kinds one `check --json` run reports, and whether it skipped
-/// its Mermaid parse.
+/// The finding kinds one `check --json` run reports, and whether it left its
+/// Mermaid parse unknown.
 final class _CheckKinds {
-  const new(this.kinds, {required this.parseSkipped});
+  const new(this.kinds, {required this.parseUnknown});
 
   final Set<String> kinds;
-  final bool parseSkipped;
+  final bool parseUnknown;
 
-  /// The kinds this run holds and [before] lacked, none of them
-  /// `diagram_parse_failed` when either run skipped its parse: a host-speed
-  /// skip is no write.
+  /// The kinds this run holds and [before] lacked, no diagram parse kind when
+  /// either run left its parse unknown: host speed is no write.
   Set<String> addedSince(_CheckKinds before) {
-    final unknown = parseSkipped || before.parseSkipped;
+    final unknown = parseUnknown || before.parseUnknown;
     return kinds.difference(before.kinds)..removeWhere(
-      (kind) => unknown && kind == FindingKind.diagramParseFailed.wire,
+      (kind) =>
+          unknown &&
+          (kind == FindingKind.diagramParseFailed.wire ||
+              kind == FindingKind.diagramParseTimedOut.wire),
     );
   }
 }
@@ -62,10 +64,17 @@ final class _CheckKinds {
 Future<_CheckKinds> _kindsOf(String exe, Directory root) async {
   final run = await _spawn(exe, root, ['check', '--json']);
   final json = jsonDecode(run.stdout as String) as Map<String, Object?>;
-  return _CheckKinds({
+  final kinds = {
     for (final finding in json['findings']! as List)
       (finding as Map<String, Object?>)['kind']! as String,
-  }, parseSkipped: parseWasSkipped((json['warnings']! as List).cast<String>()));
+  };
+  return _CheckKinds(
+    kinds,
+    parseUnknown: parseLeftUnknown(
+      (json['warnings']! as List).cast<String>(),
+      kinds,
+    ),
+  );
 }
 
 Future<void> _run(

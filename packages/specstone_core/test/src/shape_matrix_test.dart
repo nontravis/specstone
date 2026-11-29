@@ -138,6 +138,49 @@ void main() {
     expect(addedBetween(CheckReport(findings: const []), parsed), [diagram]);
   });
 
+  // D8: a timed-out parse leaves both diagram kinds unknown, as a skip does.
+  test('a timed-out parse leaves both diagram kinds unknown, so no write is '
+      'blamed for them', () {
+    final failed = Finding(
+      kind: FindingKind.diagramParseFailed,
+      path: 'prds/features/f30/FEATURE.md',
+      line: 30,
+      message: 'the diagram does not parse',
+    );
+    final timedOut = Finding(
+      kind: FindingKind.diagramParseTimedOut,
+      path: 'prds/features/f30/FEATURE.md',
+      line: 30,
+      message: 'Mermaid parse timed out after 10 s',
+    );
+    final other = Finding(
+      kind: FindingKind.diagramTitleMissing,
+      path: 'prds/features/f30/FEATURE.md',
+      line: 30,
+      message: 'no title',
+    );
+    final empty = CheckReport(findings: const []);
+
+    expect(
+      addedBetween(
+        CheckReport(findings: [timedOut]),
+        CheckReport(findings: [failed]),
+      ),
+      isEmpty,
+    );
+    expect(
+      addedBetween(
+        CheckReport(findings: [failed]),
+        CheckReport(findings: [timedOut]),
+      ),
+      isEmpty,
+    );
+    expect(addedBetween(empty, CheckReport(findings: [timedOut])), isEmpty);
+    expect(addedBetween(empty, CheckReport(findings: [timedOut, other])), [
+      other,
+    ]);
+  });
+
   // D8: a doc a write pushes over its size limit is a new finding.
   test(
     'a write that pushes a story over its size limit adds a finding',

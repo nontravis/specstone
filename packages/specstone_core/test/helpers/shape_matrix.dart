@@ -195,24 +195,31 @@ Future<List<Finding>> findingsAddedBy(
   return _addedBetween(before, await checkOf(root), const _Carry());
 }
 
-/// Whether [warnings] hold a skipped Mermaid parse, which leaves that run's
-/// `diagram_parse_failed` findings unknown, not absent.
-bool parseWasSkipped(Iterable<String> warnings) =>
-    warnings.any((w) => w.startsWith(mermaidParseSkipPrefix));
+/// Whether a run left its Mermaid parse unknown: [warnings] hold a skipped
+/// parse, or [kinds] hold a `diagram_parse_timed_out`. Host speed is no write,
+/// so such a run's diagram findings stand for nothing.
+bool parseLeftUnknown(Iterable<String> warnings, Iterable<String> kinds) =>
+    warnings.any((w) => w.startsWith(mermaidParseSkipPrefix)) ||
+    kinds.contains(FindingKind.diagramParseTimedOut.wire);
+
+bool _isDiagramParseKind(FindingKind kind) =>
+    kind == FindingKind.diagramParseFailed ||
+    kind == FindingKind.diagramParseTimedOut;
 
 /// Like [_addedFindings] on two reports, but compares no `diagram_parse_failed`
-/// when either run skipped its Mermaid parse, since a host-speed skip is no
-/// write.
+/// or `diagram_parse_timed_out` when either run left its Mermaid parse unknown.
 List<Finding> _addedBetween(
   CheckReport before,
   CheckReport after,
   _Carry carry,
 ) {
-  final unknown =
-      parseWasSkipped(before.warnings) || parseWasSkipped(after.warnings);
+  bool unknownIn(CheckReport report) => parseLeftUnknown(report.warnings, [
+    for (final f in report.findings) f.kind.wire,
+  ]);
+  final unknown = unknownIn(before) || unknownIn(after);
   List<Finding> comparable(CheckReport report) => [
     for (final f in report.findings)
-      if (!unknown || f.kind != FindingKind.diagramParseFailed) f,
+      if (!unknown || !_isDiagramParseKind(f.kind)) f,
   ];
   return _addedFindings(comparable(before), comparable(after), carry);
 }
@@ -316,8 +323,8 @@ const Map<FindingKind, Set<String>> _measuredKeys = {
 
 const Set<String> _defaultMeasured = {'actual'};
 
-/// Returns the findings of [after] [before] lacks, none `diagram_parse_failed`
-/// when either report skipped its Mermaid parse.
+/// Returns the findings of [after] [before] lacks, no diagram parse finding
+/// when either report left its Mermaid parse unknown.
 List<Finding> addedBetween(CheckReport before, CheckReport after) =>
     _addedBetween(before, after, const _Carry());
 

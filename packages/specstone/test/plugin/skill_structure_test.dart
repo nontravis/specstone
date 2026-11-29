@@ -3666,6 +3666,49 @@ void _groundingTests() {
       );
     }
   });
+
+  test("read-sdd and the reader read the refs file by its read plan's ranges, "
+      'never one read per part', () {
+    final skill = _pluginText('specstone-read-sdd/SKILL.md');
+    final refsBullet = _oneLine(
+      RegExp(r'- \*\*Refs file:\*\*[\s\S]*?(?=\n   - Once)')
+              .stringMatch(skill) ??
+          '',
+    );
+    expect(refsBullet, contains('refs read plan'));
+    expect(refsBullet, isNot(contains('Read each by its own range')));
+    final reader = _oneLine(_pluginText('specstone-sdd-reader.md'));
+    final step = RegExp(r'1\. \*\*Saved files\*\*.*?(?= 2\. \*\*Pull)')
+        .stringMatch(reader);
+    expect(step, contains('refs read plan'));
+    for (final (file, phrase) in [
+      ('specstone-read-sdd/SKILL.md', 'each read plan line as printed'),
+      ('specstone-sdd-reader.md', 'with each read plan line the call printed'),
+      (_planGroups, 'and each read plan line'),
+      (_planAgent, '<refs read plan line, as printed>'),
+      ('specstone-brainstorming-sdd/SKILL.md', 'and each read plan line'),
+      (_planAgent, 'and each read plan line;'),
+      ('specstone-sdd-reader.md', 'and each read plan line, or target IDs'),
+      (_planAgent, "each saved file's read plan line, as printed"),
+    ]) {
+      expect(_oneLine(_pluginText(file)), contains(phrase), reason: file);
+    }
+  });
+
+  test('the call count leaves out one structure call that finds a target the '
+      'task does not name and counts every other', () {
+    const rule =
+        'one `structure` call that finds a target the task does not '
+        'name';
+    final skill = _pluginText('specstone-read-sdd/SKILL.md');
+    final several = _oneLine(
+      _pluginText('specstone-read-sdd/references/several-docs.md'),
+    );
+    final text = _sectionOf(skill, '## Count the calls');
+    expect(text, contains(rule));
+    expect(text, contains('any further `structure` call'));
+    expect(several, isNot(contains('The `structure` call counts')));
+  });
 }
 
 // MARK: - customize doc types

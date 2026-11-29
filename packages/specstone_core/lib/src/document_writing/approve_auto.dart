@@ -291,7 +291,12 @@ Future<_Passed> _passedFindingsOf(
 
 /// Whether no test but the carried rules can pass [finding]: the Owner's
 /// approval clears an `unconfirmed` one already.
-bool _isPassable(Finding finding) => !finding.isClearedByApproval;
+///
+/// A `diagram_parse_timed_out` is never passable: its block was never parsed,
+/// so a copy that timed out on it too proves nothing.
+bool _isPassable(Finding finding) =>
+    !finding.isClearedByApproval &&
+    finding.kind != FindingKind.diagramParseTimedOut;
 
 /// Returns the bytes of each of [drafts] as they are now, in order.
 ///

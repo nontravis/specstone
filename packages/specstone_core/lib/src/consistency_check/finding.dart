@@ -164,6 +164,7 @@ enum FindingKind {
   diagramNameUnknown('diagram_name_unknown'),
   diagramActorMismatch('diagram_actor_mismatch'),
   diagramParseFailed('diagram_parse_failed'),
+  diagramParseTimedOut('diagram_parse_timed_out'),
   suspect('suspect'),
   unconfirmed('unconfirmed'),
   confirmedEntryMalformed('confirmed_entry_malformed'),

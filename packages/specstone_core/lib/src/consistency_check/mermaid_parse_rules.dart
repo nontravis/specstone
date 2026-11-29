@@ -10,6 +10,7 @@ import 'package:specstone_core/src/index_query/mermaid_blocks.dart';
 import 'package:specstone_core/src/index_query/models/mermaid_block.dart';
 import 'package:specstone_core/src/index_query/read_session.dart';
 import 'package:specstone_core/src/rendering/line_ending.dart';
+import 'package:specstone_core/src/templates/check_settings.dart';
 
 /// The start of the warning a run adds when Node did not answer every block.
 const mermaidParseSkipPrefix = 'Mermaid parse skipped: ';
@@ -17,8 +18,8 @@ const _notStoredPrefix = 'Mermaid parse results not stored: ';
 
 final _whitespaceRun = RegExp(r'\s+');
 
-/// The `diagram_parse_failed` findings of one run and the warnings its parse
-/// adds.
+/// The `diagram_parse_failed` and `diagram_parse_timed_out` findings of one
+/// run and the warnings its parse adds.
 final class MermaidParseReport {
   const new({required this.findings, required this.warnings});
 
@@ -29,7 +30,8 @@ final class MermaidParseReport {
 }
 
 /// Returns a `diagram_parse_failed` finding for each Mermaid block of [docs]
-/// the bundled parser refuses.
+/// the bundled parser refuses, and a `diagram_parse_timed_out` finding for each
+/// block a run past its budget left unanswered.
 ///
 /// Stored results answer first; the blocks with none go, one per text, to a
 /// single [runner] call, Node by default, whose answers are stored through
@@ -68,8 +70,14 @@ Future<MermaidParseStart> startMermaidParses(
   );
   final running = pending.isEmpty
       ? null
-      : await (runner ?? MermaidNodeRun()).begin(pending);
-  return MermaidParseStart._(session, context, docs, stored, running);
+      : await (runner ??
+                MermaidNodeRun(
+                  timeout: session.project.check.mermaidParseTimeout,
+                ))
+            .begin(pending);
+  return MermaidParseStart._(session, context, docs, stored, running, {
+    for (final block in pending) block.hash,
+  });
 }
 
 /// A Mermaid parse in flight: the stored results and the child that parses
@@ -81,6 +89,7 @@ final class MermaidParseStart {
     this._docs,
     this._stored,
     this._running,
+    this._pendingHashes,
   );
 
   final ReadSession _session;
@@ -88,6 +97,9 @@ final class MermaidParseStart {
   final List<IndexedDoc> _docs;
   final Map<String, DiagramParse> _stored;
   final RunningParse? _running;
+
+  /// The hashes of the blocks the child was handed.
+  final Set<String> _pendingHashes;
 
   /// Completes when the child holds every byte it needs, at once when no
   /// block waits for it.
@@ -100,13 +112,23 @@ final class MermaidParseStart {
   /// Waits for the child, stores its answers, and returns the report.
   Future<MermaidParseReport> finish() async {
     final running = _running;
-    final fresh = running == null
+    final outcome = running == null ? null : await running.finish();
+    final fresh = outcome == null
         ? const _FreshParse(rows: {}, warnings: [])
-        : _storedFresh(_session, await running.finish());
+        : _storedFresh(_session, outcome);
     final results = {..._stored, ...fresh.rows};
+    final timedOut = switch (outcome) {
+      NodeParseOutcome(:final answered, timedOutAfter: final after?) =>
+        _TimedOut(
+          after: after,
+          hashes: _pendingHashes.difference(answered.keys.toSet()),
+        ),
+      _ => null,
+    };
     return MermaidParseReport(
       findings: [
-        for (final doc in _docs) ..._findingsOf(_context, doc, results),
+        for (final doc in _docs)
+          ..._findingsOf(_context, doc, results, timedOut),
       ],
       warnings: fresh.warnings,
     );
@@ -123,6 +145,18 @@ final class _FreshParse {
 
   final Map<String, DiagramParse> rows;
   final List<String> warnings;
+}
+
+/// The blocks a run past its [after] budget left unanswered, by hash.
+final class _TimedOut {
+  const new({required this.after, required this.hashes});
+
+  final Duration after;
+  final Set<String> hashes;
+
+  String get message =>
+      'Mermaid parse timed out after ${after.inSeconds} s; raise '
+      '$checkKey.$mermaidParseTimeoutKey in the project config';
 }
 
 List<MermaidBlock> _blocksOf(CheckContext context, IndexedDoc doc) =>
@@ -217,9 +251,22 @@ Iterable<Finding> _findingsOf(
   CheckContext context,
   IndexedDoc doc,
   Map<String, DiagramParse> results,
+  _TimedOut? timedOut,
 ) sync* {
   for (final block in _blocksOf(context, doc)) {
     final row = results[block.hash];
+    if (row == null &&
+        timedOut != null &&
+        timedOut.hashes.contains(block.hash)) {
+      yield context.finding(
+        doc,
+        FindingKind.diagramParseTimedOut,
+        line: block.fenceLine,
+        message: timedOut.message,
+        keys: {'seconds': timedOut.after.inSeconds},
+      );
+      continue;
+    }
     if (row == null || row.parses) continue;
     yield context.finding(
       doc,

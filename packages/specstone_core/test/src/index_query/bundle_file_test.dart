@@ -763,7 +763,7 @@ void main() {
         final lines = const LineSplitter().convert(index);
         expect(lines[0], startsWith('==> bundle: 2 docs, 7 tokens, 4 lines'));
         expect(lines[1], 'read whole, in 1 read: lines 1-4');
-        expect('read whole'.allMatches(index), hasLength(2));
+        expect('read whole'.allMatches(index), hasLength(3));
       }
       final refsHeader = bundleIndex(
         _splitOf(2, 2, mode: BundleMode.design),
@@ -781,21 +781,21 @@ void main() {
     });
     test('an index past the line bound lists docs only and keeps the read plan line', () {
       final kept = bundleIndex(
-        _splitOf(196, 1, mode: BundleMode.implement),
+        _splitOf(195, 1, mode: BundleMode.implement),
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
       expect(const LineSplitter().convert(kept), hasLength(201));
-      expect(kept, contains('- d195 (fr) · 391-391 · statement 391\n'));
+      expect(kept, contains('- d194 (fr) · 389-389 · statement 389\n'));
       final dropped = bundleIndex(
-        _splitOf(197, 1, mode: BundleMode.implement),
+        _splitOf(196, 1, mode: BundleMode.implement),
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
       final lines = const LineSplitter().convert(dropped);
-      expect(lines[1], 'read whole, in 1 read: lines 1-394');
+      expect(lines[1], 'read whole, in 1 read: lines 1-392');
       expect(dropped, isNot(contains('statement')));
-      expect(lines, contains('- d196 (fr) · 393-393'));
+      expect(lines, contains('- d195 (fr) · 391-391'));
     });
     // D3
     test('the last two index lines repeat the read-first header and the read plan line in implement, design, and review', () {
@@ -825,7 +825,7 @@ void main() {
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
-      expect(const LineSplitter().convert(counted), hasLength(202));
+      expect(const LineSplitter().convert(counted), hasLength(203));
       expect(fitsIndexBound(counted), isFalse);
       final lines = const LineSplitter().convert(
         bundleIndex(answer, '/p/b.txt', refsPath: '/p/b.refs.txt'),
@@ -1068,16 +1068,23 @@ void main() {
       expect([for (final doc in docs) doc['cited']], [false, true]);
       expect(docs.first['summary'], isTrue);
     });
-    test('the read-first object carries reads, one pair per range, and the refs object carries none', () {
+    test('the read-first and refs objects each carry reads, one pair per range of their own file', () {
+      final answer = _splitOf(2, 3, mode: BundleMode.design);
       final json = bundleIndexJson(
-        _splitOf(2, 2, mode: BundleMode.design),
+        answer,
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
       expect(json['reads'], [
         [1, 4],
       ]);
-      expect(json['refs'], isNot(contains('reads')));
+      expect(
+        (json['refs']! as Map<String, Object>)['reads'],
+        _pairsOf(readPlanOf(answer.refs!)),
+      );
+      expect((json['refs']! as Map<String, Object>)['reads'], [
+        [1, 6],
+      ]);
     });
     test('an unsplit answer has no refs object and prints one header', () {
       final json = bundleIndexJson(_answerOf(1), '/p/b.txt');
@@ -2268,9 +2275,44 @@ void main() {
       );
     }
 
-    test('implement stdout prints the refs header line alone', () {
+    test('implement stdout prints the refs header line and the refs read plan line right after it', () {
       final index = bundleIndex(
         _splitOf(2, 3, mode: BundleMode.implement),
+        '/p/b.txt',
+        refsPath: '/p/b.refs.txt',
+      );
+      expect(
+        index,
+        '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
+        'read whole, in 1 read: lines 1-4\n'
+        '- d0 (fr) · 1-1 · statement 1\n'
+        '- d1 (fr) · 3-3 · statement 3\n'
+        '==> bundle: 3 docs, 7 tokens, 6 lines · /p/b.refs.txt <==\n'
+        'read whole, in 1 read: lines 1-6\n'
+        '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
+        'read whole, in 1 read: lines 1-4\n',
+      );
+    });
+
+    test('design prints the refs read plan line right after the refs header, before its index lines', () {
+      final index = bundleIndex(
+        _splitOf(2, 3, mode: BundleMode.design),
+        '/p/b.txt',
+        refsPath: '/p/b.refs.txt',
+      );
+      expect(
+        index,
+        contains(
+          '==> bundle: 3 docs, 7 tokens, 6 lines · /p/b.refs.txt <==\n'
+          'read whole, in 1 read: lines 1-6\n'
+          '- r0 (fr) · 1-1 · statement 1\n',
+        ),
+      );
+    });
+
+    test('review prints no refs plan line after its refs header', () {
+      final index = bundleIndex(
+        _splitOf(2, 3, mode: BundleMode.review),
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
@@ -2284,6 +2326,79 @@ void main() {
         '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
         'read whole, in 1 read: lines 1-4\n',
       );
+    });
+
+    test('a refs file larger than one read gets two or more ranges, cut as the read-first plan is cut', () {
+      final blocks = [
+        for (var i = 0; i < 3; i++)
+          _blockOf(i, [_lineOf(readRangeTokenLimit ~/ 2)]),
+      ];
+      final refs = _planFileOf(blocks);
+      final index = bundleIndex(
+        _splitOf(1, 0, mode: BundleMode.implement, refsFile: refs),
+        '/p/b.txt',
+        refsPath: '/p/b.refs.txt',
+      );
+      final plan = readPlanOf(refs);
+      expect(plan.ranges.length, greaterThanOrEqualTo(2));
+      final starts = {for (final entry in refs.entries) entry.first};
+      for (final range in plan.ranges.take(plan.ranges.length - 1)) {
+        expect(starts, contains(range.last + 1));
+      }
+      final line = index
+          .split('\n')
+          .singleWhere(
+            (line) => line.startsWith('read whole, in ${plan.ranges.length} '),
+          );
+      expect(
+        line,
+        'read whole, in ${plan.ranges.length} reads: '
+        '${plan.ranges.map((r) => 'lines ${r.first}-${r.last}').join(', ')}',
+      );
+      expect(plan.ranges.last.last, _lineCountOfText(refs));
+    });
+
+    test(
+      'a refs file with no part gets a plan of one range over every line',
+      () {
+        const empty = '==> bundle: 0 docs, 0 tokens <==\n';
+        final index = bundleIndex(
+          _splitOf(
+            1,
+            0,
+            mode: BundleMode.implement,
+            refsFile: const BundleText(text: empty, tokens: 0, entries: []),
+          ),
+          '/p/b.txt',
+          refsPath: '/p/b.refs.txt',
+        );
+        expect(
+          index,
+          contains(
+            '1 lines · /p/b.refs.txt <==\nread whole, in 1 read: lines 1-1\n',
+          ),
+        );
+      },
+    );
+
+    test('a query answer prints no refs plan line', () {
+      final index = bundleIndex(
+        _splitOf(2, 3, mode: BundleMode.query),
+        '/p/b.txt',
+        refsPath: '/p/b.refs.txt',
+      );
+      expect(index, isNot(contains('read whole')));
+    });
+
+    test('the refs read plan is not written into the refs file', () async {
+      final _WrittenRefs(:lines, :reply) = await written(BundleMode.implement);
+      final printed = reply.text
+          .split('\n')
+          .where((line) => line.startsWith('read whole'));
+      expect(printed, hasLength(3));
+      for (final line in printed) {
+        expect(lines, isNot(contains(line)));
+      }
     });
 
     test('each refs head range opens on its doc naming line', () async {
@@ -2339,28 +2454,89 @@ void main() {
       expect(tokens, greaterThan(answer.refs!.tokens));
     });
 
-    test('the implement cap counts the read-first index alone', () {
-      final fits = bundleIndex(
-        _splitOf(196, 150, mode: BundleMode.implement),
+    test(
+      'the implement cap counts the read-first index and the refs plan line',
+      () {
+        final fits = bundleIndex(
+          _splitOf(195, 150, mode: BundleMode.implement),
+          '/p/b.txt',
+          refsPath: '/p/b.refs.txt',
+        );
+        expect(fits, contains('- d194 (fr) · 389-389 · statement 389\n'));
+        expect(
+          fits,
+          endsWith(
+            '.refs.txt <==\n'
+            'read whole, in 1 read: lines 1-300\n'
+            '==> bundle: 195 docs, 7 tokens, 390 lines · /p/b.txt <==\n'
+            'read whole, in 1 read: lines 1-390\n',
+          ),
+        );
+        final past = bundleIndex(
+          _splitOf(196, 150, mode: BundleMode.implement),
+          '/p/b.txt',
+          refsPath: '/p/b.refs.txt',
+        );
+        expect(past, isNot(contains('statement')));
+        expect(past, contains('- d195 (fr) · 391-391\n'));
+        expect(
+          past,
+          endsWith(
+            '.refs.txt <==\n'
+            'read whole, in 1 read: lines 1-300\n'
+            '==> bundle: 196 docs, 7 tokens, 392 lines · /p/b.txt <==\n'
+            'read whole, in 1 read: lines 1-392\n',
+          ),
+        );
+      },
+    );
+
+    test('a design index past the bound lists no section and keeps the refs plan line', () {
+      ContextAnswer designOf(int docs) => _splitOf(
+        docs,
+        0,
+        mode: BundleMode.design,
+        refsFile: _fileOf(1, prefix: 'r'),
+      );
+      const refsPlan = 'read whole, in 1 read: lines 1-2\n';
+      final atBound = countedBundleIndex(
+        designOf(193),
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
-      expect(fits, contains('- d195 (fr) · 391-391 · statement 391\n'));
-      expect(
-        fits,
-        endsWith(
-          '.refs.txt <==\n'
-          '==> bundle: 196 docs, 7 tokens, 392 lines · /p/b.txt <==\n'
-          'read whole, in 1 read: lines 1-392\n',
-        ),
+      expect(const LineSplitter().convert(atBound), hasLength(200));
+      expect(atBound, contains(refsPlan));
+      final kept = bundleIndex(
+        designOf(193),
+        '/p/b.txt',
+        refsPath: '/p/b.refs.txt',
       );
+      expect(kept, contains('- r0 (fr) · 1-1 · statement 1\n'));
       final past = bundleIndex(
-        _splitOf(199, 1, mode: BundleMode.implement),
+        designOf(194),
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
       expect(past, isNot(contains('statement')));
-      expect(past, contains('- d198 (fr) · 397-397\n'));
+      expect(
+        past,
+        contains(
+          '1 docs, 7 tokens, 2 lines · /p/b.refs.txt <==\n'
+          '$refsPlan'
+          '- r0 (fr) · 1-1\n',
+        ),
+      );
+    });
+
+    test('the counted index of an implement answer holds its refs plan line, so the shared group bound counts it', () {
+      final counted = countedBundleIndex(
+        _splitOf(2, 3, mode: BundleMode.implement),
+        '/p/b.txt',
+        refsPath: '/p/b.refs.txt',
+      );
+      expect(counted, contains('read whole, in 1 read: lines 1-6\n'));
+      expect(counted, isNot(contains('/p/b.refs.txt')));
+      expect('read whole'.allMatches(counted), hasLength(3));
     });
 
     test('past the cap the implement refs head still lists sections', () async {
@@ -2428,9 +2604,10 @@ void main() {
         expect(refs.readAsStringSync(), empty);
         final lines = const LineSplitter().convert(reply.text);
         expect(
-          lines[lines.length - 3],
+          lines[lines.length - 4],
           endsWith('1 lines · ${refs.resolveSymbolicLinksSync()} <=='),
         );
+        expect(lines[lines.length - 3], 'read whole, in 1 read: lines 1-1');
         expect(lines[lines.length - 2], lines.first);
         expect(lines.last, lines[1]);
       },
@@ -2588,6 +2765,7 @@ void main() {
         ),
         endsWith(
           '==> bundle: 3 docs, 7 tokens, 6 lines · 2 moved · /p/b.refs.txt <==\n'
+          'read whole, in 1 read: lines 1-6\n'
           '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
           'read whole, in 1 read: lines 1-4\n',
         ),
@@ -2623,7 +2801,7 @@ void main() {
         refsPath: '/p/b.refs.txt',
       );
       final refsJson = json['refs']! as Map<String, Object>;
-      expect(refsJson.keys, ['out', 'tokens', 'lines', 'docs']);
+      expect(refsJson.keys, ['out', 'tokens', 'lines', 'docs', 'reads']);
       final docs = refsJson['docs']! as List;
       expect(docs[0], isNot(contains('moved')));
       expect(docs[1], containsPair('moved', true));

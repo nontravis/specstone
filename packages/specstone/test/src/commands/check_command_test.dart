@@ -15,6 +15,8 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import '../../../../specstone_core/test/helpers/check_fixture.dart';
+import '../../../../specstone_core/test/helpers/cold_node.dart'
+    show coldHostCheckConfig;
 import '../../../../specstone_core/test/helpers/posix_modes.dart'
     show unreadablePathSkipReason;
 import '../../../../specstone_core/test/helpers/record_fixture.dart'
@@ -54,6 +56,7 @@ sections:
 
 /// Returns the architecture doc with one parsing and one refused block.
 Map<String, String> _architectureWith() => {
+  '.specstone/config.yaml': '${coldHostCheckConfig()}${shippedPinsConfig()}',
   '.specstone/templates/architecture.yaml': _parseOnlyLayer,
   'docs/$loginArchitecture':
       '# Login architecture\n\n'
@@ -82,6 +85,21 @@ Future<Map<String, String>> _environmentWithoutNode() async {
   if (!Platform.isWindows) return {key: empty.path};
   final system32 = '${Platform.environment['SystemRoot']}\\System32';
   return {key: '${empty.path};$system32'};
+}
+
+/// A config that gives the Node parse a budget of 1 s, written before `packs:`.
+String _oneSecondBudgetConfig() =>
+    'check:\n  mermaid_parse_timeout_seconds: 1\n${shippedPinsConfig()}';
+
+/// Returns an environment whose `PATH` holds a `node` that sleeps for 30 s,
+/// ahead of the real one.
+Future<Map<String, String>> _environmentWithHangingNode() async {
+  final shims = await Directory.systemTemp.createTemp('specstone_node_shim_');
+  addTearDown(() => shims.delete(recursive: true));
+  final shim = File('${shims.path}/node')
+    ..writeAsStringSync('#!/bin/sh\nexec sleep 30\n');
+  expect(Process.runSync('chmod', ['+x', shim.path]).exitCode, 0);
+  return {'PATH': '${shims.path}:${Platform.environment['PATH']}'};
 }
 
 void main() {
@@ -1737,6 +1755,72 @@ void main() {
         );
       },
     );
+
+    test('a node that outlives the configured budget gives a timed-out finding at the fence, prints no skip warning, and exits 1', () async {
+      final project = await writeCheckProject(
+        extra: {
+          ..._architectureWith(),
+          '.specstone/config.yaml': _oneSecondBudgetConfig(),
+        },
+      );
+
+      final run = await check(
+        project,
+        environment: await _environmentWithHangingNode(),
+      );
+
+      expect(run.exitCode, 1, reason: '${run.stdout}\n${run.stderr}');
+      const message =
+          'Mermaid parse timed out after 1 s; raise check.mermaid_parse_timeout_seconds in the project config';
+      expect(
+        run.stdout,
+        contains(
+          '$loginArchitecture:${_refusedDocLine - 3}: diagram_parse_timed_out: $message',
+        ),
+      );
+      expect(
+        run.stdout,
+        contains(
+          '$loginArchitecture:${_refusedDocLine - 8}: diagram_parse_timed_out: $message',
+        ),
+      );
+      expect(run.stderr, isNot(contains('Mermaid parse skipped')));
+    }, skip: Platform.isWindows ? 'the node shim is a POSIX script' : null);
+
+    test('--json gives a timed-out finding its seconds key', () async {
+      final project = await writeCheckProject(
+        extra: {
+          ..._architectureWith(),
+          '.specstone/config.yaml': _oneSecondBudgetConfig(),
+        },
+      );
+
+      final run = await check(
+        project,
+        environment: await _environmentWithHangingNode(),
+        json: true,
+      );
+
+      expect(run.exitCode, 1, reason: '${run.stdout}\n${run.stderr}');
+      final findings = [
+        for (final f
+            in (jsonDecode(run.stdout as String) as Map)['findings']! as List)
+          if ((f as Map)['kind'] == 'diagram_parse_timed_out') f,
+      ];
+      expect(findings, isNotEmpty, reason: '${run.stdout}');
+      for (final finding in findings) {
+        expect(finding.keys.toList(), [
+          'kind',
+          'path',
+          'name',
+          'line',
+          'message',
+          'waitsFor',
+          'seconds',
+        ]);
+        expect(finding['seconds'], 1);
+      }
+    }, skip: Platform.isWindows ? 'the node shim is a POSIX script' : null);
 
     test('--json carries the skip warning in warnings', () async {
       final project = await writeCheckProject(extra: _architectureWith());

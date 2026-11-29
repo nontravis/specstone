@@ -87,6 +87,17 @@ List<String> _parseFindings(CheckReport report) => [
       '${f.path}:${f.line} ${f.keys['diagram'] ?? '-'} | ${f.message}',
 ];
 
+/// Returns `<path>:<line> | <message>` per timed-out finding.
+List<String> _timedOutFindings(CheckReport report) => [
+  for (final f in report.findings)
+    if (f.kind == FindingKind.diagramParseTimedOut)
+      '${f.path}:${f.line} | ${f.message}',
+];
+
+String _timedOutMessage(int seconds) =>
+    'Mermaid parse timed out after $seconds s; raise '
+    'check.mermaid_parse_timeout_seconds in the project config';
+
 List<String> _mermaidWarnings(CheckReport report) => [
   for (final w in report.warnings)
     if (w.startsWith('Mermaid parse')) w,
@@ -259,7 +270,7 @@ void main() {
     expect(generation(), before);
   });
 
-  test('a child that never reads stdin ends the run at the timeout with the warning and no live child', () async {
+  test('a child that never reads stdin ends the run at the budget with a timed-out finding per block it left, no warning, and no live child', () async {
     final node = _FakeNode(
       {},
       neverReadsStdin: true,
@@ -272,10 +283,95 @@ void main() {
       node.runner,
     ).timeout(const Duration(seconds: 15));
 
-    expect(_mermaidWarnings(report), [
-      'Mermaid parse skipped: node timed out after 1 s',
+    expect(_timedOutFindings(report), [
+      '$loginArchitecture:10 | ${_timedOutMessage(1)}',
     ]);
+    expect(_mermaidWarnings(report), isEmpty);
     expect(node.kills, 1);
+  });
+
+  test('a timed-out block keeps no row, so a later run with a larger budget parses it', () async {
+    final project = await _project(architecture: _parsing);
+    final hung = _FakeNode(
+      {},
+      hangOn: {_parsing},
+      timeout: const Duration(seconds: 1),
+    );
+
+    final first = await _check(project, hung.runner);
+    final next = _FakeNode({});
+    final second = await _check(project, next.runner);
+
+    expect(_timedOutFindings(first), hasLength(1));
+    expect(next.sent, [
+      [_parsing],
+    ]);
+    expect(_timedOutFindings(second), isEmpty);
+    expect(second.warnings, isEmpty);
+  });
+
+  test(
+    'a block text held by two docs gets one timed-out finding in each',
+    () async {
+      final project = await _project(architecture: _parsing, feature: _parsing);
+      final node = _FakeNode(
+        {},
+        hangOn: {_parsing},
+        timeout: const Duration(seconds: 1),
+      );
+
+      final report = await _check(project, node.runner);
+
+      expect(node.sent, hasLength(1));
+      expect(node.sent.single, [_parsing]);
+      expect(
+        _timedOutFindings(report),
+        unorderedEquals([
+          '$loginArchitecture:10 | ${_timedOutMessage(1)}',
+          '$loginFeature:28 | ${_timedOutMessage(1)}',
+        ]),
+      );
+    },
+  );
+
+  test(
+    "a timed-out run's message names the budget and the config key",
+    () async {
+      final project = await _project(architecture: _parsing);
+      final node = _FakeNode(
+        {},
+        hangOn: {_parsing},
+        timeout: const Duration(seconds: 2),
+      );
+
+      final report = await _check(project, node.runner);
+
+      final finding = report.findings.singleWhere(
+        (f) => f.kind == FindingKind.diagramParseTimedOut,
+      );
+      expect(finding.waitsFor, WaitsFor.agent);
+      expect(
+        finding.message,
+        'Mermaid parse timed out after 2 s; raise '
+        'check.mermaid_parse_timeout_seconds in the project config',
+      );
+    },
+  );
+
+  test("a timed-out finding's keys hold seconds, the budget", () async {
+    final project = await _project(architecture: _parsing);
+    final node = _FakeNode(
+      {},
+      hangOn: {_parsing},
+      timeout: const Duration(seconds: 1),
+    );
+
+    final report = await _check(project, node.runner);
+
+    final finding = report.findings.singleWhere(
+      (f) => f.kind == FindingKind.diagramParseTimedOut,
+    );
+    expect(finding.keys, {'seconds': 1});
   });
 
   test('a rule that throws kills the child the run started', () async {
@@ -412,7 +508,7 @@ void main() {
     ]);
   });
 
-  test('a partial answer reports and stores the answered block, warns once, and leaves the other unstored', () async {
+  test('a partial answer keeps the returned row and gives the other block a timed-out finding, with no warning', () async {
     final project = await _project(architecture: _refused, feature: _parsing);
     final node = _FakeNode(
       {_refused: _refusedAnswer},
@@ -425,9 +521,10 @@ void main() {
     expect(_parseFindings(report), [
       '$loginArchitecture:13 sequence | $_refusedLine',
     ]);
-    expect(_mermaidWarnings(report), [
-      'Mermaid parse skipped: node timed out after 1 s',
+    expect(_timedOutFindings(report), [
+      '$loginFeature:28 | ${_timedOutMessage(1)}',
     ]);
+    expect(_mermaidWarnings(report), isEmpty);
     final next = _FakeNode({});
     final rerun = await _check(project, next.runner);
     expect(next.sent, [

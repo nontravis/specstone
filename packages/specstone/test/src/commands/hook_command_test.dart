@@ -12,6 +12,8 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import '../../../../specstone_core/test/helpers/check_fixture.dart';
+import '../../../../specstone_core/test/helpers/cold_node.dart'
+    show coldHostCheckConfig;
 import '../../../../specstone_core/test/helpers/posix_modes.dart';
 import '../../../../specstone_core/test/helpers/shipped_pins.dart';
 import '../../../../specstone_core/test/helpers/write_fixture.dart'
@@ -79,6 +81,7 @@ sections:
 
 /// Returns the architecture doc with one parsing and one refused block.
 Map<String, String> _refusedArchitecture() => {
+  '.specstone/config.yaml': '${coldHostCheckConfig()}${shippedPinsConfig()}',
   '.specstone/templates/architecture.yaml': _parseOnlyLayer,
   'docs/$loginArchitecture':
       '# Login architecture\n\n'
@@ -109,6 +112,17 @@ Future<Map<String, String>> _environmentWithoutNode() async {
   if (!Platform.isWindows) return {key: empty.path};
   final system32 = '${Platform.environment['SystemRoot']}\\System32';
   return {key: '${empty.path};$system32'};
+}
+
+/// Returns an environment whose `PATH` holds a `node` that sleeps for 30 s,
+/// ahead of the real one.
+Future<Map<String, String>> _environmentWithHangingNode() async {
+  final shims = await Directory.systemTemp.createTemp('specstone_node_shim_');
+  addTearDown(() => shims.delete(recursive: true));
+  final shim = File('${shims.path}/node')
+    ..writeAsStringSync('#!/bin/sh\nexec sleep 30\n');
+  expect(Process.runSync('chmod', ['+x', shim.path]).exitCode, 0);
+  return {'PATH': '${shims.path}:${Platform.environment['PATH']}'};
 }
 
 void _expectE05(String out) {
@@ -978,6 +992,42 @@ void main() {
         ),
       );
     }, skip: _nodeStarts() ? null : 'node is not on PATH');
+
+    test('the post-edit hook prints the timed-out finding of a block whose '
+        'parse outlives the configured budget', () async {
+      final root = await writeCheckProject(
+        extra: {
+          ..._refusedArchitecture(),
+          '.specstone/config.yaml':
+              'check:\n  mermaid_parse_timeout_seconds: 1\n'
+              '${shippedPinsConfig()}',
+        },
+      );
+
+      final result = await spawn(
+        root,
+        _request(abs(root, loginArchitecture)),
+        environment: await _environmentWithHangingNode(),
+      );
+
+      expect(result.status, 0, reason: '${result.out}\n${result.err}');
+      final decoded = jsonDecode(result.out) as Map<String, Object?>;
+      final specific = decoded['hookSpecificOutput']! as Map<String, Object?>;
+      const message =
+          'Mermaid parse timed out after 1 s; raise '
+          'check.mermaid_parse_timeout_seconds in the project config';
+      final context = specific['additionalContext']! as String;
+      expect(
+        context,
+        allOf(
+          contains('$loginArchitecture:9: diagram_parse_timed_out: $message'),
+          contains('$loginArchitecture:14: diagram_parse_timed_out: $message'),
+          endsWith('2 findings'),
+          isNot(contains('skipped')),
+        ),
+      );
+      expect(result.err, isEmpty);
+    }, skip: Platform.isWindows ? 'the node shim is a POSIX script' : null);
 
     test(
       'with no Node the hook reports a stored row and prints no warning',

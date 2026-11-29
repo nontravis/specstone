@@ -135,6 +135,7 @@ void main() {
       'diagram_name_unknown',
       'diagram_actor_mismatch',
       'diagram_parse_failed',
+      'diagram_parse_timed_out',
       'suspect',
       'unconfirmed',
       'confirmed_entry_malformed',

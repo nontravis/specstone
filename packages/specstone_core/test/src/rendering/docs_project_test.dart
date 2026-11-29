@@ -101,6 +101,19 @@ void main() {
       expect(project.projectRoot.path, root.resolveSymbolicLinksSync());
     });
 
+    test('DocsProject carries the config check budget', () async {
+      final root = await fixtureProject({
+        '.specstone/config.yaml':
+            'check:\n  mermaid_parse_timeout_seconds: 25\n'
+            'packs:\n  prd-core: 1.1.0\n',
+      });
+
+      expect(
+        _open(root).check.mermaidParseTimeout,
+        const Duration(seconds: 25),
+      );
+    });
+
     test('codeRootOf is the project root when code_root is absent', () async {
       final root = await fixtureProject({});
 

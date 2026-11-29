@@ -804,6 +804,81 @@ void main() {
     expect(answer.warnings, ['Mermaid parse skipped: node not found']);
   });
 
+  test('a draft whose diagram parse outlives the budget is not approved '
+      'under auto', () async {
+    final root = await check.writeCheckProject(
+      extra: check.edit(check.loginFr, [
+        ('traced_from:\n', 'draft: true\ntraced_from:\n'),
+        (
+          'A wrong password must not sign in.\n',
+          'A wrong password must not sign in.\n\n'
+              '```mermaid\nsequenceDiagram\n  A->>B: ok\n```\n',
+        ),
+      ]),
+    );
+
+    final answer = await _approveAuto(
+      root,
+      _call(root, names: [_fr], noAudit: true),
+      runner: MermaidNodeRun(
+        start: (_) async => _HangingNodeProcess(),
+        timeout: const Duration(milliseconds: 200),
+      ),
+    );
+
+    expect(
+      answer.text,
+      'mode: auto\nask $_fr: check finding diagram_parse_timed_out\n',
+    );
+    expect(_isDraft(root, check.loginFr), isTrue);
+  });
+
+  test('a draft with an approved copy whose unchanged diagram times out in '
+      'both runs is not approved under auto', () async {
+    final root = await check.writeCheckProject(
+      extra: check.edit(check.loginFr, [
+        (
+          'A wrong password must not sign in.\n',
+          'A wrong password must not sign in.\n\n'
+              '```mermaid\nsequenceDiagram\n  A->>B: ok\n```\n',
+        ),
+      ]),
+    );
+    writeIn(
+      root,
+      (s) => approveDrafts(
+        s,
+        names: [_fr],
+        readLine: () => 'y',
+        out: StringBuffer(),
+        generators: noGenerators,
+      ),
+    );
+    ApprovedCopyStore(root).save(toLf(readDoc(root, check.loginFr)));
+    docFile(root, check.loginFr).writeAsStringSync(
+      readDoc(root, check.loginFr).replaceFirst('---\n', '---\ndraft: true\n'),
+    );
+    var starts = 0;
+
+    final answer = await _approveAuto(
+      root,
+      _call(root, names: [_fr], noAudit: true),
+      runner: MermaidNodeRun(
+        start: (_) async {
+          starts++;
+          return _HangingNodeProcess();
+        },
+        timeout: const Duration(milliseconds: 200),
+      ),
+    );
+
+    expect(
+      answer.text,
+      'mode: auto\nask $_fr: check finding diagram_parse_timed_out\n',
+    );
+    expect(starts, 1, reason: 'no second Node run for the approved copy');
+  });
+
   group('a long item the approved copy holds', () {
     final skipGit = hasGit ? null : 'git is not available';
 
@@ -1253,4 +1328,37 @@ final class _FakeNodeProcess implements Process {
 
   @override
   bool kill([ProcessSignal signal = ProcessSignal.sigterm]) => true;
+}
+
+/// A child that reads its input and never answers, until a kill ends it.
+final class _HangingNodeProcess implements Process {
+  new() {
+    unawaited(_stdin.stream.drain<void>());
+  }
+
+  final _stdin = StreamController<List<int>>();
+  final _stdout = StreamController<List<int>>();
+  final _exit = Completer<int>();
+
+  @override
+  IOSink get stdin => IOSink(_stdin);
+
+  @override
+  Stream<List<int>> get stdout => _stdout.stream;
+
+  @override
+  Future<int> get exitCode => _exit.future;
+
+  @override
+  Stream<List<int>> get stderr => const Stream.empty();
+
+  @override
+  int get pid => 0;
+
+  @override
+  bool kill([ProcessSignal signal = ProcessSignal.sigterm]) {
+    if (!_stdout.isClosed) unawaited(_stdout.close());
+    if (!_exit.isCompleted) _exit.complete(-9);
+    return true;
+  }
 }

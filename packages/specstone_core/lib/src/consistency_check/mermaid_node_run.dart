@@ -22,13 +22,17 @@ final class PendingBlock {
 
 /// What one Node run answered, and why it could not answer the rest.
 final class NodeParseOutcome {
-  const new({required this.answered, this.skipReason});
+  const new({required this.answered, this.skipReason, this.timedOutAfter});
 
   /// The parse result of each answered block, keyed by block hash.
   final Map<String, DiagramParse> answered;
 
-  /// One line saying why Node did not answer every block; null when it did.
+  /// One line saying why Node did not answer every block; null when it did, or
+  /// when the run timed out ([timedOutAfter]).
   final String? skipReason;
+
+  /// The budget the run outlived; null when it ended within it.
+  final Duration? timedOutAfter;
 }
 
 /// A `node` child that is parsing blocks.
@@ -86,7 +90,8 @@ final class MermaidNodeRun {
   /// Parses [pending] in one child process; never throws for a Node failure.
   ///
   /// Blocks sharing a hash go in once. A timeout keeps the results read before
-  /// the kill; any other failure answers no block. No block starts no process.
+  /// the kill and sets `timedOutAfter`; any other failure answers no block. No
+  /// block starts no process.
   Future<NodeParseOutcome> parse(List<PendingBlock> pending) async =>
       (await begin(pending)).finish();
 
@@ -173,10 +178,7 @@ final class MermaidNodeRun {
   NodeParseOutcome _outcome(List<PendingBlock> blocks, _ChildRun run) {
     final answered = _decodeLines(blocks, run.lines);
     if (run.timedOut) {
-      return NodeParseOutcome(
-        answered: answered,
-        skipReason: 'node timed out after ${_timeout.inSeconds} s',
-      );
+      return NodeParseOutcome(answered: answered, timedOutAfter: _timeout);
     }
     if (run.exitCode != 0) {
       final detail = run.stderrLine.isEmpty ? '' : ': ${run.stderrLine}';

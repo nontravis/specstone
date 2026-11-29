@@ -10,7 +10,7 @@ more work groups. It wrote no plan; one planner per group writes a part, then on
    `../../specstone-expert-sdd/references/dispatch.md` gives, with no doc text. Each takes the first dispatch's inputs
    written out again, its own `report:` in place of the first's, and these:
    - `group: <k> of <n>`, its entry's number;
-   - `bundles:` its entry's `targets:` line, file paths, and read plan line, as the block prints them;
+   - `bundles:` its entry's `targets:` line, file paths, and each read plan line, as the block prints them;
    - `check:` the block's `Check:` file;
    - `part:` `<folder>/reports/plan-engineer.part.<XXXXXX>.md`, the file its group's tasks go to.
 

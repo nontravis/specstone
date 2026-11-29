@@ -1123,6 +1123,38 @@ void main() {
       expect(lines.last, startsWith('read whole, in 1 read: lines 1-'));
     });
 
+    test('a story --for implement --out prints the refs plan line right after the refs header, naming every refs line', () async {
+      final project = await writeReadProject();
+      final stdout = await saved(project, [
+        story,
+        '--for',
+        'implement',
+        '--out',
+      ]);
+      final lines = const LineSplitter().convert(stdout);
+      final refsHeader = lines.indexWhere((line) => line.contains('.refs.txt'));
+      final refsLines = bundleFile(
+        project,
+        'login-email_login.implement.refs.txt',
+      ).readAsLinesSync();
+      final plan = lines[refsHeader + 1];
+      expect(
+        plan,
+        matches(
+          RegExp(
+            r'^read whole, in \d+ reads?: lines \d+-\d+(, lines \d+-\d+)*$',
+          ),
+        ),
+      );
+      final ranges = [
+        for (final m in RegExp(r'lines (\d+)-(\d+)').allMatches(plan))
+          (int.parse(m.group(1)!), int.parse(m.group(2)!)),
+      ];
+      expect(ranges.first.$1, 1);
+      expect(ranges.last.$2, refsLines.length);
+      expect(refsLines, isNot(contains(plan)));
+    });
+
     test('a bare --out at the root makes .specstone/bundles/, writes the read-first file, and prints its header and index', () async {
       final project = await writeReadProject();
       expect(
@@ -1953,7 +1985,15 @@ void main() {
       ) as Map<String, Object?>;
       expect(json['out'], first.resolveSymbolicLinksSync());
       final refsJson = json['refs']! as Map<String, Object?>;
-      expect(refsJson.keys.toList(), ['out', 'tokens', 'lines', 'docs']);
+      expect(refsJson.keys.toList(), [
+        'out',
+        'tokens',
+        'lines',
+        'docs',
+        'reads',
+      ]);
+      final reads = (refsJson['reads']! as List).cast<List<Object?>>();
+      expect(reads.last.last, refsJson['lines']);
       expect(refsJson['out'], refs.resolveSymbolicLinksSync());
     });
 

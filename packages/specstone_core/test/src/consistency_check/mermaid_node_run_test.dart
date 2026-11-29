@@ -57,8 +57,8 @@ void main() {
     },
   );
 
-  test('a hang keeps the answered blocks, names the timeout, and kills the '
-      'child', () async {
+  test('a hang keeps the answered blocks, marks the run timed out after its '
+      'budget, and kills the child', () async {
     final beat = File.fromUri(temp.uri.resolve('beat.txt'))..createSync();
     final outcome = await MermaidNodeRun(
       start: fake("""
@@ -73,7 +73,8 @@ $_twoResultLines
       timeout: const Duration(seconds: 5),
     ).parse(_blocks);
 
-    expect(outcome.skipReason, 'node timed out after 5 s');
+    expect(outcome.timedOutAfter, const Duration(seconds: 5));
+    expect(outcome.skipReason, isNull);
     expect(outcome.answered.keys, ['h0', 'h1']);
     expect(outcome.answered['h0']!.parses, isTrue);
     expect(outcome.answered['h0']!.diagram, 'sequence');
@@ -107,7 +108,7 @@ $_twoResultLines
     ).parse(_blocks);
     stopwatch.stop();
 
-    expect(outcome.skipReason, 'node timed out after 0 s');
+    expect(outcome.timedOutAfter, _shortDefault);
     expect(
       stopwatch.elapsed,
       greaterThanOrEqualTo(const Duration(milliseconds: 350)),
@@ -126,7 +127,7 @@ $_twoResultLines
       timeout: const Duration(seconds: 5),
     ).parse(_blocks);
 
-    expect(outcome.skipReason, 'node timed out after 5 s');
+    expect(outcome.timedOutAfter, const Duration(seconds: 5));
     expect(outcome.answered.keys, ['h0']);
   });
 
@@ -263,8 +264,8 @@ $_twoResultLines
     expect(outcome.answered.keys, ['h0', 'h1']);
   });
 
-  test('a child that never reads stdin ends at the deadline with the timeout '
-      'reason and no live child', () async {
+  test('a child that never reads stdin ends at the deadline with the run '
+      'marked timed out and no live child', () async {
     final script = fake(
       '  await Future<void>.delayed(const Duration(minutes: 1));',
     );
@@ -280,7 +281,7 @@ $_twoResultLines
     );
     final outcome = await running.finish();
 
-    expect(outcome.skipReason, 'node timed out after 2 s');
+    expect(outcome.timedOutAfter, const Duration(seconds: 2));
     await child.exitCode.timeout(
       const Duration(seconds: 10),
       onTimeout: () => fail('the child still runs'),
