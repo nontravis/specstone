@@ -30,13 +30,16 @@ enum IndexFaultCode {
 ///
 /// [message] is plain text with no location prefix.
 final class IndexFault implements SpecstoneFault {
-  new(this.code, this.message);
+  new(this.code, this.message, {this.cause});
 
   /// The catalog code of this fault.
   final IndexFaultCode code;
 
   /// Plain human text with no location prefix.
   final String message;
+
+  /// The underlying path and OS error, shown only by [toString].
+  final String? cause;
 
   @override
   int get exitStatus => code.exitStatus;
@@ -52,7 +55,10 @@ final class IndexFault implements SpecstoneFault {
   String toText() => message;
 
   @override
-  String toString() => toText();
+  String toString() => switch (cause) {
+    final cause? when cause.isNotEmpty => '$message (cause: $cause)',
+    _ => message,
+  };
 }
 
 /// The faults of one call that reads several names and finds two or more

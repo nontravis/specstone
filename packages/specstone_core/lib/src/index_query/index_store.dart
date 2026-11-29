@@ -392,8 +392,15 @@ final class IndexStore {
       );
     } on SqliteException catch (e) {
       throw _faultOf(e) ?? e;
-    } on FileSystemException {
-      throw IndexFault(IndexFaultCode.indexNotWritable, _notWritableMessage);
+    } on FileSystemException catch (e) {
+      throw IndexFault(
+        IndexFaultCode.indexNotWritable,
+        _notWritableMessage,
+        cause: [
+          if (e.path case final path?) 'path: $path',
+          if (e.osError case final osError?) 'os error: $osError',
+        ].join('; '),
+      );
     }
   }
 

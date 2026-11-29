@@ -405,6 +405,32 @@ void main() {
       },
     );
     test(
+      'a read-only .specstone/.gitignore fault keeps the refusing path in toString and leaves toText and toJson as they were',
+      skip: unreadablePathSkipReason(),
+      () async {
+        final r = await writeTree({
+          '.specstone/config.yaml': '',
+          '.specstone/.gitignore': '*.tmp\n',
+        });
+        final ignore = file(r, '.specstone/.gitignore');
+        Process.runSync('chmod', ['444', ignore.path]);
+        addTearDown(() => Process.runSync('chmod', ['644', ignore.path]));
+        late final IndexFault fault;
+        try {
+          IndexStore.open(r).close();
+          fail('open must throw');
+        } on IndexFault catch (e) {
+          fault = e;
+        }
+
+        expect(fault.toString(), contains('.gitignore'));
+        expect(fault.toText(), isNot(contains('.gitignore')));
+        expect(fault.toJson(), {
+          'error': {'code': 'index_not_writable', 'message': fault.toText()},
+        });
+      },
+    );
+    test(
       'a read-only .specstone/.gitignore is index_not_writable, exit 73, and leaves it and no index behind',
       skip: unreadablePathSkipReason(),
       () async {
