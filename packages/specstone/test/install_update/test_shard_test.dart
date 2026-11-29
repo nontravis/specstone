@@ -55,9 +55,10 @@ Future<List<String>> _shard(
   Directory root,
   String suite,
   int count,
-  int index,
-) async {
-  final run = await _runTool(root, [suite, '$count', '$index']);
+  int index, {
+  List<String> flags = const [],
+}) async {
+  final run = await _runTool(root, [suite, '$count', '$index', ...flags]);
   expect(run.exitCode, 0, reason: run.stderr);
   return run.lines;
 }
@@ -116,6 +117,37 @@ void main() {
       'test/b_test.dart',
       'test/c_test.dart',
       'test/e_test.dart',
+    ]);
+  });
+
+  // `dart test` starts files in the order given, so the longest file starts
+  // first instead of setting the shard's end.
+  test('--heaviest-first lists the heaviest file first, ties by path, and '
+      'the default lists by path', () async {
+    final root = await _fixture(
+      timings: _timings({
+        'core': {
+          'test/a_test.dart': 1,
+          'test/b_test.dart': 9,
+          'test/c_test.dart': 5,
+          'test/d_test.dart': 5,
+        },
+        'cli': {},
+      }),
+      prefix: '$_corePrefix/test',
+      files: [for (final n in 'abcd'.split('')) '${n}_test.dart'],
+    );
+    expect(await _shard(root, 'core', 1, 0, flags: ['--heaviest-first']), [
+      'test/b_test.dart',
+      'test/c_test.dart',
+      'test/d_test.dart',
+      'test/a_test.dart',
+    ]);
+    expect(await _shard(root, 'core', 1, 0), [
+      'test/a_test.dart',
+      'test/b_test.dart',
+      'test/c_test.dart',
+      'test/d_test.dart',
     ]);
   });
 
@@ -218,6 +250,10 @@ void main() {
         args: ['core', '2', '0'],
       ),
       'wrong argument count': (timings: validTimings, args: ['core', '2']),
+      'unknown flag': (
+        timings: validTimings,
+        args: ['core', '2', '0', '--fast'],
+      ),
       'suite without a test folder': (
         timings: validTimings,
         args: ['cli', '1', '0'],

@@ -1,10 +1,13 @@
 // Prints the test files of one CI shard, split by measured seconds.
 //
 // Usage: dart run tool/test_shard.dart <core|cli> <shard count> <shard index>
+//            [--heaviest-first]
 //
 // Run from the repo root. `core` is `packages/specstone_core`, `cli` is
 // `packages/specstone`. Prints one `*_test.dart` path per line, relative to
-// that package, `/`-separated, sorted ascending. Weights come from
+// that package, `/`-separated, sorted ascending. `--heaviest-first` prints the
+// heaviest file first (ties by path): `dart test` starts files in the order
+// given, so a long file then starts early. Weights come from
 // `tool/test_timings.json`. Exit 0 on success, 1 (nothing on stdout) on bad
 // arguments, a missing or malformed timing file, or a count above the number
 // of test files.
@@ -14,6 +17,7 @@ import 'dart:io';
 const String _timingsPath = 'tool/test_timings.json';
 const String _testSuffix = '_test.dart';
 const double _unknownWeight = 1.0;
+const String _heaviestFirst = '--heaviest-first';
 const Map<String, String> _packages = {
   'core': 'packages/specstone_core',
   'cli': 'packages/specstone',
@@ -39,16 +43,23 @@ void main(List<String> arguments) {
   }
 }
 
-/// The three positional arguments, checked.
+/// The three positional arguments and the order flag, checked.
 final class _Options {
-  const new({required this.suite, required this.count, required this.index});
+  const new({
+    required this.suite,
+    required this.count,
+    required this.index,
+    required this.isHeaviestFirst,
+  });
 
   factory parse(List<String> arguments) {
     const usage =
         'usage: dart run tool/test_shard.dart '
-        '<core|cli> <shard count> <shard index>';
-    if (arguments.length != 3) throw _Failure(usage);
-    final [suite, countText, indexText] = arguments;
+        '<core|cli> <shard count> <shard index> [$_heaviestFirst]';
+    final isHeaviestFirst =
+        arguments.length == 4 && arguments.last == _heaviestFirst;
+    if (arguments.length != 3 && !isHeaviestFirst) throw _Failure(usage);
+    final [suite, countText, indexText, ...] = arguments;
     final count = int.tryParse(countText);
     final index = int.tryParse(indexText);
     if (!_packages.containsKey(suite) || count == null || index == null) {
@@ -58,15 +69,22 @@ final class _Options {
     if (index < 0 || index >= count) {
       throw _Failure('shard index must be in 0..${count - 1}: $index');
     }
-    return _Options(suite: suite, count: count, index: index);
+    return _Options(
+      suite: suite,
+      count: count,
+      index: index,
+      isHeaviestFirst: isHeaviestFirst,
+    );
   }
 
   final String suite;
   final int count;
   final int index;
+  final bool isHeaviestFirst;
 }
 
-/// Returns the files of shard [options]`.index`, sorted by path.
+/// Returns the files of shard [options]`.index`, sorted by path, or heaviest
+/// first (ties by path) under `--heaviest-first`.
 List<String> _split(_Options options) {
   final files = _testFiles(_packages[options.suite]!);
   if (options.count > files.length) {
@@ -78,7 +96,14 @@ List<String> _split(_Options options) {
   final seconds = _readTimings(options.suite);
   final fallback = _medianOfKnown(files, seconds);
   final weights = {for (final file in files) file: seconds[file] ?? fallback};
-  return _assign(files, weights, options.count)[options.index]..sort();
+  final shard = _assign(files, weights, options.count)[options.index]..sort();
+  if (!options.isHeaviestFirst) return shard;
+  return shard..sort(
+    (a, b) => switch (weights[b]!.compareTo(weights[a]!)) {
+      0 => a.compareTo(b),
+      final order => order,
+    },
+  );
 }
 
 /// Deals [files] into [count] shards: longest first, into the lightest shard

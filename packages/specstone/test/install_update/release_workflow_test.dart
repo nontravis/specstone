@@ -51,7 +51,7 @@ Set<String> _upstream(YamlMap workflow, String name) {
 
 const _legs = <String, int>{
   'windows-latest core': 5,
-  'ubuntu-latest core': 3,
+  'ubuntu-latest core': 4,
   'macos-latest core': 2,
   'windows-latest cli': 2,
   'ubuntu-latest cli': 2,
@@ -85,7 +85,13 @@ void main() {
   });
 
   test('no leg of the ci test or lane jobs can pass while its tests fail', () {
-    for (final name in ['test', 'timing', 'baseline', 'timing-baseline']) {
+    for (final name in [
+      'checks',
+      'test',
+      'timing',
+      'baseline',
+      'timing-baseline',
+    ]) {
       final job = _job(ci, name);
       expect(job.containsKey('continue-on-error'), isFalse, reason: name);
       expect(job.containsKey('if'), isFalse, reason: name);
@@ -178,6 +184,7 @@ void main() {
       pick['run'],
       r'dart run tool/test_shard.dart ${{ matrix.suite }} '
       r'${{ matrix.shards }} ${{ matrix.shard }} '
+      r"${{ matrix.os == 'ubuntu-latest' && '--heaviest-first' || '' }} "
       r'> "$RUNNER_TEMP/shard-files.txt"',
     );
     const excludes = {

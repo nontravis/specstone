@@ -16,9 +16,11 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  analyze:
+  # One job for the static checks and the examples check keeps the run's job
+  # count within reach of the account's 20 concurrent jobs.
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: dart-lang/setup-dart@v1
@@ -37,16 +39,6 @@ jobs:
           test -z "$(git status --porcelain -- lib/src/templates/ lib/src/rendering/ lib/src/setup_migration/)"
       - run: dart format --output=none --set-exit-if-changed .
       - run: dart analyze --fatal-infos
-
-  examples:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-      - uses: dart-lang/setup-dart@v1
-        with:
-          sdk: 3.13.5
-      - run: dart pub get --enforce-lockfile
       - name: Build the CLI from this commit
         working-directory: packages/specstone
         run: dart build cli -t bin/specstone.dart -o "$RUNNER_TEMP/build"
@@ -59,7 +51,8 @@ jobs:
       # Each leg runs the files tool/test_shard.dart assigns it, split by
       # Windows seconds from tool/test_timings.json. When a leg drifts, refresh
       # the timings with `dart run tool/refresh_test_timings.dart <run id>`.
-      # Windows gets more core legs since it runs about 2.4x slower per file.
+      # Windows gets more core legs since it runs about 2.4x slower per file;
+      # ubuntu gets four since its slowest hosts run about 1.7x its fastest.
       matrix:
         include:
           - { os: windows-latest, suite: core, shards: 5, shard: 0 }
@@ -69,9 +62,10 @@ jobs:
           - { os: windows-latest, suite: core, shards: 5, shard: 4 }
           - { os: windows-latest, suite: cli, shards: 2, shard: 0 }
           - { os: windows-latest, suite: cli, shards: 2, shard: 1 }
-          - { os: ubuntu-latest, suite: core, shards: 3, shard: 0 }
-          - { os: ubuntu-latest, suite: core, shards: 3, shard: 1 }
-          - { os: ubuntu-latest, suite: core, shards: 3, shard: 2 }
+          - { os: ubuntu-latest, suite: core, shards: 4, shard: 0 }
+          - { os: ubuntu-latest, suite: core, shards: 4, shard: 1 }
+          - { os: ubuntu-latest, suite: core, shards: 4, shard: 2 }
+          - { os: ubuntu-latest, suite: core, shards: 4, shard: 3 }
           - { os: ubuntu-latest, suite: cli, shards: 2, shard: 0 }
           - { os: ubuntu-latest, suite: cli, shards: 2, shard: 1 }
           - { os: macos-latest, suite: core, shards: 2, shard: 0 }
@@ -93,9 +87,12 @@ jobs:
         with:
           sdk: 3.13.5
       - run: dart pub get --enforce-lockfile
+      # Ubuntu starts its longest file first, or that file ends the leg late;
+      # Windows keeps path order, since its spawn-heavy files then overlap.
       - name: Pick the shard's test files
         run: >-
           dart run tool/test_shard.dart ${{ matrix.suite }} ${{ matrix.shards }} ${{ matrix.shard }}
+          ${{ matrix.os == 'ubuntu-latest' && '--heaviest-first' || '' }}
           > "$RUNNER_TEMP/shard-files.txt"
       - name: Test specstone_core with coverage
         if: matrix.suite == 'core' && matrix.os == 'ubuntu-latest'
@@ -222,7 +219,7 @@ jobs:
       - name: Check the merged core coverage
         working-directory: packages/specstone_core
         run: |
-          test "$(find coverage/shards -name coverage.json | wc -l)" -eq 3
+          test "$(find coverage/shards -name coverage.json | wc -l)" -eq 4
           dart run coverage:format_coverage --lcov --check-ignore --package=. \
             -i coverage/shards -o coverage/lcov.info --fail-under=80
       - uses: actions/upload-artifact@v7
