@@ -123,11 +123,20 @@ final class MermaidNodeRun {
       process.kill(ProcessSignal.sigkill);
       if (!fedCompleter.isCompleted) fedCompleter.complete();
     });
+    // An error that is no broken pipe is the caller's to see, as `fed`'s own.
     unawaited(
-      _feed(process.stdin, blocks).whenComplete(() {
-        feedDeadline.cancel();
-        if (!fedCompleter.isCompleted) fedCompleter.complete();
-      }),
+      _feed(process.stdin, blocks).then(
+        (_) {
+          feedDeadline.cancel();
+          if (!fedCompleter.isCompleted) fedCompleter.complete();
+        },
+        onError: (Object error, StackTrace stack) {
+          feedDeadline.cancel();
+          if (!fedCompleter.isCompleted) {
+            fedCompleter.completeError(error, stack);
+          }
+        },
+      ),
     );
     final fed = fedCompleter.future;
     return RunningParse._(

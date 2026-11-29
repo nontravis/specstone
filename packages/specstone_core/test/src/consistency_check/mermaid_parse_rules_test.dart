@@ -241,8 +241,22 @@ void main() {
     );
     expect(rows(), 2);
 
+    int generation() {
+      final db = sqlite3.open(
+        File.fromUri(project.uri.resolve(indexFilePath)).path,
+      );
+      try {
+        return db.select('SELECT generation FROM meta').single['generation']
+            as int;
+      } finally {
+        db.close();
+      }
+    }
+
+    final before = generation();
     await _check(project, _FakeNode({_refused: _refusedAnswer}).runner);
     expect(rows(), 1);
+    expect(generation(), before);
   });
 
   test('a child that never reads stdin ends the run at the timeout with the warning and no live child', () async {
