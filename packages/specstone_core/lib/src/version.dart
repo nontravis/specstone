@@ -1,2 +1,2 @@
 /// The one version every Specstone package shares.
-const String specstoneVersion = '2.2.0';
+const String specstoneVersion = '2.2.1';
