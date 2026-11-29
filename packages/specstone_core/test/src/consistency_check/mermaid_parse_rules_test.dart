@@ -13,7 +13,10 @@ import 'package:specstone_core/src/consistency_check/check_run.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
 import 'package:specstone_core/src/consistency_check/mermaid_node_run.dart';
 import 'package:specstone_core/src/consistency_check/mermaid_parse_rules.dart';
+import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_store.dart';
+import 'package:specstone_core/src/rendering/generated_blocks.dart';
+import 'package:specstone_core/src/shipped_generators.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
@@ -213,6 +216,28 @@ void main() {
     await _check(project, next.runner);
 
     expect(next.sent.single, unorderedEquals([_parsing, _refused]));
+  });
+
+  test('a rule that throws kills the child the run started', () async {
+    final node = _FakeNode({}, hangOn: {_parsing});
+    final project = await _project(architecture: _parsing);
+    final session = openSession(project);
+    addTearDown(session.close);
+
+    await expectLater(
+      runCheck(
+        session,
+        mermaidRunner: node.runner,
+        generators: GeneratorRegistry<DocIndex>({
+          for (final kind in shippedGenerators().kinds)
+            kind: (_, _, _, _) => throw StateError('a rule'),
+        }),
+      ),
+      throwsStateError,
+    );
+
+    expect(node.starts, 1);
+    expect(node.kills, 1);
   });
 
   test('a mermaid block in an untyped markdown file is not read', () async {
@@ -459,6 +484,9 @@ final class _FakeNode {
   /// How many processes the runner started.
   int starts = 0;
 
+  /// How many children a kill ended.
+  int kills = 0;
+
   /// The block texts each start received, in input order.
   final List<List<String>> sent = [];
 
@@ -471,6 +499,7 @@ final class _FakeNode {
     final exit = Completer<int>();
     unawaited(_answer(input.stream, output, exit));
     return _FakeProcess(IOSink(input), output.stream, exit.future, () {
+      kills++;
       if (!output.isClosed) unawaited(output.close());
       if (!exit.isCompleted) exit.complete(_killedStatus);
     });

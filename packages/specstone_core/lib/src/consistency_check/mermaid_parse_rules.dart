@@ -92,12 +92,16 @@ final class MermaidParseStart {
   /// block waits for it.
   Future<void> get fed => _running?.fed ?? Future.value();
 
+  /// Stops the child and drops its answers; for a run that ends before
+  /// [finish].
+  Future<void> cancel() async => _running?.cancel();
+
   /// Waits for the child, stores its answers, and returns the report.
   Future<MermaidParseReport> finish() async {
     final running = _running;
     final fresh = running == null
         ? const _FreshParse(rows: {}, warnings: [])
-        : _storedFresh(_session, await running.outcome);
+        : _storedFresh(_session, await running.finish());
     final results = {..._stored, ...fresh.rows};
     return MermaidParseReport(
       findings: [

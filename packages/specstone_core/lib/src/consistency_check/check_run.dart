@@ -100,37 +100,44 @@ Future<CheckReport> runCheck(
     for (final doc in checked)
       if (doc.isTyped) doc,
   ], runner: mermaidRunner);
-  await parse.fed;
-  for (final doc in checked) {
-    findings.addAll(_docFindings(context, work, doc));
-    // Outside _docFindings, so an approved copy never runs it.
-    if (doc.isTyped) {
-      findings.addAll(checkGeneratedBlocks(context, doc, registry));
+  final MermaidParseReport parsed;
+  try {
+    await parse.fed;
+    for (final doc in checked) {
+      findings.addAll(_docFindings(context, work, doc));
+      // Outside _docFindings, so an approved copy never runs it.
+      if (doc.isTyped) {
+        findings.addAll(checkGeneratedBlocks(context, doc, registry));
+      }
     }
-  }
-  for (final feature in _featuresReached(context, scope, docPath)) {
-    findings.addAll(checkBundleSize(context, feature));
-  }
-  if (scope.isProject) {
+    for (final feature in _featuresReached(context, scope, docPath)) {
+      findings.addAll(checkBundleSize(context, feature));
+    }
+    if (scope.isProject) {
+      findings
+        ..addAll(docNamesInCode(context, work))
+        ..addAll(unresolvedTemplateReferences(context))
+        ..addAll(staleAgentBlocks(context))
+        ..addAll(codeTarget == null ? droppedTypeLayers(context) : const [])
+        ..addAll(
+          missingSingularDocs(context)
+              .where((finding) => scope.contains(finding.path)),
+        );
+    }
     findings
-      ..addAll(docNamesInCode(context, work))
-      ..addAll(unresolvedTemplateReferences(context))
-      ..addAll(staleAgentBlocks(context))
-      ..addAll(codeTarget == null ? droppedTypeLayers(context) : const [])
       ..addAll(
-        missingSingularDocs(context)
-            .where((finding) => scope.contains(finding.path)),
-      );
+        checkErrorCatalogs(
+          context,
+          _namesOf(scope),
+        ).where((finding) => scope.contains(finding.path)),
+      )
+      ..addAll(unreadableFindings(context, scope));
+    parsed = await parse.finish();
+  } on Object {
+    // Its answers are dropped; the child must not outlive the run.
+    await parse.cancel();
+    rethrow;
   }
-  findings
-    ..addAll(
-      checkErrorCatalogs(
-        context,
-        _namesOf(scope),
-      ).where((finding) => scope.contains(finding.path)),
-    )
-    ..addAll(unreadableFindings(context, scope));
-  final parsed = await parse.finish();
   context.saveCodeFiles(prunes: scope.isProject && codeTarget == null);
   return CheckReport(
     findings: [...findings, ...parsed.findings],

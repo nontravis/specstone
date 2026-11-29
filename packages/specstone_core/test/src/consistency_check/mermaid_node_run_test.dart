@@ -228,15 +228,61 @@ $_twoResultLines
     ).begin(_blocks);
 
     var answered = false;
-    unawaited(running.outcome.whenComplete(() => answered = true));
+    unawaited(running.finish().then((_) => answered = true));
     await running.fed;
     await Future<void>.delayed(const Duration(milliseconds: 100));
     expect(answered, isFalse);
 
     release.createSync();
-    final outcome = await running.outcome;
+    final outcome = await running.finish();
     expect(outcome.skipReason, isNull);
     expect(outcome.answered.keys, ['h0', 'h1']);
+  });
+
+  test('the timeout counts from finish, so a child held past it before '
+      'finish still answers', () async {
+    final release = File.fromUri(temp.uri.resolve('late_release.txt'));
+    final running = await MermaidNodeRun(
+      start: fake("""
+  await stdin.drain<void>();
+  while (!File(r'${release.path}').existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+$_twoResultLines
+"""),
+      timeout: _shortDefault,
+    ).begin(_blocks);
+
+    await Future<void>.delayed(_shortDefault * 2);
+    release.createSync();
+    final outcome = await running.finish();
+
+    expect(outcome.skipReason, isNull);
+    expect(outcome.answered.keys, ['h0', 'h1']);
+  });
+
+  test('cancel kills the child', () async {
+    final pidFile = File.fromUri(temp.uri.resolve('pid.txt'));
+    final running = await MermaidNodeRun(
+      start: fake("""
+  File(r'${pidFile.path}').writeAsStringSync('\$pid');
+  await stdin.drain<void>();
+  await Future<void>.delayed(const Duration(minutes: 1));
+"""),
+    ).begin(_blocks);
+    while (!pidFile.existsSync() || pidFile.readAsStringSync().trim().isEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
+    final pid = int.parse(pidFile.readAsStringSync().trim());
+    expect(Process.killPid(pid, ProcessSignal.sigcont), isTrue);
+
+    await running.cancel();
+
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (Process.killPid(pid, ProcessSignal.sigcont)) {
+      if (DateTime.now().isAfter(deadline)) fail('the child still runs');
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+    }
   });
 
   test('no block starts no process and gives no reason', () async {
