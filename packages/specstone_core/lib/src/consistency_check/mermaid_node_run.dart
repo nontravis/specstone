@@ -31,6 +31,18 @@ final class NodeParseOutcome {
   final String? skipReason;
 }
 
+/// A `node` child that is parsing blocks.
+final class RunningParse {
+  const new _({required this.fed, required this.outcome});
+
+  /// Completes when every byte is written to the child and its stdin is
+  /// closed, or the child is gone.
+  final Future<void> fed;
+
+  /// The outcome [MermaidNodeRun.parse] answers; it never throws.
+  final Future<NodeParseOutcome> outcome;
+}
+
 /// Parses Mermaid blocks in one `node` child, bounded by a timeout.
 final class MermaidNodeRun {
   new({
@@ -50,27 +62,54 @@ final class MermaidNodeRun {
   ///
   /// Blocks sharing a hash go in once. A timeout keeps the results read before
   /// the kill; any other failure answers no block. No block starts no process.
-  Future<NodeParseOutcome> parse(List<PendingBlock> pending) async {
+  Future<NodeParseOutcome> parse(List<PendingBlock> pending) async =>
+      (await begin(pending)).outcome;
+
+  /// Starts the child on [pending] and returns once it runs, so the caller can
+  /// work while it parses.
+  ///
+  /// The [RunningParse] holds the same outcome [parse] answers. The child's
+  /// timeout counts from this start.
+  Future<RunningParse> begin(List<PendingBlock> pending) async {
     final blocks = _distinctByHash(pending);
-    if (blocks.isEmpty) return const NodeParseOutcome(answered: {});
+    if (blocks.isEmpty) {
+      return RunningParse._(
+        fed: Future.value(),
+        outcome: Future.value(const NodeParseOutcome(answered: {})),
+      );
+    }
     final Process process;
     try {
       process = await _start(['-e', mermaidParseScript]);
     } on ProcessException catch (error) {
-      return NodeParseOutcome(
-        answered: const {},
-        skipReason: _startFailureReason(error),
+      return RunningParse._(
+        fed: Future.value(),
+        outcome: Future.value(
+          NodeParseOutcome(
+            answered: const {},
+            skipReason: _startFailureReason(error),
+          ),
+        ),
       );
     }
-    final run = await _drive(process, blocks);
-    return _outcome(blocks, run);
-  }
-
-  Future<_ChildRun> _drive(Process process, List<PendingBlock> blocks) async {
     final lines = <String>[];
     final stdoutReadable = _readLines(process.stdout, lines);
     final stderrLine = _firstLine(process.stderr);
     final fed = _feed(process.stdin, blocks);
+    return RunningParse._(
+      fed: fed,
+      outcome: _finish(process, blocks, lines, stdoutReadable, stderrLine, fed),
+    );
+  }
+
+  Future<NodeParseOutcome> _finish(
+    Process process,
+    List<PendingBlock> blocks,
+    List<String> lines,
+    Future<bool> stdoutReadable,
+    Future<String> stderrLine,
+    Future<void> fed,
+  ) async {
     var timedOut = false;
     final exitCode = await process.exitCode.timeout(
       _timeout,
@@ -81,12 +120,15 @@ final class MermaidNodeRun {
       },
     );
     await fed;
-    return _ChildRun(
-      lines: lines,
-      stdoutReadable: await stdoutReadable,
-      stderrLine: await stderrLine,
-      exitCode: exitCode,
-      timedOut: timedOut,
+    return _outcome(
+      blocks,
+      _ChildRun(
+        lines: lines,
+        stdoutReadable: await stdoutReadable,
+        stderrLine: await stderrLine,
+        exitCode: exitCode,
+        timedOut: timedOut,
+      ),
     );
   }
 

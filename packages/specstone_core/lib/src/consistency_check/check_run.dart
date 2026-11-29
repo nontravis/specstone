@@ -67,7 +67,8 @@ import 'package:specstone_core/src/shipped_generators.dart';
 /// project does not name, and a `TemplateFault` for an unknown doc type; the
 /// last three come from the index lookup.
 ///
-/// The Mermaid parse runs last, over the typed docs the run checks;
+/// The Mermaid parse starts first and runs beside the rules, over the typed
+/// docs the run checks;
 /// [mermaidRunner] stands in for Node in tests, and null starts `node`. The
 /// index then stores the code-file facts the run learned, and an index that
 /// cannot be written leaves them unstored. [generators] gives the blocks the
@@ -88,12 +89,19 @@ Future<CheckReport> runCheck(
   final scope = _scopeOf(context, target, docPath, codeTarget);
   final work = ImplementedWork(context, scope.targets);
   final findings = <Finding>[];
-  final typedDocs = <IndexedDoc>[];
   final registry = generators ?? shippedGenerators();
-  for (final doc in index.docs) {
-    if (!scope.contains(doc.docPath)) continue;
-    if (!context.isChecked(doc)) continue;
-    if (doc.isTyped) typedDocs.add(doc);
+  final checked = [
+    for (final doc in index.docs)
+      if (scope.contains(doc.docPath) && context.isChecked(doc)) doc,
+  ];
+  // Node parses the diagrams while the rules below run; the feed is awaited
+  // first, since the rules hold the event loop until they end.
+  final parse = await startMermaidParses(session, context, [
+    for (final doc in checked)
+      if (doc.isTyped) doc,
+  ], runner: mermaidRunner);
+  await parse.fed;
+  for (final doc in checked) {
     findings.addAll(_docFindings(context, work, doc));
     // Outside _docFindings, so an approved copy never runs it.
     if (doc.isTyped) {
@@ -122,16 +130,11 @@ Future<CheckReport> runCheck(
       ).where((finding) => scope.contains(finding.path)),
     )
     ..addAll(unreadableFindings(context, scope));
-  final parse = await checkMermaidParses(
-    session,
-    context,
-    typedDocs,
-    runner: mermaidRunner,
-  );
+  final parsed = await parse.finish();
   context.saveCodeFiles(prunes: scope.isProject && codeTarget == null);
   return CheckReport(
-    findings: [...findings, ...parse.findings],
-    warnings: [...context.unstatedWarnings, ...parse.warnings],
+    findings: [...findings, ...parsed.findings],
+    warnings: [...context.unstatedWarnings, ...parsed.warnings],
   );
 }
 

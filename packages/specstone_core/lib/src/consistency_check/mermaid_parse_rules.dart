@@ -39,6 +39,19 @@ Future<MermaidParseReport> checkMermaidParses(
   CheckContext context,
   List<IndexedDoc> docs, {
   MermaidNodeRun? runner,
+}) async =>
+    (await startMermaidParses(session, context, docs, runner: runner)).finish();
+
+/// Starts the parse of the Mermaid blocks of [docs] that have no stored
+/// result, so the caller can work while it runs.
+///
+/// Returns once the child runs. [MermaidParseStart.finish] reads the stored
+/// results the same way [checkMermaidParses] does.
+Future<MermaidParseStart> startMermaidParses(
+  ReadSession session,
+  CheckContext context,
+  List<IndexedDoc> docs, {
+  MermaidNodeRun? runner,
 }) async {
   final hashes = {
     for (final doc in docs) ..._blocksOf(context, doc).map((b) => b.hash),
@@ -52,14 +65,47 @@ Future<MermaidParseReport> checkMermaidParses(
     docs,
     hashes.difference(stored.keys.toSet()),
   );
-  final fresh = pending.isEmpty
-      ? const _FreshParse(rows: {}, warnings: [])
-      : await _parseFresh(session, pending, runner ?? MermaidNodeRun());
-  final results = {...stored, ...fresh.rows};
-  return MermaidParseReport(
-    findings: [for (final doc in docs) ..._findingsOf(context, doc, results)],
-    warnings: fresh.warnings,
+  final running = pending.isEmpty
+      ? null
+      : await (runner ?? MermaidNodeRun()).begin(pending);
+  return MermaidParseStart._(session, context, docs, stored, running);
+}
+
+/// A Mermaid parse in flight: the stored results and the child that parses
+/// the rest.
+final class MermaidParseStart {
+  const new _(
+    this._session,
+    this._context,
+    this._docs,
+    this._stored,
+    this._running,
   );
+
+  final ReadSession _session;
+  final CheckContext _context;
+  final List<IndexedDoc> _docs;
+  final Map<String, DiagramParse> _stored;
+  final RunningParse? _running;
+
+  /// Completes when the child holds every byte it needs, at once when no
+  /// block waits for it.
+  Future<void> get fed => _running?.fed ?? Future.value();
+
+  /// Waits for the child, stores its answers, and returns the report.
+  Future<MermaidParseReport> finish() async {
+    final running = _running;
+    final fresh = running == null
+        ? const _FreshParse(rows: {}, warnings: [])
+        : _storedFresh(_session, await running.outcome);
+    final results = {..._stored, ...fresh.rows};
+    return MermaidParseReport(
+      findings: [
+        for (final doc in _docs) ..._findingsOf(_context, doc, results),
+      ],
+      warnings: fresh.warnings,
+    );
+  }
 }
 
 /// Returns [raw] on one line: each whitespace run, line breaks included, made
@@ -102,12 +148,8 @@ List<PendingBlock> _pendingBlocks(
   return [...pending.values];
 }
 
-Future<_FreshParse> _parseFresh(
-  ReadSession session,
-  List<PendingBlock> pending,
-  MermaidNodeRun runner,
-) async {
-  final outcome = await runner.parse(pending);
+/// Stores the rows [outcome] answered and returns them with the warnings.
+_FreshParse _storedFresh(ReadSession session, NodeParseOutcome outcome) {
   final rows = [for (final row in outcome.answered.values) _oneLined(row)];
   final notStored = rows.isEmpty ? null : _storeOf(session, rows);
   return _FreshParse(

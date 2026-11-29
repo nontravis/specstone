@@ -1,6 +1,7 @@
 @Tags(['integration'])
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:specstone_core/src/consistency_check/mermaid_node_run.dart';
@@ -211,6 +212,31 @@ $_twoResultLines
 
     expect(outcome.skipReason, isNull);
     expect(outcome.answered.keys, ['same']);
+  });
+
+  test('begin returns while the child parses, its stdin fed before it '
+      'answers, and the outcome is the one parse gives', () async {
+    final release = File.fromUri(temp.uri.resolve('release.txt'));
+    final running = await MermaidNodeRun(
+      start: fake("""
+  await stdin.drain<void>();
+  while (!File(r'${release.path}').existsSync()) {
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+  }
+$_twoResultLines
+"""),
+    ).begin(_blocks);
+
+    var answered = false;
+    unawaited(running.outcome.whenComplete(() => answered = true));
+    await running.fed;
+    await Future<void>.delayed(const Duration(milliseconds: 100));
+    expect(answered, isFalse);
+
+    release.createSync();
+    final outcome = await running.outcome;
+    expect(outcome.skipReason, isNull);
+    expect(outcome.answered.keys, ['h0', 'h1']);
   });
 
   test('no block starts no process and gives no reason', () async {
