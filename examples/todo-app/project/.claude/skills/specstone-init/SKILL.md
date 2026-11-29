@@ -33,7 +33,7 @@ specstone init
   below.
 - **64, `config_exists`:** tell the Owner this folder is already a Specstone project, and stop. The CLI changed no
   file; run nothing more.
-- **78, `pack_not_found`:** name the pack the CLI refused, tell the Owner no file changed, and stop.
+- **78, `pack_not_found` or `pack_unreadable`:** name the pack the CLI refused, tell the Owner no file changed, and stop.
 - **Any other exit:** report the CLI's error and stop.
 
 ## 2. Fill each draft with the Owner
