@@ -1,7 +1,7 @@
 packs:
   prd-core: 1.33.0
   software-tech: 1.27.0
-  software-design-system: 1.8.0
+  software-design-system: 1.9.0
 agent_file_groups:
   - claude_code
   - shared

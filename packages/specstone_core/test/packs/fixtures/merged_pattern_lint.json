@@ -381,6 +381,17 @@
         "banned": {},
         "required": {}
       },
+      "specs": {
+        "banned": {
+          "token_value": {
+            "id": "token_value",
+            "pattern": "(?<![\\w/.-])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{4}|[0-9a-fA-F]{3})(?![\\w-])|(?<![\\w.#])(?:\\d+(?:\\.\\d+)?|\\.\\d+)(?:px|r?em|pt|dp|sp|ms|s|%)(?![\\w%])",
+            "message": "token value in a component's specs; guide line: it names tokens and writes no token value",
+            "in": "all"
+          }
+        },
+        "required": {}
+      },
       "props": {
         "banned": {
           "prop_type_value": {

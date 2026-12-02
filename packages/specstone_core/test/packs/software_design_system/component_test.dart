@@ -32,10 +32,13 @@ String _body({bool keyboard = false}) => [
 String _component({
   String? lifecycle = 'stable',
   String? feature = 'login',
+  List<String> designSource = const [],
   String? body,
 }) =>
     '---\n${lifecycle == null ? '' : 'lifecycle: $lifecycle\n'}'
-    '${feature == null ? '' : 'feature: $feature\n'}---\n\n'
+    '${feature == null ? '' : 'feature: $feature\n'}'
+    '${designSource.isEmpty ? '' : 'design_source:\n'
+              '${designSource.map((s) => '  - $s\n').join()}'}---\n\n'
     '# Primary button\n\n${body ?? _body()}';
 
 const _group = '# Buttons\n\n## Purpose\n\nGroups the buttons.\n';
@@ -114,6 +117,18 @@ void main() {
       ]);
     });
 
+    test('the design_source line names a design file or a link to a node in '
+        'a design tool', () {
+      expect(
+        fieldOf(component, 'design_source').description,
+        allOf(
+          contains('design file'),
+          contains('link to a node in a design tool'),
+          contains('node-id'),
+        ),
+      );
+    });
+
     test('the feature field joins inward in design and implement', () {
       expect(fieldOf(component, 'feature').bundleWith?.toJson(), [
         'design',
@@ -128,6 +143,7 @@ void main() {
         'Anatomy',
         'Variants',
         'States',
+        'Specs',
         'Props',
         'Examples',
         'Keyboard',
@@ -136,13 +152,59 @@ void main() {
       expect(sectionOf(component, 'purpose').summary, isTrue);
     });
 
-    test('only anatomy, variants, states, and keyboard are optional', () {
+    test('only anatomy, variants, states, specs, and keyboard are '
+        'optional', () {
       final optional = [
         for (final section in component.sections)
           if (!section.required) section.id,
       ];
-      expect(optional, ['anatomy', 'variants', 'states', 'keyboard']);
-      expect(component.sections, hasLength(9));
+      expect(optional, ['anatomy', 'variants', 'states', 'specs', 'keyboard']);
+      expect(component.sections, hasLength(10));
+    });
+
+    test('the anatomy guide links a part that is another component to that '
+        "component's doc", () {
+      expect(
+        sectionOf(component, 'anatomy').description,
+        allOf(
+          contains(
+            "a part that is another component links to that component's doc",
+          ),
+          contains('write this section when the component has two or more'),
+        ),
+      );
+    });
+
+    test('the variants guide asks for the combinations that exist when not '
+        'every one does', () {
+      expect(
+        sectionOf(component, 'variants').description,
+        allOf(
+          contains(
+            'when not every variant prop combination exists, state which do',
+          ),
+          contains(
+            'write this section when the component has more than one look',
+          ),
+        ),
+      );
+    });
+
+    test('the specs section asks for an element table and a size table of '
+        'token names, written for a visible look', () {
+      final specs = sectionOf(component, 'specs');
+      expect(specs.header, 'Specs');
+      expect(specs.required, isFalse);
+      expect(
+        specs.description,
+        allOf(
+          contains('element'),
+          contains('variant or state'),
+          contains('size'),
+          contains('token name'),
+          contains('when the component has a visible look'),
+        ),
+      );
     });
   });
 
@@ -230,6 +292,46 @@ void main() {
       },
     );
 
+    test('the props guide asks for the Prop, Type, Default, and Notes columns, '
+        'a dash for no default, and each choice value', () async {
+      final component = prdCoreDocType(
+        await resolveSoftwareDesignSystem(),
+        'component',
+      );
+      final description = sectionOf(component, 'props').description!;
+      const typeLine =
+          'Write one row per prop, its type one of `text`, `number`, '
+          '`boolean`, `choice`, and `on-tap` in the second column.';
+      expect(description, contains(typeLine));
+      final after = description.substring(
+        description.indexOf(typeLine) + typeLine.length,
+      );
+      expect(
+        after,
+        matches(RegExp(r'`Prop`[\s\S]*`Type`[\s\S]*`Default`[\s\S]*`Notes`')),
+      );
+      expect(after, contains('—'));
+      expect(after, contains('every value it takes'));
+    });
+
+    test('a props table with or without a Default column gives no '
+        'prop_type_value', () async {
+      final lines = await flaggedProps(
+        '## Props\n\n'
+        '| Prop | Type | Default | Notes |\n'
+        '|---|---|---|---|\n'
+        '| label | text | — | the caption |\n'
+        '| size | choice | medium | small, medium, or large |\n'
+        '| gap | number | 16px | |\n'
+        '| tint | text | #1A73E8 | |\n'
+        '| busy | boolean | false | |\n\n'
+        '| Prop | Type | Notes |\n'
+        '|---|---|---|\n'
+        '| tap | on-tap | |\n',
+      );
+      expect(lines, isEmpty);
+    });
+
     test('the message reads the guide line', () async {
       final component = prdCoreDocType(
         await resolveSoftwareDesignSystem(),
@@ -248,12 +350,108 @@ void main() {
     });
   });
 
+  group('component specs lint', () {
+    const tokenLink =
+        '[color-primary-hover](../../foundations/TOKENS.md#color-primary-hover)';
+    const linesClean = [
+      '| container | default | color-primary |',
+      '| container | hover | $tokenLink |',
+      '| medium | space-16 | color-blue-500 |',
+      '| raised | elevation-2 | |',
+    ];
+    const linesFlagged = [
+      '| container | default | #1A73E8 |',
+      '| label | default | `#fa0` |',
+      '| medium | 16px | 1.5rem |',
+      '| fade | 200ms | |',
+    ];
+
+    Future<List<String>> flaggedSpecs(String body) => bannedLines(
+      {
+        '.specstone/config.yaml': softwareDesignSystemConfig(),
+        'docs/$_groupDoc': _group,
+        'docs/$_componentDoc': _component(body: body),
+      },
+      _componentDoc,
+      'token_value',
+    );
+
+    test('a hex color or a unit value in Specs is token_value, and a token '
+        'name, a link to a token row, a fenced line, and a blank line give '
+        'none', () async {
+      final lines = await flaggedSpecs(
+        '## Specs\n\n${linesClean.join('\n')}\n\n```\n#1A73E8\n16px\n```\n\n'
+        '${linesFlagged.join('\n')}\n',
+      );
+      expect(lines, linesFlagged);
+    });
+
+    test('a hex color or a unit value in another section of a component is '
+        'no token_value', () async {
+      final lines = await flaggedSpecs(
+        '## When to use\n\nUse at 16px and above.\n\n'
+        '## Props\n\n| gap | number | 16px | the gap |\n'
+        '| tint | text | #1A73E8 | the fill |\n\n'
+        '## Examples\n\n| tinted | color: #1A73E8 |\n',
+      );
+      expect(lines, isEmpty);
+    });
+
+    test('the specs message reads the guide line', () async {
+      final component = prdCoreDocType(
+        await resolveSoftwareDesignSystem(),
+        'component',
+      );
+      final entry = sectionOf(
+        component,
+        'specs',
+      ).bannedPatterns!.singleWhere((e) => e.id == 'token_value');
+      expect(
+        entry.message,
+        "token value in a component's specs; guide line: it names tokens and "
+        'writes no token value',
+      );
+    });
+  });
+
   group('component doc check', () {
     test('a complete component in its group, with or without Keyboard, gives '
         'no finding', () async {
       expect(await _findings(_component()), isEmpty);
       expect(await _findings(_component(body: _body(keyboard: true))), isEmpty);
     });
+
+    test('a component with a Specs section of token-name tables gives no '
+        'finding', () async {
+      const specs =
+          '## Specs\n\n'
+          '| Element | Default | Hover |\n'
+          '|---|---|---|\n'
+          '| container | color-primary | color-primary-hover |\n\n'
+          '| Size | Height | Padding |\n'
+          '|---|---|---|\n'
+          '| medium | size-40 | space-16 |\n\n';
+      final body = _body().replaceFirst('## Props', '$specs## Props');
+      expect(body, contains('## Specs'));
+
+      expect(await _findings(_component(body: body)), isEmpty);
+    });
+
+    test(
+      'a design_source link to a design-tool node gives no finding',
+      () async {
+        expect(
+          await _findings(
+            _component(
+              designSource: [
+                'https://www.figma.com/design/AbC123/Kit?node-id=12-34#frame',
+              ],
+            ),
+          ),
+          isEmpty,
+        );
+      },
+    );
 
     test('a component with no feature is required_field_missing', () async {
       expect(

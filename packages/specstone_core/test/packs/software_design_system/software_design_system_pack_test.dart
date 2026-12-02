@@ -130,7 +130,7 @@ void main() {
   setUpAll(() async => set = await resolveSoftwareDesignSystem());
 
   group('manifest', () {
-    test('ships at 1.8.0 over software-tech with its nineteen doc types', () {
+    test('ships at 1.9.0 over software-tech with its nineteen doc types', () {
       final bytes = shippedPackFiles['software-design-system/pack.yaml'];
       expect(bytes, isNotNull);
       final manifest = PackManifest.parse(
@@ -138,7 +138,7 @@ void main() {
         file: 'packs/software-design-system/pack.yaml',
       );
       expect(manifest.name, 'software-design-system');
-      expect(manifest.version.toString(), '1.8.0');
+      expect(manifest.version.toString(), '1.9.0');
       expect(manifest.extendsPack, 'software-tech');
       expect(
         shippedPackFiles.keys.where(
@@ -161,7 +161,9 @@ void main() {
         for (final id in softwareDesignSystemIds)
           for (final section in set.lookup(id)!.sections)
             // D7: source_of_truth is optional and new at 1.7.0, so no mark.
-            if (section.id != 'source_of_truth') section.id,
+            // specs is optional and new at 1.9.0, so no mark either.
+            if (section.id != 'source_of_truth' && section.id != 'specs')
+              section.id,
       });
 
       final versions = shippedPackVersions();
@@ -199,31 +201,33 @@ void main() {
       );
     });
 
-    test('a project pinned at 1.7.0 upgrades to 1.8.0 with no step and no doc rewrite', () async {
+    test('a project pinned at 1.7.0 or 1.8.0 upgrades to 1.9.0 with no step and no doc rewrite', () async {
       final versions = shippedPackVersions();
-      final project = await writeTree({
-        '.specstone/config.yaml':
-            'packs:\n'
-            '  prd-core: ${versions['prd-core']}\n'
-            '  software-tech: ${versions['software-tech']}\n'
-            '  software-design-system: 1.7.0\n',
-        'docs/$_root/foundations/COLOR.md':
-            '# Color\n\n## Color roles\n\n'
-            '- **Primary** marks the one main action.\n',
-      });
-      final plan = planUpgradeRun(
-        project,
-        templates: TemplateResolver(),
-        homeDirectory: await writeTree({}),
-        generators: shippedGenerators(),
-      );
+      for (final pin in ['1.7.0', '1.8.0']) {
+        final project = await writeTree({
+          '.specstone/config.yaml':
+              'packs:\n'
+              '  prd-core: ${versions['prd-core']}\n'
+              '  software-tech: ${versions['software-tech']}\n'
+              '  software-design-system: $pin\n',
+          'docs/$_root/foundations/COLOR.md':
+              '# Color\n\n## Color roles\n\n'
+              '- **Primary** marks the one main action.\n',
+        });
+        final plan = planUpgradeRun(
+          project,
+          templates: TemplateResolver(),
+          homeDirectory: await writeTree({}),
+          generators: shippedGenerators(),
+        );
 
-      expect(plan.header, contains('software-design-system 1.7.0 -> 1.8.0'));
-      expect(plan.lists.toJson()['steps'], isEmpty);
-      expect(
-        plan.rewrites.where((rewrite) => rewrite.path.startsWith('docs/')),
-        isEmpty,
-      );
+        expect(plan.header, contains('software-design-system $pin -> 1.9.0'));
+        expect(plan.lists.toJson()['steps'], isEmpty);
+        expect(
+          plan.rewrites.where((rewrite) => rewrite.path.startsWith('docs/')),
+          isEmpty,
+        );
+      }
     });
 
     test('ships the shared lines serve_library_builders, library_spec_scope, and library_code_detail_home, naming nineteen doc types, and no shared field', () {
@@ -326,6 +330,26 @@ void main() {
         expect(entry.containsKey('pattern'), isFalse, reason: docTypeId);
         expect(entry['message'], isNotNull, reason: docTypeId);
       }
+    });
+
+    test("the component specs entry takes token_value by pattern_ref, leaving the shared entry's reach as it is", () {
+      final file = loadYaml(
+        utf8.decode(shippedPackFiles['software-design-system/component.yaml']!),
+      ) as YamlMap;
+      final section = (file['sections'] as YamlList).singleWhere(
+        (s) => (s as YamlMap)['id'] == 'specs',
+      ) as YamlMap;
+      final entry =
+          ((section['lint'] as YamlMap)['banned_patterns'] as YamlList)
+                  .singleWhere((e) => (e as YamlMap)['id'] == 'token_value')
+              as YamlMap;
+      expect(entry['pattern_ref'], 'token_value');
+      expect(entry.containsKey('pattern'), isFalse);
+      expect(entry['message'], isNotNull);
+      final shared = _manifest().shared.patterns.singleWhere(
+        (p) => p.id == 'token_value',
+      );
+      expect(shared.forDocTypes, isNot(contains('component')));
     });
 
     test('the pack writes no layer over a prd-core or software-tech doc '

@@ -45,7 +45,7 @@ const _guideTokenRows = <String, int>{
   'prd-core/user_story': 857,
   'software-design-system/accessibility': 296,
   'software-design-system/color': 300,
-  'software-design-system/component': 683,
+  'software-design-system/component': 819,
   'software-design-system/component_group': 296,
   'software-design-system/content': 291,
   'software-design-system/contributing': 291,
@@ -78,7 +78,7 @@ const _guideTokenRows = <String, int>{
 ///
 /// Recorded by hand with the rows; a guide line added pays for itself by a
 /// cut (D5).
-const _guideTokenSum = 38492;
+const _guideTokenSum = 38607;
 
 const _yamlExtension = '.yaml';
 

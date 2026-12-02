@@ -25,7 +25,7 @@ fields:
     type: source_ref
     list: true
     description: |-
-      Lists each design file or link the props were decided from.
+      Lists each design file or link to a node in a design tool (a Figma URL with its `node-id`) the props were decided from.
 sections:
   - id: purpose
     header: Purpose
@@ -42,20 +42,31 @@ sections:
   - id: anatomy
     header: Anatomy
     description: |-
-      List the named parts; write this section when the component has two or more.
+      List the named parts; a part that is another component links to that component's doc; write this section when the component has two or more.
   - id: variants
     header: Variants
     description: |-
-      List each variant with the prop value that picks it; write this section when the component has more than one look.
+      List each variant with the prop value that picks it; when not every variant prop combination exists, state which do; write this section when the component has more than one look.
   - id: states
     header: States
     description: |-
       List each state beyond default.
+  - id: specs
+    header: Specs
+    description: |-
+      Write a table of element to token name per variant or state, and one of size to token name per measurement; write this section when the component has a visible look; it names tokens and writes no token value.
+    lint:
+      banned_patterns:
+        - id: token_value
+          pattern_ref: token_value
+          message: "token value in a component's specs; guide line: it names tokens and writes no token value"
+          in: all
   - id: props
     header: Props
     required: true
     description: |-
       Write one row per prop, its type one of `text`, `number`, `boolean`, `choice`, and `on-tap` in the second column.
+      Columns `Prop`, `Type`, `Default` (the value a left-out prop takes, else `—`), `Notes` (a `choice` row lists every value it takes).
     lint:
       banned_patterns:
         - id: prop_type_value
