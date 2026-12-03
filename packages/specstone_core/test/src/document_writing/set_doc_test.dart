@@ -9,6 +9,8 @@ import 'dart:isolate';
 
 import 'package:specstone_core/src/consistency_check/check_run.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
+import 'package:specstone_core/src/doc_model/doc_anchors.dart'
+    show headingSlugOf;
 import 'package:specstone_core/src/doc_model/doc_splice.dart';
 import 'package:specstone_core/src/doc_model/doc_type_matcher.dart';
 import 'package:specstone_core/src/document_writing/approval.dart'
@@ -27,6 +29,8 @@ import 'package:specstone_core/src/index_query/get_docs.dart' show answerGet;
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart';
+import 'package:specstone_core/src/journeys/journey_generators.dart'
+    show journeyGenerators;
 import 'package:specstone_core/src/rendering/format_run.dart';
 import 'package:specstone_core/src/rendering/line_ending.dart';
 import 'package:specstone_core/src/rendering/models/line_ending.dart';
@@ -36,7 +40,14 @@ import 'package:specstone_core/src/templates/template_resolver.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
-import '../../helpers/check_fixture.dart' show checkOf, loginRecord, spots;
+import '../../helpers/check_fixture.dart'
+    show
+        checkOf,
+        loginRecord,
+        loginScenario1,
+        loginScenario2,
+        spots,
+        writeCheckProject;
 import '../../helpers/index_fixture.dart' show openSession;
 import '../../helpers/matrix_record_fixture.dart';
 import '../../helpers/no_generators.dart';
@@ -408,6 +419,44 @@ void main() {
       'prds/d01_context.md:3: link_anchor_missing',
     ]);
   });
+
+  test('a changed ### Scenario heading gives a journey step link the new anchor in the same write, and the reply lists the journey', () async {
+    const journeyDoc = 'prds/journeys/sign_in/JOURNEY.md';
+    const storyFromJourney =
+        '../../features/f01_login/us01_email_login/USER_STORY.md';
+    const newHeading = 'Scenario 1 — [happy] Sign in again';
+    const step2 =
+        'step: [login/email_login S2]($storyFromJourney#scenario-2--error-wrong-password)';
+    final root = await writeCheckProject(
+      extra: {
+        'docs/$journeyDoc':
+            '# Sign in\n\n## Goal\nReach the home page.\n\n## Flow\n\n## Steps\n'
+            '### 1. Open\nstep: [login/email_login S1]($storyFromJourney#scenario-1--happy-sign-in)\n\n'
+            '### 2. Wrong\n$step2\n',
+      },
+    );
+    const target = 'user_story:login/email_login#acceptance_criteria';
+    final answer = writeIn(
+      root,
+      (s) => answerSet(
+        s,
+        req(target, sectionBase(root, target)),
+        '\n${loginScenario1.replaceFirst('Scenario 1 — [happy] Sign in', newHeading)}\n\n$loginScenario2\n',
+        generators: journeyGenerators(),
+      ),
+    );
+    final journey = readDoc(root, journeyDoc);
+    expect(
+      journey,
+      contains(
+        'step: [login/email_login S1]($storyFromJourney#${headingSlugOf(newHeading)})\n',
+      ),
+    );
+    expect(journey, contains('$step2\n'));
+    expect(answer.json['rewritten'], [journeyDoc]);
+    expect(answer.text, contains('rewrote $journeyDoc\n'));
+  });
+
   group('a get-then-set round trip of a section', () {
     const target = 'user_story:login/email_login#acceptance_criteria';
 
