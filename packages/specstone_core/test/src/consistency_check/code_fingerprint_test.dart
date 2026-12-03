@@ -375,7 +375,7 @@ void main() {
           context.codeBytesOf(jaspr, 'gone.dart', reason: CodeRead.symbols),
           isNull,
         );
-        expect(context.unstatedWarnings, ['jaspr: $_goneWarning']);
+        expect(context.unstatedWarnings, ['jaspr: jaspr_ws/$_goneWarning']);
       },
     );
   });

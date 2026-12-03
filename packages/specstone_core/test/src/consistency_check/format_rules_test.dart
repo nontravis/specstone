@@ -14,9 +14,7 @@ import '../../helpers/check_fixture.dart';
 import '../../helpers/cold_node.dart';
 import '../../helpers/record_fixture.dart' show recordsRootTemplates;
 
-const _driftMessage =
-    'the file differs from what `specstone format` writes; run '
-    '`specstone format $loginFr`';
+const _driftMessage = 'the file differs from what `specstone format` writes';
 
 void main() {
   useColdHostNode();
@@ -159,7 +157,24 @@ void main() {
         .toList();
     expect(findings.map((f) => f.path), unorderedEquals([loginFr, record]));
     for (final finding in findings) {
-      expect(finding.message, endsWith('`specstone format ${finding.path}`'));
+      expect(finding.message, _driftMessage);
     }
+  });
+
+  test('format_drift ends with run: specstone format <DocPath>', () async {
+    final report = await checkOf(
+      await writeCheckProject(
+        extra: fr(
+          'A wrong password must not sign in.\n',
+          'A wrong password must not sign in.\n\n| Case       | Result  |\n|------------|---------|\n| wrong      | refused |\n',
+        ),
+      ),
+    );
+    final finding = report.findings.singleWhere(
+      (f) => f.kind == FindingKind.formatDrift,
+    );
+    expect(finding.run, ['specstone format $loginFr']);
+    expect(finding.textLines.last, '    run: specstone format $loginFr');
+    expect(finding.message, _driftMessage);
   });
 }

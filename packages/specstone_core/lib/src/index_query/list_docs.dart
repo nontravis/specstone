@@ -63,7 +63,11 @@ ReadAnswer answerList(DocIndex index, String docTypeId, ListFilters filters) {
   final scope = under == null
       ? null
       : {
-          for (final doc in index.under(under, codeTarget: codeTarget))
+          for (final doc in index.under(
+            under,
+            codeTarget: codeTarget,
+            suffix: SuffixUse.wholeDoc,
+          ))
             doc.docPath,
         };
   final docs = [
@@ -81,7 +85,11 @@ ReadAnswer answerList(DocIndex index, String docTypeId, ListFilters filters) {
 
 /// Returns [doc]'s `structure` line, ` — <summary>` and a line end after it.
 String _listLine(DocIndex index, IndexedDoc doc, String? codeTarget) {
-  final line = docLineWithStatus(doc, statusPartOf(index, doc, codeTarget));
+  final line = docLineWithStatus(
+    index,
+    doc,
+    statusPartOf(index, doc, codeTarget),
+  );
   final summary = doc.oneLineSummary;
   return summary == null ? '$line\n' : '$line — $summary\n';
 }

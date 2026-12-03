@@ -985,8 +985,7 @@ final class MoveJournal {
     } on FileSystemException {
       throw IndexFault(
         IndexFaultCode.indexNotWritable,
-        'cannot write .specstone/.gitignore; make it writable and run the '
-        'command again',
+        'cannot write .specstone/.gitignore; make it writable',
       );
     }
     if (steps.any(_movesToTrash)) _requireSameVolume(target, steps);

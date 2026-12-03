@@ -8,6 +8,57 @@ import 'package:test/test.dart';
 const _sentinel = Object();
 
 void main() {
+  test(
+    'an upper-case key is an item ID, a lower-case one or _lead a section key',
+    () {
+      for (final key in ['E03', 'S1', 'FR-2', 'A']) {
+        expect(isItemKey(key), isTrue, reason: key);
+      }
+      for (final key in [
+        'acceptance_criteria',
+        'edge_cases',
+        '_lead',
+        'e03',
+        '',
+        '1a',
+      ]) {
+        expect(isItemKey(key), isFalse, reason: key);
+      }
+    },
+  );
+
+  group('readBaseSuffix', () {
+    test('splits a trailing @<12 lowercase hex> from the text before it', () {
+      final read = readBaseSuffix('user_story:a/b#rules@0123456789ab');
+      expect(read!.rest, 'user_story:a/b#rules');
+      expect(read.hash, '0123456789ab');
+      expect(readBaseSuffix('a@b.md@0123456789ab')!.rest, 'a@b.md');
+    });
+    test('reads none for a hash of the wrong shape or one not at the end', () {
+      for (final text in [
+        'a',
+        'a@0123456789a',
+        'a@0123456789abc',
+        'a@0123456789AB',
+        'a@0123456789ab#key',
+      ]) {
+        expect(readBaseSuffix(text), isNull, reason: text);
+      }
+    });
+  });
+
+  group('namesDocPath', () {
+    test('a name names a path when it equals the path or its doc part', () {
+      expect(namesDocPath('a.md', 'a.md'), isTrue);
+      expect(namesDocPath('a.md', 'a.md#one'), isTrue);
+      expect(namesDocPath('a.md#one', 'a.md#one'), isTrue);
+      expect(namesDocPath('a.md#one', 'a.md#two'), isTrue);
+      expect(namesDocPath('prds/a · b.md#one', 'prds/a · b.md#one'), isTrue);
+      expect(namesDocPath('feature:a', 'a.md'), isFalse);
+      expect(namesDocPath('a.md', 'b.md'), isFalse);
+    });
+  });
+
   group('readDocAddress', () {
     void check(
       String text, {
@@ -460,8 +511,8 @@ void main() {
   });
 
   group('readStepTargetValue', () {
-    test('reads <story Name> S<N>, one space between', () {
-      final ref = readStepTargetValue('login/reset_password S3');
+    test('a step value reads <story>#S<N>', () {
+      final ref = readStepTargetValue('login/reset_password#S3');
       expect(ref, isNotNull);
       expect(ref!.storyName, 'login/reset_password');
       expect(ref.scenario, BigInt.from(3));
@@ -469,42 +520,63 @@ void main() {
     });
 
     test('reads a lettered step number', () {
-      final ref = readStepTargetValue('setup_migration/set_up_new_project S1a');
+      final ref = readStepTargetValue('setup_migration/set_up_new_project#S1a');
       expect(ref, isNotNull);
       expect(ref!.scenario, isNull);
       expect(ref.label, 'setup_migration/set_up_new_project#S1a');
     });
 
-    test('two spaces read as null', () {
+    test('a spaced step value no longer reads', () {
+      expect(readStepTargetValue('login/reset_password S3'), isNull);
       expect(readStepTargetValue('login/reset_password  S3'), isNull);
+    });
+
+    test('a value with no story name reads as null', () {
+      expect(readStepTargetValue('S3'), isNull);
+      expect(readStepTargetValue('#S3'), isNull);
+    });
+  });
+
+  group('readSpacedStepTarget', () {
+    test('reads <story Name> S<N>, one space between', () {
+      final ref = readSpacedStepTarget('login/reset_password S3');
+      expect(ref, isNotNull);
+      expect(ref!.storyName, 'login/reset_password');
+      expect(ref.scenario, BigInt.from(3));
+      expect(ref.label, 'login/reset_password#S3');
+    });
+
+    test('two spaces and the new form read as null', () {
+      expect(readSpacedStepTarget('login/reset_password  S3'), isNull);
+      expect(readSpacedStepTarget('login/reset_password#S3'), isNull);
     });
   });
 
   group('readStepLine', () {
     test('a step: link reads its text as the value', () {
       final line = readStepLine(
-        '[login/reset_password S3](../login/reset_password.md#scenario-3)',
+        '[login/reset_password#S3](../login/reset_password.md#scenario-3)',
       );
-      expect(line.value, 'login/reset_password S3');
+      expect(line.value, 'login/reset_password#S3');
       expect(line.destination, '../login/reset_password.md#scenario-3');
     });
 
     test('a step: link with a title or an angle destination reads its '
         'text as the value', () {
-      final titled = readStepLine('[a/b S1](x.md "t (1)")');
-      expect(titled.value, 'a/b S1');
+      final titled = readStepLine('[a/b#S1](x.md "t (1)")');
+      expect(titled.value, 'a/b#S1');
       expect(titled.destination, 'x.md');
 
-      final angled = readStepLine('[a/b S1](<x (1).md>)');
-      expect(angled.value, 'a/b S1');
+      final angled = readStepLine('[a/b#S1](<x (1).md>)');
+      expect(angled.value, 'a/b#S1');
       expect(angled.destination, 'x%20(1).md');
     });
 
     test('plain text reads as itself', () {
       for (final text in [
-        'login/reset_password S3',
-        '[login/reset_password S3] (a.md)',
-        '[a S1](a.md) and [b S2](b.md)',
+        'login/reset_password#S3',
+        '[login/reset_password#S3] (a.md)',
+        '[a#S1](a.md) and [b#S2](b.md)',
       ]) {
         final line = readStepLine(text);
         expect(line.value, text);

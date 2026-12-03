@@ -22,23 +22,26 @@ void main() {
     final finding = report.findings.single;
     expect(
       finding.textLine,
-      '$loginFr:1: required_field_missing: required field verify_method is missing',
+      'fr:login/email_login/check_password: required_field_missing: required field verify_method is missing',
     );
     expect(finding.toJson()['field'], 'verify_method');
   });
 
-  test('a value off its enum names the field, the line, and the four values', () async {
-    final report = await checkOf(
-      await writeCheckProject(
-        extra: fr('verify_method: test', 'verify_method: maybe'),
-      ),
-    );
-    expect(
-      report.findings.single.textLine,
-      '$loginFr:5: field_value_mismatch: verify_method is maybe; it takes test, analysis, inspection, or demonstration',
-    );
-    expect(report.findings.single.toJson()['value'], 'maybe');
-  });
+  test(
+    'a value off its enum names the field, the line, and the four values',
+    () async {
+      final report = await checkOf(
+        await writeCheckProject(
+          extra: fr('verify_method: test', 'verify_method: maybe'),
+        ),
+      );
+      expect(
+        report.findings.single.textLine,
+        'fr:login/email_login/check_password: field_value_mismatch: verify_method is maybe; it takes test, analysis, inspection, or demonstration',
+      );
+      expect(report.findings.single.toJson()['value'], 'maybe');
+    },
+  );
 
   test(
     'a list field written as a scalar, and a date that is not a date, mismatch',

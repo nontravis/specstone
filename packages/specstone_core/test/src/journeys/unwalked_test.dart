@@ -67,10 +67,10 @@ List<String> _lines(ReadAnswer answer) =>
 void main() {
   test('a three-scenario story whose '
       'Scenario 1 one step names lists S2 and S3', () async {
-    final answer = await _unwalked(_files(['$_story S1']));
+    final answer = await _unwalked(_files(['$_story#S1']));
     final lines = _lines(answer);
     expect(lines, hasLength(3));
-    expect(lines.first, startsWith('$_story (user_story)'));
+    expect(lines.first, startsWith('user_story:$_story'));
     expect(lines[1], '  S2 [error] Wrong password');
     expect(lines[2], '  S3 [happy] Step 3');
     final docs = answer.json['docs']! as List;
@@ -87,7 +87,7 @@ void main() {
   test('a story whose scenarios are all '
       'walked is not listed', () async {
     final answer = await _unwalked(
-      _files(['$_story S1', '$_story S2', '$_story S3']),
+      _files(['$_story#S1', '$_story#S2', '$_story#S3']),
     );
     expect(answer.text, isEmpty);
     expect(answer.json, {'docs': <Object?>[]});
@@ -96,13 +96,13 @@ void main() {
 
   test('a step of a draft journey walks its scenario', () async {
     final answer = await _unwalked(
-      _files(['$_story S1', '$_story S2'], draft: true),
+      _files(['$_story#S1', '$_story#S2'], draft: true),
     );
     expect(_lines(answer).skip(1), ['  S3 [happy] Step 3']);
   });
 
   test('a step naming a missing scenario walks nothing', () async {
-    final answer = await _unwalked(_files(['$_story S1', '$_story S9']));
+    final answer = await _unwalked(_files(['$_story#S1', '$_story#S9']));
     expect(_lines(answer).skip(1), [
       '  S2 [error] Wrong password',
       '  S3 [happy] Step 3',
@@ -110,7 +110,7 @@ void main() {
   });
 
   test('a step naming another story walks nothing here', () async {
-    final answer = await _unwalked(_files(['$_other S1']));
+    final answer = await _unwalked(_files(['$_other#S1']));
     expect(_lines(answer).skip(1), hasLength(3));
   });
 

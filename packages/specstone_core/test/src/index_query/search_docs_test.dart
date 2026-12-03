@@ -36,14 +36,27 @@ void main() {
       expect(
         heads(answer),
         containsAll([
-          'login/email_login/lock_after_failures#statement (fr) — Lock after failures',
-          'login/email_login#acceptance_criteria (user_story) — Agent signs in with email',
+          'fr:login/email_login/lock_after_failures#statement — Lock after failures',
+          'user_story:login/email_login#acceptance_criteria — Agent signs in with email',
         ]),
       );
       expect(answer.text, contains('\n  '));
       expect(answer.text, contains('lock the account'));
     },
   );
+  test('a hit opens <type>:<name>#<key>', () async {
+    final heads = answerSearch(index, 'lock the account', const SearchOptions())
+        .text
+        .split('\n')
+        .where((line) => line.isNotEmpty && !line.startsWith('  '));
+    expect(
+      heads,
+      contains(
+        'fr:login/email_login/lock_after_failures#statement — Lock after failures',
+      ),
+    );
+    expect(heads.where((head) => head.contains(' (fr)')), isEmpty);
+  });
   test(
     'a Thai phrase hits the untyped doc by DocPath and snake_case key',
     () async {
@@ -55,14 +68,14 @@ void main() {
   test('an alias hit points at the first section', () async {
     expect(
       heads(answerSearch(index, 'sign-in', const SearchOptions())),
-      contains('login#problem (feature) — Login'),
+      contains('feature:login#problem — Login'),
     );
   });
   test('a query inside two words hits the doc of each', () async {
     expect(
       heads(answerSearch(index, 'ount', const SearchOptions())),
       contains(
-        'login/email_login/lock_after_failures#statement (fr) — Lock after failures',
+        'fr:login/email_login/lock_after_failures#statement — Lock after failures',
       ),
     );
     final both = await searchIndexWith({
@@ -157,11 +170,7 @@ void main() {
       const SearchOptions(docTypeId: 'fr', under: 'login', limit: 2),
     );
     expect(heads(answer), hasLength(2));
-    expect(
-      heads(answer)
-          .every((h) => h.startsWith('login/') && h.contains(' (fr) ')),
-      isTrue,
-    );
+    expect(heads(answer).every((h) => h.startsWith('fr:login/')), isTrue);
   });
   test('the first search after a doc changed finds the new text and none of '
       'the old', () async {

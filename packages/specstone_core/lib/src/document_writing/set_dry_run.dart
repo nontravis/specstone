@@ -7,7 +7,7 @@ import 'package:specstone_core/src/consistency_check/mermaid_node_run.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart'
     show fileOfDocPath;
 import 'package:specstone_core/src/doc_model/reference_grammar.dart'
-    show readDocAddress;
+    show readBaseSuffix, readDocAddress;
 import 'package:specstone_core/src/document_writing/clean_draft_judge.dart'
     show carriedFindingsOf, findingKeyOf;
 import 'package:specstone_core/src/document_writing/generated_block_steps.dart';
@@ -41,18 +41,20 @@ final class DryRunRequest {
   });
 
   /// Reads the arguments of `set --dry-run`: [target] is
-  /// `<type>:<name>#<key>`, the key a section or `_lead`.
+  /// `<type>:<name>#<key>[@<hash>]`, the key a section or `_lead`.
   ///
   /// With an [index], a [target] that names a doc as a path has no section
   /// key, even when it holds `#`. Throws what [requireShape] throws.
   static DryRunRequest parse(
     String? target, {
-    String? base,
     DocIndex? index,
     String? codeTarget,
   }) {
     requireShape(target);
-    final SetAddress(:docPart, :sectionKey) = SetAddress.parse(target!, index);
+    final SetAddress(:docPart, :sectionKey, :base) = SetAddress.parse(
+      target!,
+      index,
+    );
     if (sectionKey == null) throw _missingSectionKey();
     return DryRunRequest(
       address: docPart,
@@ -72,7 +74,8 @@ final class DryRunRequest {
     if (target == null) {
       throw missingArgument('set', 'a target', _dryRunExample);
     }
-    if (readDocAddress(target).sectionKey case null || '') {
+    final text = readBaseSuffix(target)?.rest ?? target;
+    if (readDocAddress(text).sectionKey case null || '') {
       throw _missingSectionKey();
     }
   }
@@ -182,8 +185,8 @@ Future<ReadAnswer> answerSetDryRun(
   );
   return ReadAnswer(
     text:
-        '${partNamingLineOf(doc, target, currentBase)}\n${report.text}'
-        '${refresh.linesOf(dryRun: true)}',
+        '${partNamingLineOf(session.index, doc, target, currentBase)}\n'
+        '${report.text}${refresh.linesOf(dryRun: true)}',
     json: {'findings': report.json['findings']!, ...refresh.json},
     warnings: [...report.warnings, ...refresh.refused],
   );
@@ -204,6 +207,7 @@ String _writtenTextOf(
   String text,
 ) {
   final part = splicePart(
+    index: session.index,
     doc: doc,
     docType: docType,
     lfText: current,
@@ -213,7 +217,7 @@ String _writtenTextOf(
     text: text,
   );
   final retired = retireRemovedIds(
-    docPath: doc.docPath,
+    docAddress: session.index.addressOf(doc),
     before: current,
     after: part.lfText,
     type: docType,

@@ -58,12 +58,7 @@ class DeleteCommand extends WriteCommand {
     final dryRun = args.flag('dry-run');
     final yes = args.flag('yes');
     final planHash = args.option('plan');
-    checkPlanFlags(
-      yes: yes,
-      planHash: planHash,
-      planCommand: 'specstone delete',
-      dryRun: dryRun,
-    );
+    checkPlanFlags(yes: yes, planHash: planHash, dryRun: dryRun);
     if (dryRun) {
       return runWrite(
         (session) => answerDeleteDryRun(

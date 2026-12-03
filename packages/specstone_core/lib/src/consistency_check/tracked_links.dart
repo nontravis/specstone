@@ -13,6 +13,7 @@ import 'package:specstone_core/src/doc_model/doc_splice.dart'
 import 'package:specstone_core/src/doc_model/models/section_item.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart';
 import 'package:specstone_core/src/doc_model/reference_grammar.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/item_facts.dart'
     show itemKeyOfHead, sectionItemsAt;
@@ -703,14 +704,11 @@ Iterable<Finding> checkTrackedLinks(
       continue;
     }
     final entry = _entryOf(lines, link);
-    final field = link.entryKey == _overrideEntriesKey
-        ? ' in `$_overrideEntriesKey`'
-        : '';
     final targetPath = projectPathOfDocPath(upstream);
-    final read =
-        'read $block of $targetPath below, then record ${link.label}$field '
-        'with the fingerprint after it';
+    final target = context.addressOfDocPath(upstream);
+    final read = 'read $block of $target below';
     final text = _blockText(source);
+    final address = context.index.addressOf(doc);
     switch (_stateOf(doc, link, entry)) {
       case LinkState.clean:
         break;
@@ -726,10 +724,12 @@ Iterable<Finding> checkTrackedLinks(
             'link': link.label,
             'recorded': entry.fingerprint,
             'targetPath': targetPath,
+            'doc': target,
             'block': block,
             'text': text,
             'fingerprint': current,
           },
+          run: [stampCommand(address, link.label, current)],
         );
       case LinkState.unconfirmed:
         final waitsFor = _waitsForOf(doc, current, entry);
@@ -748,11 +748,18 @@ Iterable<Finding> checkTrackedLinks(
           keys: {
             'link': link.label,
             'targetPath': targetPath,
+            'doc': target,
             'block': block,
             if (entry != null) 'recorded': entry.fingerprint,
             if (waitsFor == WaitsFor.agent) 'text': text,
             'fingerprint': current,
           },
+          run: [
+            if (waitsFor == WaitsFor.agent)
+              stampCommand(address, link.label, current)
+            else
+              approveCommand(address),
+          ],
         );
     }
   }
@@ -766,53 +773,68 @@ Iterable<Finding> _checkRowLinks(
     final row = link.row;
     final recorded = row.fingerprint;
     final isOwner = link.waitsFor == WaitsFor.owner;
+    final command = isOwner
+        ? approveCommand(context.index.addressOf(link.fr))
+        : stampCommand(
+            context.index.addressOf(record),
+            row.label,
+            link.fingerprint,
+          );
     if (recorded == null) {
       yield context.finding(
         record,
         FindingKind.unconfirmed,
         line: row.line,
         message: isOwner
-            ? '${row.label} ${_rowWaitsMessage(link)}'
-            : '${row.label} records no fingerprint; ${_rowReadMessage(link)}',
+            ? '${row.label} ${_rowWaitsMessage(context, link)}'
+            : '${row.label} records no fingerprint; '
+                  '${_rowRead(context, link)}',
         waitsFor: link.waitsFor,
         keys: {
           'link': row.label,
           'targetPath': projectPathOfDocPath(link.fr.docPath),
+          'doc': context.index.addressOf(link.fr),
           'block': link.blockName,
           if (!isOwner) 'text': _blockText(link.source),
           'fingerprint': link.fingerprint,
         },
+        run: [command],
       );
     } else if (link.isSuspect) {
+      final tail = isOwner
+          ? _rowOwnerSuspectTail(context, link)
+          : _rowRead(context, link);
       yield context.finding(
         record,
         FindingKind.suspect,
         line: row.line,
         message:
             '${row.label} changed after it was confirmed, recorded $recorded; '
-            '${isOwner ? _rowOwnerSuspectTail(link) : _rowReadMessage(link)}',
+            '$tail',
         waitsFor: link.waitsFor,
         keys: {
           'link': row.label,
           'recorded': recorded,
           'targetPath': projectPathOfDocPath(link.fr.docPath),
+          'doc': context.index.addressOf(link.fr),
           'block': link.blockName,
           'text': _blockText(link.source),
           'fingerprint': link.fingerprint,
         },
+        run: [command],
       );
     }
   }
 }
 
-String _rowReadMessage(_RowLink link) =>
-    'read ${link.readName} of ${projectPathOfDocPath(link.fr.docPath)} below, '
-    'then record ${link.row.label} with the fingerprint after it';
+String _rowRead(CheckContext context, _RowLink link) =>
+    'read ${link.readName} of ${context.index.addressOf(link.fr)} below';
 
-String _rowOwnerSuspectTail(_RowLink link) => 'it ${_rowWaitsMessage(link)}';
+String _rowOwnerSuspectTail(CheckContext context, _RowLink link) =>
+    'it ${_rowWaitsMessage(context, link)}';
 
-String _rowWaitsMessage(_RowLink link) =>
-    "waits for the Owner's approve of ${projectPathOfDocPath(link.fr.docPath)}";
+String _rowWaitsMessage(CheckContext context, _RowLink link) =>
+    "waits for the Owner's approve of ${context.index.addressOf(link.fr)}";
 
 // The block as `format` lays it out, with the one line break that ends it
 // dropped, so each of its lines prints once and a trailing space the layout

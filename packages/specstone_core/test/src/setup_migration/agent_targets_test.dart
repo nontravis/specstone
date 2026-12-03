@@ -1273,8 +1273,7 @@ void main() {
               .having(
                 (f) => f.message,
                 'message',
-                'close the code fence that opens on this line, then run the '
-                    'command again',
+                'close the code fence that opens on this line',
               )
               .having(
                 (f) => f.more.single.message,
@@ -1307,8 +1306,7 @@ void main() {
                 .having(
                   (f) => f.message,
                   'message',
-                  'close the code fence that opens on this line, then run the '
-                      'command again',
+                  'close the code fence that opens on this line',
                 )
                 .having((f) => f.more, 'more', isEmpty)
                 .having((f) => f.exitStatus, 'exit', 65),
@@ -1332,8 +1330,7 @@ void main() {
               .having(
                 (f) => f.message,
                 'message',
-                'close the code fence that opens on this line, then run the '
-                    'command again',
+                'close the code fence that opens on this line',
               ),
         ),
       );
@@ -2372,9 +2369,7 @@ void main() {
 
     test('a malformed file refuses with the parse failure and the hand-repair '
         'wording, so the Owner knows what to repair', () async {
-      const repair =
-          '; repair the file by hand so it is one JSON object, then run the '
-          'command again';
+      const repair = '; repair the file by hand so it is one JSON object';
       final cases = <(List<int>, Object)>[
         (utf8.encode('{"hooks": '), matches(RegExp(r'^[^;"]+ at offset \d+$'))),
         (utf8.encode('// c\n{}\n'), matches(RegExp(r'^[^;"]+ at offset \d+$'))),
@@ -2706,9 +2701,7 @@ void main() {
     test('a file no run can merge into refuses naming it with the parse '
         'failure and the hand-repair wording, dry run or not, and writes '
         'nothing', () async {
-      const repair =
-          '; repair the file by hand so it is one JSON object, then run the '
-          'command again';
+      const repair = '; repair the file by hand so it is one JSON object';
       final cases = <(List<int>?, Object)>[
         (utf8.encode('{"hooks": '), matches(RegExp(r'^[^;"]+ at offset \d+$'))),
         (utf8.encode('// c\n{}\n'), matches(RegExp(r'^[^;"]+ at offset \d+$'))),

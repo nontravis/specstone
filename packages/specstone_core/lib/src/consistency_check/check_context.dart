@@ -17,6 +17,8 @@ import 'package:specstone_core/src/consistency_check/tree_rules.dart';
 import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_items.dart';
 import 'package:specstone_core/src/doc_model/models/section_item.dart';
+import 'package:specstone_core/src/doc_model/records_root.dart'
+    show projectPathOfDocPath;
 import 'package:specstone_core/src/index_query/code_root_files.dart'
     show normalCodeEntry;
 import 'package:specstone_core/src/index_query/doc_index.dart';
@@ -24,6 +26,7 @@ import 'package:specstone_core/src/index_query/held_sections.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/item_facts.dart'
     show generatedLineTest, leadBodyLinesOf, withGeneratedFenced;
+import 'package:specstone_core/src/index_query/item_links.dart' show docPlaceOf;
 import 'package:specstone_core/src/index_query/parents.dart';
 import 'package:specstone_core/src/index_query/read_session.dart';
 import 'package:specstone_core/src/rendering/docs_project.dart';
@@ -91,6 +94,20 @@ final class CheckContext {
   /// Returns the folder [target]'s code paths are written from.
   Directory codeRootOf(CodeTarget target) =>
       _session.project.codeRootOf(target);
+
+  /// Returns [path], read from [target]'s code root, as a path from the
+  /// project root.
+  String projectPathOfCode(CodeTarget target, String path) {
+    final root = normalCodeEntry(target.codeRoot);
+    return root.isEmpty ? path : '$root/$path';
+  }
+
+  /// Returns the address of the doc at [docPath], or its path from the project
+  /// root when the index holds no doc there.
+  String addressOfDocPath(String docPath) {
+    final doc = index.at(docPath);
+    return doc == null ? projectPathOfDocPath(docPath) : index.addressOf(doc);
+  }
 
   /// Returns the code roots of the other targets that lie inside [target]'s.
   List<String> nestedRootsOf(CodeTarget target) =>
@@ -234,15 +251,25 @@ final class CheckContext {
     required String message,
     WaitsFor? waitsFor,
     Map<String, Object> keys = const {},
+    List<String> run = const [],
   }) => Finding(
     kind: kind,
     path: doc.docPath,
     name: doc.isTyped ? doc.name : null,
+    place: _placeOf(doc, line),
     line: line,
     message: message,
     waitsFor: waitsFor,
     keys: keys,
+    run: run,
   );
+
+  // Line 1 reports the whole doc, so it has no section key.
+  String _placeOf(IndexedDoc doc, int line) {
+    final address = index.addressOf(doc);
+    if (line <= 1) return address;
+    return docPlaceOf(address, contentOf(doc), typeOf(doc), line);
+  }
 
   /// Returns the pattern of the banned [word], built once per run.
   RegExp bannedPatternOf(String word) =>
@@ -566,8 +593,7 @@ final class CheckContext {
   /// A file read through its target and through the project root, when the
   /// code root is the project root, warns once.
   List<String> get unstatedWarnings => [
-    for (final warning in _session.warnings)
-      if (!_stated.contains(warning)) warning,
+    ..._session.warningsNotIn(_stated),
     ...{
       for (final MapEntry(key: _CodeFile(:target, :path), value: reason)
           in _codeReads.unreadable)
@@ -580,7 +606,8 @@ final class CheckContext {
     final prefix = target != null && targets.length > 1
         ? '${target.name}: '
         : '';
-    return '$prefix$path: cannot read the file; ${reason.unchecked}';
+    final shown = target == null ? path : projectPathOfCode(target, path);
+    return '$prefix$shown: cannot read the file; ${reason.unchecked}';
   }
 }
 

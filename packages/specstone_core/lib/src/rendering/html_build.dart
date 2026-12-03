@@ -1,5 +1,9 @@
 import 'package:specstone_core/src/doc_model/doc_anchors.dart';
+import 'package:specstone_core/src/doc_model/doc_type_matcher.dart';
 import 'package:specstone_core/src/doc_model/models/doc_anchors.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
+import 'package:specstone_core/src/index_query/doc_index.dart' show docAddress;
+import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/rendering/doc_html.dart';
 import 'package:specstone_core/src/rendering/doc_reader.dart';
 import 'package:specstone_core/src/rendering/doc_tree.dart';
@@ -8,6 +12,7 @@ import 'package:specstone_core/src/rendering/formatter.dart';
 import 'package:specstone_core/src/rendering/html_page.dart';
 import 'package:specstone_core/src/rendering/line_ending.dart';
 import 'package:specstone_core/src/rendering/page_setup.dart';
+import 'package:specstone_core/src/templates/merged_doc_type.dart';
 
 /// The html copy of a target and the warnings raised while building it.
 final class HtmlBuild {
@@ -22,6 +27,59 @@ final class HtmlBuild {
   final List<String> warnings;
 }
 
+/// Names the docs of [_project] as [docAddress] does: `<doc type>:<name>`, or
+/// the DocPath when another doc of that type holds the name, as the twins of
+/// two targets do.
+///
+/// The twins are counted over the whole docs root, on the first name asked.
+final class _DocNames {
+  new(this._project);
+
+  final DocsProject _project;
+
+  late final Map<(String, String), int> _sameNamed = _countSameNamed();
+
+  String of(ReadableDoc read) {
+    final name = _nameOf(read.docPath, read.docType);
+    return docAddress(
+      IndexedDoc(
+        docPath: read.docPath,
+        docTypeId: read.docType.id,
+        name: name,
+        frontmatter: const {},
+        tokens: 0,
+      ),
+      sameNamed: _sameNamed[(read.docType.id, name)] ?? 1,
+    );
+  }
+
+  String _nameOf(String docPath, MergedDocType docType) => docNameOf(
+    docPath,
+    docType,
+    target: switch (_project.matcher.match(docPath)) {
+      MatchedDocType(:final target) => target,
+      _ => null,
+    },
+  );
+
+  Map<(String, String), int> _countSameNamed() {
+    final counts = <(String, String), int>{};
+    final entries = collectDocEntries(
+      Target(_project.docsRoot, ''),
+      _project.matcher,
+    );
+    for (final entry in entries.whereType<DocFile>()) {
+      if (_project.matcher.match(entry.docPath) case MatchedDocType(
+        :final docType,
+      )) {
+        final key = (docType.id, _nameOf(entry.docPath, docType));
+        counts[key] = (counts[key] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+}
+
 /// Builds the html copy of the docs under [target].
 ///
 /// Docs render as on disk, never reordered. A doc that cannot be read is
@@ -32,6 +90,7 @@ HtmlBuild buildHtml(
   Target target, {
   PageSetup page = PageSetup.defaults,
 }) {
+  final names = _DocNames(project);
   final readable = <(String, ReadableDoc)>[];
   final warnings = <String>[];
   final parseWarnings = <String>[];
@@ -48,7 +107,8 @@ HtmlBuild buildHtml(
       case final ReadableDoc read:
         if (!_matchesTemplate(read)) {
           warnings.add(
-            '${read.path} does not match its template; run specstone format',
+            '${names.of(read)} does not match its template\n'
+            '${runLine(formatCommand(entry.docPath))}',
           );
         }
         readable.add((entry.docPath, read));
@@ -72,8 +132,8 @@ HtmlBuild buildHtml(
     docAnchors.rendered(docPath, body.anchors);
     if (!body.bodyParsed) {
       parseWarnings.add(
-        '${read.path}: the markdown parser failed; its body is shown as plain '
-        'text',
+        '${names.of(read)}: the markdown parser failed; its body is '
+        'shown as plain text',
       );
     }
     rendered.add(

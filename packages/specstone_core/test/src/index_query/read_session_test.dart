@@ -562,6 +562,27 @@ void main() {
         contains('$fr matches two doc types: fr, legacy_fr'),
       );
     });
+    test(
+      'the candidate parent warning names its typed doc by address',
+      () async {
+        final session = openSession(
+          await writeLoginProject(
+            extra: {
+              'docs/prds/features/f03_login/FEATURE.md': '# Login again\n',
+            },
+          ),
+        );
+        addTearDown(session.close);
+        expect(
+          session.warnings,
+          contains(
+            'user_story:login/email_login has two candidate parent docs: '
+            'prds/features/f01_login/FEATURE.md, '
+            'prds/features/f03_login/FEATURE.md; it has no parent doc',
+          ),
+        );
+      },
+    );
     test('schema and API export files never appear', () async {
       final session = openSession(await writeLoginProject());
       addTearDown(session.close);
@@ -671,7 +692,7 @@ void main() {
           session.warnings,
           containsAll([
             'bad.md: not UTF-8 text; indexed with replacement characters',
-            'prds/features/f03_broken/FEATURE.md: frontmatter is not valid YAML; its values are not indexed',
+            'feature:broken: frontmatter is not valid YAML; its values are not indexed',
           ]),
         );
       },

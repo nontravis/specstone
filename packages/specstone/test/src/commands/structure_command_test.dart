@@ -105,7 +105,7 @@ void main() {
   test('structure prints the tree on stdout and exits 0', () async {
     final (:runner, :out, :err) = readRunner(await writeReadProject());
     expect(await runner.run(['structure']), 0);
-    expect(out.toString(), contains('login (feature) — Login · planned · '));
+    expect(out.toString(), contains('feature:login — Login · planned · '));
     expect(err.toString(), isEmpty);
   });
   test(
@@ -119,7 +119,7 @@ void main() {
       final lines = out.toString().split('\n');
       expect(lines.first, contains(' · planned · '));
       expect(
-        lines.where((l) => l.contains('(user_story)')).last,
+        lines.where((l) => l.trimLeft().startsWith('user_story:')).last,
         contains(' · skipped · '),
       );
       expect(
@@ -156,7 +156,12 @@ void main() {
   test('a target no doc carries exits 64 and names it', () async {
     final (:runner, :out, :err) = readRunner(await writeReadProject());
     expect(await runner.run(['structure', 'logn']), 64);
-    expect(err.toString(), 'no doc carries the name logn\n');
+    expect(
+      err.toString(),
+      'no doc carries the name logn\n'
+      'run: specstone structure feature:login\n'
+      'run: specstone structure architecture:login\n',
+    );
     expect(out.toString(), isEmpty);
   });
   test('two names of no doc exit 64 with one doc_not_found line each and print no tree', () async {
@@ -164,7 +169,10 @@ void main() {
     expect(await runner.run(['structure', 'logn', 'resett']), 64);
     expect(
       err.toString(),
-      'no doc carries the name logn\nno doc carries the name resett\n',
+      'no doc carries the name logn\nno doc carries the name resett\n'
+      'run: specstone structure feature:login resett\n'
+      'run: specstone structure architecture:login resett\n'
+      'run: specstone search resett\n',
     );
     expect(out.toString(), isEmpty);
   });
@@ -198,7 +206,8 @@ void main() {
       expect(await runner.run(['structure', '--json']), 73);
       expect(errorOf(err), {
         'code': 'index_not_writable',
-        'message': 'cannot write the index under .specstone/; make it writable and run the command again',
+        'message': 'cannot write the index under .specstone/; make it writable',
+        'run': ['specstone structure --json'],
       });
       expect(out.toString(), isEmpty);
     },
@@ -224,7 +233,8 @@ void main() {
       expect(await runner.run(['structure', '--json']), 75);
       expect(errorOf(err), {
         'code': 'index_busy',
-        'message': 'the index is busy; run the command again once the other call finishes',
+        'message': 'the index is busy; wait for the other call to finish',
+        'run': ['specstone structure --json'],
       });
       expect(out.toString(), isEmpty);
     },
@@ -271,9 +281,8 @@ void main() {
         'sections, no links, and the warning', () async {
       const emptyHash = 'e3b0c44298fc';
       const unparsedWarning =
-          'prds/features/f01_login/us01_email_login/'
-          'fr01_validate_credentials.md: the markdown parser failed; '
-          'its links are not indexed';
+          'fr:login/email_login/validate_credentials: the markdown parser '
+          'failed; its links are not indexed';
       final project = await writeReadProject(
         extra: {
           frKey:
@@ -386,7 +395,11 @@ void main() {
       ]) {
         final (:runner, :out, :err) = readRunner(bare);
         expect(await runner.run(args), 64, reason: '$args');
-        expect(err.toString(), 'no feature doc carries the name login\n');
+        expect(
+          err.toString(),
+          'no feature doc carries the name login\n'
+          'run: specstone list feature\n',
+        );
         expect(out.toString(), isEmpty);
       }
     });
@@ -400,6 +413,10 @@ void main() {
       expect(errorOf(err), {
         'code': 'doc_not_found',
         'message': 'no doc carries the name logn',
+        'run': [
+          'specstone structure feature:login --json',
+          'specstone structure architecture:login --json',
+        ],
       });
       expect(out.toString(), isEmpty);
     },

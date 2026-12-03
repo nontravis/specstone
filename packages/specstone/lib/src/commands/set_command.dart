@@ -6,10 +6,7 @@ import 'package:specstone_core/specstone_core.dart';
 class SetCommand extends WriteCommand {
   new() {
     argParser
-      ..addOption(
-        'base',
-        help: 'The base hash of the target, as `get` prints it.',
-      )
+      ..addOption('base', hide: true)
       ..addOption(
         'field',
         help:
@@ -25,16 +22,16 @@ class SetCommand extends WriteCommand {
         'batch',
         help:
             'A file of `get` text output, edited; writes every changed '
-            'block, or none. Takes no doc address, --base, --field, --title, '
-            'or --target; reads no stdin.',
+            'block, or none. Takes no doc address, --field, --title, or '
+            '--target; reads no stdin.',
       )
       ..addMultiOption(
         'remove-task',
         splitCommas: false,
         help:
             'Removes every entry of the task from every doc, in one write; '
-            'repeat it for more tasks. Takes no doc address, --base, '
-            '--field, --title, or --batch; reads no stdin.',
+            'repeat it for more tasks. Takes no doc address, --field, '
+            '--title, or --batch; reads no stdin.',
       )
       ..addFlag(
         'replace',
@@ -52,9 +49,9 @@ class SetCommand extends WriteCommand {
         help:
             'Ends a covers or implements entry of the doc with the code '
             'fingerprint you judged, as <entry>=<fingerprint>; repeat it for '
-            'more entries. Takes a doc address alone, with no --base, --field, '
-            '--title, --batch, --remove-task, --replace, or section key; '
-            'reads no stdin.',
+            'more entries. Takes a doc address alone, with no @<hash>, '
+            '--field, --title, --batch, --remove-task, --replace, or '
+            'section key; reads no stdin.',
       )
       ..addOption(
         'sync',
@@ -62,8 +59,8 @@ class SetCommand extends WriteCommand {
         help:
             'A filled group file of sync lines; reads the lines after its '
             '`==> verdicts <==` line, or the whole file when it holds none. '
-            'Takes no doc address, --base, --field, --title, --batch, '
-            '--stamp, --remove-task, or --replace; reads no stdin.',
+            'Takes no doc address, --field, --title, --batch, --stamp, '
+            '--remove-task, or --replace; reads no stdin.',
       )
       ..addFlag(
         'dry-run',
@@ -72,12 +69,21 @@ class SetCommand extends WriteCommand {
             'Prints the findings a write of the section or lead on stdin '
             'would add, and writes nothing. Takes a section target or '
             '#_lead alone, with no --field, --title, --batch, --replace, '
-            '--sync, --stamp, or --remove-task; --base is optional.',
+            '--sync, --stamp, or --remove-task; an @<hash> on the target is '
+            'optional.',
       )
       ..addFlag('json', negatable: false, help: 'Print JSON instead of text.');
     addTargetOption();
     addOutOption();
   }
+
+  @override
+  bool get readsStdin => const [
+    'batch',
+    'remove-task',
+    'stamp',
+    'sync',
+  ].every((option) => !(argResults?.wasParsed(option) ?? false));
 
   @override
   String get name => 'set';
@@ -93,10 +99,9 @@ class SetCommand extends WriteCommand {
 
   @override
   String get invocation =>
-      'specstone set <doc address>(#<section key> | '
-      '--field <field id> | --title) --base <hash> [--target <name>] '
-      '[--json]\n'
-      '       specstone set <doc address>#<section key> --base <hash> '
+      'specstone set <doc address>[#<section key>]@<hash> '
+      '[--field <field id> | --title] [--target <name>] [--json]\n'
+      '       specstone set <doc address>#<section key>@<hash> '
       '--replace [--target <name>] [--json]\n'
       '       specstone set --batch <file> [--json]\n'
       '       specstone set --remove-task <task id> [--remove-task <task id>] '
@@ -104,15 +109,20 @@ class SetCommand extends WriteCommand {
       '       specstone set <doc address> --stamp <entry>=<fingerprint> '
       '[--stamp <entry>=<fingerprint>] [--target <name>] [--json]\n'
       '       specstone set --sync <file> [--target <name>] [--json]\n'
-      '       specstone set <doc address>(#<section key> | #_lead) '
-      '[--base <hash>] --dry-run [--target <name>] [--json] '
-      '[--out [<path>]]';
+      '       specstone set <doc address>(#<section key> | #_lead)[@<hash>] '
+      '--dry-run [--target <name>] [--json] [--out [<path>]]';
 
   @override
   Future<int> run() async {
     final args = argResults!;
     final asJson = args.flag('json');
     final rest = args.rest;
+    if (args.option('base') != null) {
+      return fail(
+        IndexFault(IndexFaultCode.argumentInvalid, baseFlagGoneMessage),
+        asJson: asJson,
+      );
+    }
     if (args.flag('dry-run')) {
       return _runDryRun(rest.firstOrNull, asJson: asJson);
     }
@@ -138,7 +148,7 @@ class SetCommand extends WriteCommand {
     }
     final String text;
     try {
-      SetRequest.requireShape(rest.firstOrNull, args.option('base'));
+      SetRequest.requireShape(rest.firstOrNull);
       text = await console.readAll();
     } on SpecstoneFault catch (fault) {
       return fail(fault, asJson: asJson);
@@ -150,7 +160,6 @@ class SetCommand extends WriteCommand {
           rest.firstOrNull,
           field: args.option('field'),
           title: args.flag('title'),
-          base: args.option('base'),
           index: session.index,
           codeTarget: targetOf(args),
           replace: replace,
@@ -192,7 +201,6 @@ class SetCommand extends WriteCommand {
             session,
             DryRunRequest.parse(
               address,
-              base: args.option('base'),
               index: session.index,
               codeTarget: targetOf(args),
             ),
@@ -330,12 +338,13 @@ class SetCommand extends WriteCommand {
   }
 
   /// Throws [IndexFault] `argument_conflict` naming `--stamp` and the first of
-  /// `--base`, `--field`, `--title`, `--batch`, `--remove-task`, `--replace`,
+  /// `@<hash>`, `--field`, `--title`, `--batch`, `--remove-task`, `--replace`,
   /// or a section key that goes beside it.
   void _requireStampAlone() {
     final args = argResults!;
     final beside = [
-      if (args.option('base') != null) '--base',
+      if (args.rest.any((address) => readBaseSuffix(address) != null))
+        '@<hash>',
       if (args.option('field') != null) '--field',
       if (args.flag('title')) '--title',
       if (args.option('batch') != null) '--batch',
@@ -350,13 +359,12 @@ class SetCommand extends WriteCommand {
     );
   }
 
-  /// Throws [IndexFault] `argument_conflict` when a doc address, `--base`,
-  /// `--field`, `--title`, `--batch`, `--stamp`, `--remove-task`, or
-  /// `--replace` goes beside `--sync`.
+  /// Throws [IndexFault] `argument_conflict` when a doc address, `--field`,
+  /// `--title`, `--batch`, `--stamp`, `--remove-task`, or `--replace` goes
+  /// beside `--sync`.
   void _requireSyncAlone() {
     final args = argResults!;
     if (args.rest.isEmpty &&
-        args.option('base') == null &&
         args.option('field') == null &&
         args.option('batch') == null &&
         args.multiOption('stamp').isEmpty &&
@@ -367,17 +375,16 @@ class SetCommand extends WriteCommand {
     }
     throw IndexFault(
       IndexFaultCode.argumentConflict,
-      '--sync takes no doc address, --base, --field, --title, --batch, '
-      '--stamp, --remove-task, or --replace',
+      '--sync takes no doc address, --field, --title, --batch, --stamp, '
+      '--remove-task, or --replace',
     );
   }
 
-  /// Throws [IndexFault] `argument_conflict` when a doc address, `--base`,
-  /// `--field`, `--title`, or `--batch` goes beside `--remove-task`.
+  /// Throws [IndexFault] `argument_conflict` when a doc address, `--field`,
+  /// `--title`, or `--batch` goes beside `--remove-task`.
   void _requireRemoveTaskAlone() {
     final args = argResults!;
     if (args.rest.isEmpty &&
-        args.option('base') == null &&
         args.option('field') == null &&
         args.option('batch') == null &&
         !args.flag('title')) {
@@ -385,18 +392,16 @@ class SetCommand extends WriteCommand {
     }
     throw IndexFault(
       IndexFaultCode.argumentConflict,
-      '--remove-task takes no doc address, --base, --field, --title, or '
-      '--batch',
+      '--remove-task takes no doc address, --field, --title, or --batch',
     );
   }
 
-  /// Throws [IndexFault] `argument_conflict` when a doc address, `--base`,
-  /// `--field`, `--title`, or `--target` goes beside `--batch`, the file being
-  /// the only target.
+  /// Throws [IndexFault] `argument_conflict` when a doc address, `--field`,
+  /// `--title`, or `--target` goes beside `--batch`, the file being the only
+  /// target.
   void _requireBatchAlone() {
     final args = argResults!;
     if (args.rest.isEmpty &&
-        args.option('base') == null &&
         args.option('field') == null &&
         args.option('target') == null &&
         !args.flag('title')) {
@@ -404,7 +409,7 @@ class SetCommand extends WriteCommand {
     }
     throw IndexFault(
       IndexFaultCode.argumentConflict,
-      '--batch takes no doc address, --base, --field, --title, or --target',
+      '--batch takes no doc address, --field, --title, or --target',
     );
   }
 }

@@ -45,7 +45,7 @@ void main() {
     };
     for (final MapEntry(key: type, value: title) in fixedTitles.entries) {
       expect(await listRunner.run(['list', type, '--draft']), 0, reason: type);
-      expect(listOut.toString(), contains('$type ($type) — $title · draft · '));
+      expect(listOut.toString(), contains('$type:$type — $title · draft · '));
       listOut.clear();
     }
     expect(listErr.toString(), isEmpty);
@@ -155,8 +155,8 @@ void main() {
     expect(out.toString(), isEmpty);
     expect(
       err.toString(),
-      '.specstone/config.yaml: this folder is already a Specstone project; '
-      'run specstone migrate to upgrade its packs\n',
+      '.specstone/config.yaml: this folder is already a Specstone project\n'
+      'run: specstone migrate\n',
     );
   });
 

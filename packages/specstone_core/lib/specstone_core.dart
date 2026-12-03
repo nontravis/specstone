@@ -12,7 +12,9 @@ export 'src/consistency_check/suspect_list.dart' show answerListSuspect;
 export 'src/consistency_check/tree_rules.dart'
     show checkedFoldersOf, isInCheckedFolder;
 export 'src/doc_model/models/doc_address.dart';
-export 'src/doc_model/reference_grammar.dart' show readDocAddress;
+export 'src/doc_model/reference_grammar.dart'
+    show readBaseSuffix, readDocAddress;
+export 'src/doc_model/run_line.dart' show runLine, shellWord, specstoneCommand;
 export 'src/document_writing/approval.dart' show ApprovalHistory;
 export 'src/document_writing/approval_view.dart' show DraftView;
 export 'src/document_writing/approve_auto.dart'
@@ -38,7 +40,7 @@ export 'src/document_writing/remove_task_refs.dart'
 export 'src/document_writing/root_trust.dart' show locateReadRoots;
 export 'src/document_writing/set_batch.dart' show answerSetBatch;
 export 'src/document_writing/set_doc.dart'
-    show SetRequest, answerSet, replaceConflictMessage;
+    show SetRequest, answerSet, baseFlagGoneMessage, replaceConflictMessage;
 export 'src/document_writing/set_dry_run.dart'
     show DryRunRequest, answerSetDryRun;
 export 'src/document_writing/set_sync.dart' show answerSetSync;
@@ -86,7 +88,7 @@ export 'src/index_query/folder_prune.dart' show pruneSpecstoneFolder;
 export 'src/index_query/get_docs.dart' show answerGet;
 export 'src/index_query/group_files.dart' show answerGroupFiles;
 export 'src/index_query/index_fault.dart'
-    show IndexFault, IndexFaultCode, IndexFaults;
+    show IndexFault, IndexFaultCode, IndexFaults, NameMiss;
 export 'src/index_query/index_store.dart' show indexBusyTimeout;
 export 'src/index_query/list_docs.dart' show ListFilters, answerList;
 export 'src/index_query/models/indexed_doc.dart';
@@ -98,9 +100,9 @@ export 'src/index_query/read_answer.dart'
         docJson,
         docLine,
         missingArgument,
-        nameWithType,
         namingLine,
-        parsePositiveOption;
+        parsePositiveOption,
+        printedName;
 export 'src/index_query/read_session.dart' show ReadSession;
 export 'src/index_query/refs.dart' show answerRefs;
 export 'src/index_query/review_files.dart' show answerReviewFiles;
@@ -115,7 +117,7 @@ export 'src/index_query/work_groups.dart'
     show WorkGroup, WorkGroupPick, WorkUnit, pickWorkGroups, workGroupBudget;
 export 'src/journeys/first_confirmations.dart' show withFirstConfirmations;
 export 'src/journeys/journey_answers.dart'
-    show answerJourneyCode, answerJourneyPaths;
+    show answerJourneyCode, answerJourneyPath, answerJourneyPaths;
 export 'src/journeys/journey_generators.dart' show journeyGenerators;
 export 'src/journeys/unwalked.dart' show answerListUnwalked;
 export 'src/release_version.dart';

@@ -181,11 +181,15 @@ FindingKind? codePathFindingOf(CodePathField field, CodePathVerdict verdict) =>
 
 /// Returns the message of the finding [verdict] gives [entry] of [field], the
 /// text of [codePathFindingOf]'s kind.
+///
+/// [shown] writes a path the message names unquoted, such as [entry] read from
+/// a code root, from the project root; a quoted entry stays as written.
 String codePathMessageOf(
   CodePathField field,
   String entry,
-  CodePathVerdict verdict,
-) => switch (verdict) {
+  CodePathVerdict verdict, {
+  String Function(String path) shown = _asWritten,
+}) => switch (verdict) {
   CodePathVerdict(kind: CodePathKind.empty)
       when field == CodePathField.covers =>
     '"$entry" names no path of its own, only the whole root; the Owner sets '
@@ -195,10 +199,12 @@ String codePathMessageOf(
     '"$entry" holds a `..` segment, which no code path may hold',
   CodePathVerdict(kind: CodePathKind.wrongCase, :final diskPath?)
       when field == CodePathField.implements =>
-    '$entry is spelled $diskPath on disk',
-  _ when field == CodePathField.implements => '$entry is no file',
-  _ => '$entry names nothing on disk',
+    '${shown(entry)} is spelled ${shown(diskPath)} on disk',
+  _ when field == CodePathField.implements => '${shown(entry)} is no file',
+  _ => '${shown(entry)} names nothing on disk',
 };
+
+String _asWritten(String path) => path;
 
 /// Returns the `covers_entry_empty`, `covers_path_outside`,
 /// `covers_path_missing`, and `code_root_missing` findings of a typed [doc].
@@ -234,6 +240,7 @@ Iterable<Finding> checkCoversAndCodeRoots(
       field.id,
       base,
       pathOf: (value) => CodeLinkEntry(value).pointer,
+      target: readsFromProjectRoot(field) ? null : target,
     );
   }
   if (codeRoot == null || !context.typeHoldsField(type, _codeField)) return;
@@ -244,6 +251,7 @@ Iterable<Finding> checkCoversAndCodeRoots(
     _codeField,
     codeRoot,
     pathOf: (value) => value,
+    target: target,
   );
 }
 
@@ -251,7 +259,8 @@ Iterable<Finding> checkCoversAndCodeRoots(
 /// [pathOf] reads it, [codePathFindingOf] faults from [base].
 ///
 /// A null [base] is a target still waiting: no disk is read, so only an empty
-/// or `..` entry is faulted.
+/// or `..` entry is faulted. A [target] says [base] is its code root, so a
+/// message names a path from the project root.
 Iterable<Finding> _pathFindings(
   CheckContext context,
   IndexedDoc doc,
@@ -259,7 +268,10 @@ Iterable<Finding> _pathFindings(
   String fieldId,
   Directory? base, {
   required String Function(String value) pathOf,
+  CodeTarget? target,
 }) sync* {
+  String shown(String path) =>
+      target == null ? path : context.projectPathOfCode(target, path);
   for (final YamlEntry(:value, :line)
       in context.linesOf(doc).entriesOf(fieldId)) {
     if (value is! String) continue;
@@ -278,8 +290,11 @@ Iterable<Finding> _pathFindings(
       doc,
       kind,
       line: line,
-      message: codePathMessageOf(field, entry, verdict),
-      keys: {'entry': entry},
+      message: codePathMessageOf(field, entry, verdict, shown: shown),
+      keys: {
+        'entry': entry,
+        if (shown(entry) != entry) 'codePath': shown(entry),
+      },
     );
   }
 }

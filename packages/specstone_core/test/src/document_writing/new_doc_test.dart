@@ -79,7 +79,7 @@ void main() {
         generators: noGenerators,
       ),
     );
-    expect(answer.text, '==> login/forgot_email (user_story) · $path <==\n');
+    expect(answer.text, '==> user_story:login/forgot_email · $path <==\n');
   });
 
   test(
@@ -906,7 +906,7 @@ void main() {
     );
     const path = 'prds/features/garden/f01_herbs/FEATURE.md';
     expect(docOf(answer)['path'], path);
-    expect(answer.text, '==> garden/herbs (feature) · $path <==\n');
+    expect(answer.text, '==> feature:garden/herbs · $path <==\n');
     expect(hasDoc(root, path), isTrue);
   });
 
@@ -1220,7 +1220,7 @@ void main() {
             allOf(
               indexFault(
                 IndexFaultCode.argumentInvalid,
-                'shop/cart/deep/deeper (feature) sits 3 levels deep, the '
+                'feature:shop/cart/deep/deeper sits 3 levels deep, the '
                 'limit, so it takes no sub-feature',
               ),
               isA<IndexFault>().having((f) => f.exitStatus, 'exit', 64),
@@ -1452,7 +1452,7 @@ void main() {
     expect(raced, isTrue);
     expect(
       answer.text,
-      startsWith('==> login/x (user_story) · prds/features/f01_login/us05_x/'),
+      startsWith('==> user_story:login/x · prds/features/f01_login/us05_x/'),
     );
     expect(
       hasDoc(root, 'prds/features/f01_login/us05_x/USER_STORY.md'),
@@ -1783,7 +1783,7 @@ sections:
   test('a text holding a column-0 naming line outside a fence is refused and nothing is created', () async {
     final root = await writeWriteProject();
     const naming =
-        '==> other (feature) · prds/features/f01_other/FEATURE.md#problem · base 55884d229b07 <==';
+        '==> feature:other#problem@55884d229b07 · prds/features/f01_other/FEATURE.md#problem <==';
     for (final text in [
       '# Mine\n\nExample:\n$naming\nbody\n',
       '---\nvision:\n  - PV-01\n---\n\n# Mine\n\n$naming\n',
@@ -1818,7 +1818,7 @@ sections:
   test('a naming line inside a fence or indented is written as text', () async {
     final root = await writeWriteProject();
     const naming =
-        '==> other (feature) · prds/features/f01_other/FEATURE.md#problem · base 55884d229b07 <==';
+        '==> feature:other#problem@55884d229b07 · prds/features/f01_other/FEATURE.md#problem <==';
     writeIn(
       root,
       (s) => answerNew(
@@ -1878,7 +1878,7 @@ sections:
         );
         expect(
           answer.text,
-          '==> feedback/toast (architecture) · $path <==\n',
+          '==> architecture:feedback/toast · $path <==\n',
           reason: target,
         );
         expect(docOf(answer)['path'], path, reason: target);

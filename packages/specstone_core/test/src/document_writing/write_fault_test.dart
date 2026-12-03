@@ -35,6 +35,28 @@ void main() {
     );
   });
 
+  test(
+    'run commands stay out of toText and toJson, which fail prints once',
+    () {
+      final fault = WriteFault(
+        WriteFaultCode.migratePending,
+        'a migration is unfinished',
+        run: ['specstone migrate'],
+        rerun: true,
+      );
+      expect(fault.run, ['specstone migrate']);
+      expect(fault.rerun, isTrue);
+      expect(fault.toText(), 'a migration is unfinished');
+      expect(fault.toJson(), {
+        'error': {
+          'code': 'migrate_pending',
+          'message': 'a migration is unfinished',
+        },
+      });
+      expect(WriteFault(WriteFaultCode.docExists, 'x').run, isEmpty);
+    },
+  );
+
   test('doc_referenced lists relatedFiles after "; also"; owner_terminal_required exits 77 with no file', () {
     final fault = WriteFault(
       WriteFaultCode.docReferenced,

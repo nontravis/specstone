@@ -11,6 +11,7 @@ final class BatchEntry {
     this.key,
     this.line,
     this.current,
+    this.misses = const [],
   });
 
   /// Returns the entry of a block that raised [fault].
@@ -36,6 +37,7 @@ final class BatchEntry {
       file: file,
       key: key,
       current: fault is WriteFault ? fault.current : null,
+      misses: fault is IndexFault ? fault.misses : const [],
     );
   }
 
@@ -56,6 +58,10 @@ final class BatchEntry {
 
   /// The current text and base of a stale block.
   final CurrentTarget? current;
+
+  /// The names the block named that no doc carries; empty for any other
+  /// fault.
+  final List<NameMiss> misses;
 
   /// Returns `<file>[:<line>][: <key>]: <message>`.
   String toText() {
@@ -80,7 +86,7 @@ final class BatchEntry {
 ///
 /// A file-level fault names the `--batch` file alone; any other holds every
 /// refused block and line in file order.
-final class BatchFault implements SpecstoneFault {
+final class BatchFault implements SpecstoneFault, RunsCommands {
   /// Returns the fault of a batch whose [entries], at least one, were refused.
   new(this.entries)
     : isFileLevel = false,
@@ -102,6 +108,17 @@ final class BatchFault implements SpecstoneFault {
 
   /// Whether the fault refuses the file alone, naming no block or line.
   final bool isFileLevel;
+
+  /// The `get` command of each close doc of every name no doc carries, else
+  /// the command that finds one, each once.
+  @override
+  List<String> get run => {
+    for (final entry in entries)
+      for (final miss in entry.misses) ...miss.getCommands,
+  }.toList();
+
+  @override
+  bool get rerun => false;
 
   /// 75 when every entry is a stale block, which a retry clears, else 64.
   @override

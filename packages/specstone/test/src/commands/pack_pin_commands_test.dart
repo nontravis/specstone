@@ -125,7 +125,7 @@ void main() {
     'new': ['new', 'user_story', '--parent', 'login', '--slug', 'x', '--json'],
     'rename': ['rename', story, '--to', 'other', '--json'],
     'reorder': ['reorder', story, '--json'],
-    'set': ['set', '$story#use_case', '--base', '3f9a1c0b7e21', '--json'],
+    'set': ['set', '$story#use_case@3f9a1c0b7e21', '--json'],
     'format': ['format', '--json'],
     'build': ['build', '--json'],
   };

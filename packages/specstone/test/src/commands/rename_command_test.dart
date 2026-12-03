@@ -51,7 +51,7 @@ void main() {
             '---\nconfirmed:\n  - login/email_login#S1 $fingerprint\n---\n\n'
             '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n\n'
             '### 1. Sign in\n\n'
-            'step: [login/email_login S1]($target$anchor)\n',
+            'step: [login/email_login#S1]($target$anchor)\n',
       },
     );
     final (:runner, :out, :err) = writeRunner(root);
@@ -67,7 +67,7 @@ void main() {
     final text = File('${root.path}/docs/$journey').readAsStringSync();
     expect(
       text,
-      contains('step: [login/password_login S1]($renamedTarget$anchor)\n'),
+      contains('step: [login/password_login#S1]($renamedTarget$anchor)\n'),
     );
     expect(text, contains('  - login/password_login#S1 $fingerprint\n'));
     final check = writeRunner(root);

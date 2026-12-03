@@ -11,6 +11,7 @@ import 'package:specstone_core/src/document_writing/owner_confirmation.dart';
 import 'package:specstone_core/src/document_writing/write_fault.dart';
 import 'package:specstone_core/src/git_process.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart' show DocIndex;
+import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/index_store.dart';
 import 'package:specstone_core/src/index_query/read_session.dart';
 import 'package:specstone_core/src/plan_hash.dart';
@@ -21,6 +22,8 @@ import 'package:specstone_core/src/setup_migration/agent_files.dart'
     show inlineBlock;
 import 'package:specstone_core/src/setup_migration/migrate_fault.dart';
 import 'package:specstone_core/src/setup_migration/migrate_run.dart';
+import 'package:specstone_core/src/setup_migration/removed_pack_docs.dart'
+    show deleteAddressesOf;
 import 'package:specstone_core/src/setup_migration/run_plan.dart';
 import 'package:specstone_core/src/setup_migration/upgrade_plan.dart';
 import 'package:specstone_core/src/shipped_generators.dart'
@@ -43,6 +46,13 @@ import '../../helpers/write_fixture.dart';
 
 const _trustLine =
     'trust the Specstone hook in Codex: open /hooks in a trusted project';
+
+/// Expects [lines] to end with the findings count, then the check command.
+void _expectClosing(List<String> lines) {
+  expect(lines[lines.length - 2], matches(r'^check: \d+ findings left$'));
+  expect(lines.last, 'run: specstone check');
+}
+
 const _commit1Message = 'move docs to their new pack paths';
 const _commit2Message = 'upgrade pack pins';
 
@@ -162,8 +172,8 @@ Matcher _untrustedRefusal(Directory tree) {
           (f) => f.message,
           'message',
           'cannot write ${MoveJournal.journalPath}: the project folder '
-              '$project was reached through the docs link in $linked; run '
-              'specstone trust at a terminal to allow it',
+              '$project was reached through the docs link in $linked; the '
+              'Owner allows it at a terminal',
         ),
   );
 }
@@ -194,7 +204,7 @@ Future<int> _run(
   List<String>? warnings,
   List<String>? progress,
   List<String>? warningLog,
-  RunGit runGit = runMigrateGit,
+  RunGit runGit = runRealGit,
   List<String> addedPacks = const [],
   List<String> removedPacks = const [],
   TemplateResolver? templates,
@@ -304,7 +314,7 @@ void main() {
       await expectLater(
         _run(root, StringBuffer(), addedPacks: ['agent-skills']),
         usageError(
-          'finish the pending migrate run first: run specstone migrate',
+          'finish the pending migrate run first\nrun: specstone migrate',
         ),
       );
     });
@@ -322,8 +332,7 @@ void main() {
         _run(root, StringBuffer(), addedPacks: ['agent-skills']),
         usageError(
           'agent-skills is already pinned at '
-          '${shippedPackVersions()['agent-skills']}; run specstone migrate to '
-          'upgrade it',
+          '${shippedPackVersions()['agent-skills']}\nrun: specstone migrate',
         ),
       );
     });
@@ -408,7 +417,7 @@ void main() {
           removedPacks: ['agent-skills'],
         ),
         usageError(
-          'finish the pending migrate run first: run specstone migrate',
+          'finish the pending migrate run first\nrun: specstone migrate',
         ),
       );
     }, skip: skipGit);
@@ -440,8 +449,7 @@ void main() {
         ),
         usageError(
           'software-tech is already pinned at '
-          '${shippedPackVersions()['software-tech']}; run specstone migrate '
-          'to upgrade it',
+          '${shippedPackVersions()['software-tech']}\nrun: specstone migrate',
         ),
       );
     }, skip: skipGit);
@@ -587,9 +595,11 @@ void main() {
 
   group('the docs a remove leaves, typed by the packs left', () {
     final skipGit = hasGit ? null : 'git is not available';
-    const deleteFirst =
-        'run specstone delete on each doc, or remove the named section or '
-        'field, first';
+    String refusal(String removed, List<String> addresses) =>
+        'the packs left after removing $removed cannot hold these docs; '
+        'delete each, or remove the section or field only a removed pack '
+        'declares, first\n'
+        '${[for (final a in addresses) 'run: specstone delete $a'].join('\n')}';
 
     Matcher usageError(String message) => throwsA(
       isA<MigrateUsageError>().having((e) => e.message, 'message', message),
@@ -609,11 +619,7 @@ void main() {
 
       await expectLater(
         _run(root, StringBuffer(), removedPacks: ['agent-skills']),
-        usageError(
-          'the packs left after removing agent-skills do not declare: '
-          'specs/skills/plan.md (no doc type), specs/skills/review.md (no doc '
-          'type); $deleteFirst',
-        ),
+        usageError(refusal('agent-skills', ['skill:plan', 'skill:review'])),
       );
 
       expect(_bytesUnder(root), before);
@@ -636,10 +642,7 @@ void main() {
 
       await expectLater(
         _run(root, StringBuffer(), removedPacks: ['personal-branding']),
-        usageError(
-          'the packs left after removing personal-branding do not declare: '
-          'specs/marketing/VOICE.md (section Writing habits); $deleteFirst',
-        ),
+        usageError(refusal('personal-branding', ['voice:voice'])),
       );
 
       expect(_bytesUnder(root), before);
@@ -669,10 +672,7 @@ void main() {
 
       await expectLater(
         _run(root, StringBuffer(), removedPacks: ['zine'], home: home),
-        usageError(
-          'the packs left after removing zine do not declare: '
-          'specs/zine/spring.md (no doc type); $deleteFirst',
-        ),
+        usageError(refusal('zine', ['specs/zine/spring.md'])),
       );
     }, skip: skipGit);
 
@@ -689,10 +689,7 @@ void main() {
 
       await expectLater(
         _run(root, StringBuffer(), removedPacks: ['agent-skills']),
-        usageError(
-          'the packs left after removing agent-skills do not declare: '
-          'specs/zz/stray.md (no doc type); $deleteFirst',
-        ),
+        usageError(refusal('agent-skills', ['specs/zz/stray.md'])),
       );
     }, skip: skipGit);
 
@@ -738,10 +735,7 @@ void main() {
           dryRun: true,
           removedPacks: ['agent-skills'],
         ),
-        usageError(
-          'the packs left after removing agent-skills do not declare: '
-          'specs/skills/latin.md (unreadable); $deleteFirst',
-        ),
+        usageError(refusal('agent-skills', ['skill:latin'])),
       );
     }, skip: skipGit);
 
@@ -788,10 +782,7 @@ void main() {
 
       await expectLater(
         _run(root, StringBuffer(), removedPacks: ['zine'], home: home),
-        usageError(
-          'the packs left after removing zine do not declare: '
-          'zines/spring.md (no doc type); $deleteFirst',
-        ),
+        usageError(refusal('zine', ['issue:spring'])),
       );
     }, skip: skipGit);
 
@@ -811,12 +802,80 @@ void main() {
 
       await expectLater(
         _run(root, StringBuffer(), removedPacks: ['agent-skills']),
-        usageError(
-          'the packs left after removing agent-skills do not declare: '
-          'specs/memos/plan.md (doc types memo, note match); $deleteFirst',
-        ),
+        usageError(refusal('agent-skills', ['specs/memos/plan.md'])),
       );
     }, skip: skipGit);
+
+    test('a remove refusal prints one delete run line per doc, by its address '
+        'before the run', () async {
+      final home = testHome();
+      for (final MapEntry(:key, :value) in {
+        '.specstone/packs/zine/pack.yaml':
+            'name: zine\nversion: 1.0.0\nextends: software-tech\n',
+        '.specstone/packs/zine/note.yaml':
+            'id: note\ndescription: A note.\npath: specs/zine/{slug}.md\n',
+        '.specstone/packs/zine/tech_stack.yaml':
+            'id: tech_stack\nsections:\n  - id: zine_notes\n'
+            '    header: Zine notes\n    required: true\n'
+            '    description: What the zine adds.\n',
+      }.entries) {
+        File('${home.path}/$key')
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(value);
+      }
+      final root = await gitFixture({
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}  zine: 1.0.0\n'
+            'targets:\n  flutter:\n    code_root: flutter_ws\n'
+            '  jaspr:\n    code_root: jaspr_ws\n',
+        'docs/specs/TECH_STACK.md': '# Tech stack\n\n## Zine notes\n\nOne.\n',
+        'docs/specs/zine/spring.md': '# Spring\n',
+      });
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['zine'], home: home),
+        usageError(refusal('zine', ['specs/TECH_STACK.md', 'note:spring'])),
+      );
+    }, skip: skipGit);
+
+    test('a leftover doc whose DocPath holds a space prints a quoted delete '
+        'line', () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'agent-skills',
+          'prd-core',
+          'software-tech',
+        ]),
+        'docs/specs/zz/my notes.md': '# Notes\n',
+      });
+
+      await expectLater(
+        _run(root, StringBuffer(), removedPacks: ['agent-skills']),
+        usageError(refusal('agent-skills', ["'specs/zz/my notes.md'"])),
+      );
+    }, skip: skipGit);
+
+    test(
+      'an index fault in the read keeps the refusal, naming each DocPath',
+      () {
+        final root = Directory.systemTemp.createTempSync('t14_');
+        addTearDown(() => root.deleteSync(recursive: true));
+        File('${root.path}/.specstone/config.yaml')
+          ..parent.createSync(recursive: true)
+          ..writeAsStringSync(shippedPinsConfig());
+
+        final addresses = deleteAddressesOf(
+          ['specs/a.md', 'specs/b.md'],
+          root: root,
+          templates: TemplateResolver(),
+          homeDirectory: testHome(),
+          openStore: () =>
+              throw IndexFault(IndexFaultCode.indexBusy, 'the index is busy'),
+        );
+
+        expect(addresses, ['specs/a.md', 'specs/b.md']);
+      },
+    );
 
     test('a personal pin whose pack folder is gone is removed when no doc is '
         'left', () async {
@@ -963,7 +1022,8 @@ void main() {
           r'^apply\? \[y/N\] '
           r'commit 1 ([0-9a-f]{7,}): move docs to their new pack paths\n'
           r'commit 2 ([0-9a-f]{7,}): upgrade pack pins\n'
-          r'check: \d+ findings left; run specstone check to see them\n$',
+          r'check: \d+ findings left\n'
+          r'run: specstone check\n$',
         ),
       ),
     );
@@ -1022,12 +1082,11 @@ void main() {
 
       expect(await _run(root, out, answers: ['y']), 0);
 
-      final last = out.toString().trim().split('\n').last;
-      expect(
-        last,
-        'check: ${await findingsOf(root)} findings left; '
-        'run specstone check to see them',
-      );
+      final lines = out.toString().trim().split('\n');
+      expect(lines.sublist(lines.length - 2), [
+        'check: ${await findingsOf(root)} findings left',
+        'run: specstone check',
+      ]);
     }, skip: skipGit);
 
     test('an applied upgrade ends with the same closing line', () async {
@@ -1039,10 +1098,7 @@ void main() {
         0,
       );
 
-      expect(
-        out.toString().trim().split('\n').last,
-        matches(r'^check: \d+ findings left; run specstone check to see them$'),
-      );
+      _expectClosing(out.toString().trim().split('\n'));
     }, skip: skipGit);
 
     test('--dry-run --json prints the plan as one object whose keys hold the '
@@ -1065,6 +1121,7 @@ void main() {
         'steps',
         'mentions',
       ]);
+      expect(object, isNot(contains('run')));
       expect(object, isNot(contains('planHash')));
       expect(text.toString(), startsWith(object['plan']! as String));
       expect(
@@ -1130,7 +1187,8 @@ void main() {
       ]);
       expect(object['warnings'], <Object?>[]);
       expect(notes.first, matches('^commit [12] [0-9a-f]{7,}: '));
-      expect(notes.last, matches(r'^check: \d+ findings left; '));
+      _expectClosing(notes);
+      expect(object['run'], ['specstone check']);
       expect(MoveJournal.pending(fixture.project), isFalse);
     }, skip: skipGit);
 
@@ -1207,6 +1265,7 @@ void main() {
       expect(object['warnings'], [
         'CLAUDE.md changed since the stopped run; left as it is',
       ]);
+      expect(object['run'], ['specstone check']);
       expect(warnings, isEmpty);
     }, skip: skipGit);
 
@@ -1589,8 +1648,10 @@ void main() {
                 (f) => f.message,
                 'message',
                 '$input, an input of the plan, changed while the plan was '
-                    'shown; run specstone migrate again to plan from it',
-              ),
+                    'shown; plan again from it',
+              )
+              .having((f) => f.run, 'run', ['specstone migrate --dry-run'])
+              .having((f) => f.rerun, 'rerun', isFalse),
         ),
       );
       expect(_bytesUnder(root), {...upgradeFiles(), input: '# edited\n'});
@@ -1803,8 +1864,9 @@ sections:
                 (f) => f.message,
                 'message',
                 'the repository that holds the docs has uncommitted changes; '
-                    'commit or stash them, then run specstone migrate again',
-              ),
+                    'commit or stash them',
+              )
+              .having((f) => f.rerun, 'rerun', isTrue),
         ),
       );
 
@@ -1839,9 +1901,10 @@ sections:
               .having(
                 (f) => f.message,
                 'message',
-                'the plan changed while the plan was shown; run specstone '
-                    'migrate again to plan from it',
-              ),
+                'the plan changed while the plan was shown; plan again from it',
+              )
+              .having((f) => f.run, 'run', ['specstone migrate --dry-run'])
+              .having((f) => f.rerun, 'rerun', isFalse),
         ),
       );
 
@@ -1871,8 +1934,10 @@ sections:
                 (f) => f.message,
                 'message',
                 '$first, an input of the plan, changed while the plan was '
-                    'shown; run specstone migrate again to plan from it',
-              ),
+                    'shown; plan again from it',
+              )
+              .having((f) => f.run, 'run', ['specstone migrate --dry-run'])
+              .having((f) => f.rerun, 'rerun', isFalse),
         ),
       );
 
@@ -1899,8 +1964,10 @@ sections:
                 (f) => f.message,
                 'message',
                 '$config, an input of the plan, changed while the plan was '
-                    'shown; run specstone migrate again to plan from it',
-              ),
+                    'shown; plan again from it',
+              )
+              .having((f) => f.run, 'run', ['specstone migrate --dry-run'])
+              .having((f) => f.rerun, 'rerun', isFalse),
         ),
       );
 
@@ -2066,8 +2133,6 @@ sections:
 
   group('the Codex trust line', () {
     const staleHooks = '{}\n';
-    const checkLine =
-        r'^check: \d+ findings left; run specstone check to see them$';
     const ownerSettings = '{"permissions":{"allow":["Bash(ls)"]}}\n';
 
     Future<Directory> fixture(Map<String, String> files) =>
@@ -2084,9 +2149,9 @@ sections:
       expect(await _run(root, out, answers: ['y']), 0);
 
       final lines = out.toString().trim().split('\n');
-      expect(lines[lines.length - 3], matches('commit 2 [0-9a-f]{7,}: '));
-      expect(lines[lines.length - 2], _trustLine);
-      expect(lines.last, matches(checkLine));
+      expect(lines[lines.length - 4], matches('commit 2 [0-9a-f]{7,}: '));
+      expect(lines[lines.length - 3], _trustLine);
+      _expectClosing(lines);
       expect(lines.where((line) => line == _trustLine), hasLength(1));
       expect(
         File('${root.path}/$codexHooksFilePath').readAsStringSync(),
@@ -2113,9 +2178,9 @@ sections:
       );
 
       expect(status, 0);
-      expect(notes[notes.length - 3], matches('^commit 2 [0-9a-f]{7,}: '));
-      expect(notes[notes.length - 2], _trustLine);
-      expect(notes.last, matches(checkLine));
+      expect(notes[notes.length - 4], matches('^commit 2 [0-9a-f]{7,}: '));
+      expect(notes[notes.length - 3], _trustLine);
+      _expectClosing(notes);
       expect(out.toString(), isNot(contains(_trustLine)));
       expect(jsonDecode(out.toString()), isA<Map<String, Object?>>());
     }, skip: hasGit ? null : 'git is not available');
@@ -2176,8 +2241,8 @@ sections:
       expect(await _run(root, out), 0);
 
       final lines = out.toString().trim().split('\n');
-      expect(lines[lines.length - 2], _trustLine);
-      expect(lines.last, matches(checkLine));
+      expect(lines[lines.length - 3], _trustLine);
+      _expectClosing(lines);
     }, skip: hasGit ? null : 'git is not available');
 
     String listing(String top) =>
@@ -2221,8 +2286,8 @@ sections:
         expect(await _run(root, out), 0);
 
         final lines = out.toString().trim().split('\n');
-        expect(lines[lines.length - 2], _trustLine);
-        expect(lines.last, matches(checkLine));
+        expect(lines[lines.length - 3], _trustLine);
+        _expectClosing(lines);
       }, skip: hasGit ? null : 'git is not available');
     }
 
@@ -2253,8 +2318,8 @@ sections:
       expect(await _run(root, out), 0);
 
       final lines = out.toString().trim().split('\n');
-      expect(lines[lines.length - 2], _trustLine);
-      expect(lines.last, matches(checkLine));
+      expect(lines[lines.length - 3], _trustLine);
+      _expectClosing(lines);
     }, skip: hasGit ? null : 'git is not available');
 
     test('a resumed run whose journal holds no hooks file prints no '
@@ -2589,10 +2654,11 @@ sections:
               .having(
                 (f) => f.message,
                 'message',
-                'the plan is not the one the Owner saw in the dry run; run '
-                    'specstone migrate --dry-run again, show it, and ask for '
-                    'a new ok',
-              ),
+                'the plan is not the one the Owner saw in the dry run; show '
+                    'the new dry run to the Owner and ask for a new ok',
+              )
+              .having((f) => f.run, 'run', ['specstone migrate --dry-run'])
+              .having((f) => f.rerun, 'rerun', isFalse),
         ),
       );
       expect(out.toString(), startsWith('pack upgrade: '));
@@ -2600,6 +2666,41 @@ sections:
       expect(headOf(root), head);
     }, skip: hasGit ? null : 'git is not available');
   }
+
+  test(
+    'plan_mismatch ends with the dry run of the same --add and --remove',
+    () async {
+      final root = await gitFixture({
+        '.specstone/config.yaml': shippedPinsConfig([
+          'prd-core',
+          'software-tech',
+          'agent-skills',
+        ]),
+      });
+
+      await expectLater(
+        () => _run(
+          root,
+          StringBuffer(),
+          confirmation: OwnerConfirmation.given,
+          planHash: '000000000000',
+          addedPacks: ['personal-branding', 'marketing'],
+          removedPacks: ['agent-skills'],
+        ),
+        throwsA(
+          isA<MigrateFault>()
+              .having((f) => f.code, 'code', MigrateFaultCode.planMismatch)
+              .having(
+                (f) => f.run.single,
+                'run',
+                'specstone migrate --dry-run --add personal-branding '
+                    '--add marketing --remove agent-skills',
+              ),
+        ),
+      );
+    },
+    skip: hasGit ? null : 'git is not available',
+  );
 
   test('no interactive terminal prints the '
       'plan, then refuses owner_terminal_required, exit 77', () async {
@@ -2622,7 +2723,12 @@ sections:
       ),
     );
     expect(out.toString(), startsWith('pack upgrade: '));
-    expect(out.toString(), endsWith('.specstone/config.yaml: acme 1.1.0\n'));
+    expect(
+      out.toString(),
+      endsWith(
+        '.specstone/config.yaml: acme 1.1.0, agent_files_version $specstoneVersion\n',
+      ),
+    );
     expect(_bytesUnder(root), before);
   }, skip: hasGit ? null : 'git is not available');
 
@@ -3099,14 +3205,11 @@ sections:
       expect(MoveJournal.pending(root), isFalse);
       expect(git(root, ['status', '--porcelain']).stdout, isEmpty);
       final lines = out.toString().trim().split('\n');
-      expect(lines[lines.length - 3], matches(r'^commit 1 [0-9a-f]{7,}: .*$'));
-      expect(lines[lines.length - 3], endsWith(_commit1Message));
-      expect(lines[lines.length - 2], matches(r'^commit 2 [0-9a-f]{7,}: .*$'));
-      expect(lines[lines.length - 2], endsWith(_commit2Message));
-      expect(
-        lines.last,
-        matches(r'^check: \d+ findings left; run specstone check to see them$'),
-      );
+      expect(lines[lines.length - 4], matches(r'^commit 1 [0-9a-f]{7,}: .*$'));
+      expect(lines[lines.length - 4], endsWith(_commit1Message));
+      expect(lines[lines.length - 3], matches(r'^commit 2 [0-9a-f]{7,}: .*$'));
+      expect(lines[lines.length - 3], endsWith(_commit2Message));
+      _expectClosing(lines);
       expect(
         out.toString(),
         startsWith('pending migration: ${root.resolveSymbolicLinksSync()} '),
@@ -3318,10 +3421,11 @@ sections:
                 'message',
                 allOf(
                   contains(MoveJournal.journalPath),
-                  contains('run specstone migrate to finish the move'),
-                  contains('plan again'),
+                  contains('finish the move, commit it, and plan again'),
+                  isNot(contains('run specstone')),
                 ),
-              ),
+              )
+              .having((f) => f.run, 'run', ['specstone migrate']),
         ),
       );
 
@@ -3348,11 +3452,12 @@ sections:
               .having(
                 (f) => f.message,
                 'message',
-                'git commit failed: lint failed; fix the cause, then run '
-                    'specstone migrate at an interactive terminal, or with '
-                    "--yes after the Owner's ok in the chat, to finish the "
-                    'run',
-              ),
+                'git commit failed: lint failed; fix the cause, then finish '
+                    'the run at an interactive terminal, or with --yes after '
+                    "the Owner's ok in the chat",
+              )
+              .having((f) => f.run, 'run', ['specstone migrate'])
+              .having((f) => f.rerun, 'rerun', isFalse),
         ),
       );
       expect(MoveJournal.pending(root), isTrue);
@@ -3524,10 +3629,9 @@ sections:
                 (f) => f.message,
                 'message',
                 'git add failed: cannot start git: The filename or extension '
-                    'is too long.; fix the cause, then run specstone migrate '
-                    'at an interactive terminal, or with --yes after the '
-                    "Owner's ok in the chat, "
-                    'to finish the run',
+                    'is too long.; fix the cause, then finish the run at an '
+                    'interactive terminal, or with --yes after the '
+                    "Owner's ok in the chat",
               ),
         ),
       );
@@ -3677,9 +3781,9 @@ sections:
                 allOf(
                   startsWith('git commit failed: cannot start git: '),
                   endsWith(
-                    'fix the cause, then run specstone migrate at an '
+                    'fix the cause, then finish the run at an '
                     "interactive terminal, or with --yes after the Owner's "
-                    'ok in the chat, to finish the run',
+                    'ok in the chat',
                   ),
                 ),
               ),
@@ -3706,8 +3810,7 @@ sections:
                 (f) => f.message,
                 'message',
                 'the move journal (.specstone/trash/journal.json) has steps '
-                    'left; run specstone migrate to finish the move, commit '
-                    'it, and plan again',
+                    'left; finish the move, commit it, and plan again',
               ),
         ),
       );
@@ -4493,7 +4596,7 @@ void _writeF02Journal(Directory root) => writeJournal(root, [
   WriteStep(acmeRunbookPath, 'replaced\n', before: textHashOf(acmeRunbookText)),
 ]);
 
-/// Starts real git like [runMigrateGit], records each argument list in
+/// Starts real git like [runRealGit], records each argument list in
 /// [calls], and answers `--version` with [version] or the work-tree query
 /// with `false` when asked.
 RunGit _fakeGit(

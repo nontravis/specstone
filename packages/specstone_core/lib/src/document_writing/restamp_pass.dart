@@ -155,7 +155,7 @@ TrackedBlock? _itemNamed(
 /// Returns the one doc [address] names, or null.
 IndexedDoc? _docNamed(DocIndex index, String address) {
   try {
-    final named = index.resolve(address);
+    final named = index.resolve(address, fromWorkingDirectory: false);
     return named.length == 1 ? named.single : null;
   } on IndexFault {
     return null;

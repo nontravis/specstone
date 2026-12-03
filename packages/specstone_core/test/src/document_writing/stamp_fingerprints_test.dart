@@ -20,6 +20,15 @@ import 'package:test/test.dart';
 
 import '../../helpers/check_fixture.dart';
 import '../../helpers/index_fixture.dart';
+import '../../helpers/matrix_record_fixture.dart';
+import '../../helpers/override_link_fixture.dart'
+    show
+        overrideFiles,
+        overrideOfRoot,
+        rootAddress,
+        rootFingerprint,
+        rulesTopic,
+        topicDoc;
 import '../../helpers/posix_modes.dart';
 import '../../helpers/rulebook_fixture.dart';
 import '../../helpers/shipped_pins.dart';
@@ -180,6 +189,8 @@ void main() {
         '$_login changed after $_old; judge it again',
       );
       expect(fault.refusals.single.message, isNot(contains(loginFingerprint)));
+      expect(fault.run, ['specstone check $_archAddress']);
+      expect(fault.rerun, isFalse);
       expect(readDoc(root, _coversDoc), before);
     },
   );
@@ -597,5 +608,205 @@ void main() {
         reason: arg,
       );
     }
+  });
+
+  group('tracked links', () {
+    const frAddress = 'fr:login/email_login/check_password';
+    final scenario = fingerprintFor(loginScenario2);
+
+    test(
+      "a confirmed link's label stamps its entry and marks the doc draft",
+      () async {
+        final root = await writeCheckProject(
+          extra: fr('S2 $scenario', 'S2 $_old'),
+        );
+
+        final answer = _stamp(root, frAddress, ['S2=$scenario']);
+
+        final text = readDoc(root, loginFr);
+        expect(answer.text, '$frAddress: 1 stamped\n');
+        expect(text, contains('confirmed:\n  - S2 $scenario\n'));
+        expect(text, isNot(contains(_old)));
+        expect(text, contains('draft: true\n'));
+      },
+    );
+
+    test('a traced scenario with no confirmed entry gains one', () async {
+      final root = await writeCheckProject(
+        extra: fr('confirmed:\n  - S2 $scenario\n', ''),
+      );
+      expect(readDoc(root, loginFr), isNot(contains('confirmed')));
+
+      _stamp(root, frAddress, ['S2=$scenario']);
+
+      final text = readDoc(root, loginFr);
+      expect(text, contains('confirmed:\n  - S2 $scenario\n'));
+      expect(text, contains('draft: true\n'));
+    });
+
+    test(
+      'an overrides entry stamps by its <doc type>:<name>#<ID> label',
+      () async {
+        final files = overrideFiles(
+          extra: {
+            'docs/$rulesTopic': topicDoc([overrideOfRoot]),
+          },
+        );
+        final root = await writeCheckProject(
+          extra: files,
+          unstamped: files.keys.toSet(),
+        );
+
+        final answer = _stamp(root, 'charter:rules', [
+          '$rootAddress=$rootFingerprint',
+        ]);
+
+        final text = readDoc(root, rulesTopic);
+        expect(answer.text, 'charter:rules: 1 stamped\n');
+        expect(
+          text,
+          contains('overrides:\n  - $rootAddress $rootFingerprint\n'),
+        );
+        expect(text, contains('draft: true\n'));
+      },
+    );
+
+    test(
+      'a matrix row stamps by its item label and keeps the draft flag',
+      () async {
+        final config =
+            '${shippedPinsConfig()}verification_coverage: edge_case\n';
+        final current = fingerprintFor('1. E01 — An empty password → refused.');
+        const label = 'email_login/check_password#E01';
+        for (final isDraft in [false, true]) {
+          final root = await writeMatrixRecordProject(
+            isDraft: isDraft,
+            config: config,
+          );
+
+          _stamp(root, _recordAddress, ['$label=$current']);
+
+          final text = readDoc(root, loginRecord);
+          expect(text, contains('E01: `a wrong password` $current\n'));
+          expect(text.contains('draft: true\n'), isDraft);
+        }
+      },
+    );
+
+    test('a stale or unknown label refuses the whole call', () async {
+      final root = await writeCheckProject(
+        extra: fr('S2 $scenario', 'S2 $_old'),
+      );
+      final before = readDoc(root, loginFr);
+
+      final unknown = _refused(root, frAddress, [
+        'S2=$scenario',
+        'S9=$scenario',
+      ]);
+      final stale = _refused(root, frAddress, ['S2=$_old']);
+
+      expect(unknown.refusals.single.code, WriteFaultCode.stampEntryUnknown);
+      expect(unknown.refusals.single.entry, 'S9');
+      expect(stale.refusals.single.code, WriteFaultCode.stampStale);
+      expect(readDoc(root, loginFr), before);
+    });
+
+    test('a matrix row of a draft FR waits and writes nothing', () async {
+      final config = '${shippedPinsConfig()}verification_coverage: edge_case\n';
+      final current = fingerprintFor('1. E01 — An empty password → refused.');
+      final root = await writeCheckProject(
+        extra: {
+          ...fr('verify_method: test\n', 'verify_method: test\ndraft: true\n'),
+          loginRecord:
+              "---\nstatuses:\n  - 'email_login:implemented'\n---\n\n"
+              '# Login implementation\n\n## Verification matrix\n\n$matrixRow\n'
+              '## Notes\n\nSee the rows.\n',
+          '.specstone/templates/implementation.yaml':
+              'sections:\n  - id: notes\n    header: Notes\n',
+          '.specstone/config.yaml': config,
+        },
+        unstamped: {loginFr},
+      );
+      final before = readDoc(root, loginRecord);
+      const label = 'email_login/check_password#E01';
+
+      final answer = _stamp(root, _recordAddress, ['$label=$current']);
+
+      expect(readDoc(root, loginRecord), before);
+      expect(
+        answer.text,
+        '$_recordAddress: 0 stamped\nWaiting:\n'
+        '$label · waits for fr:login/email_login/check_password\n',
+      );
+      expect(docOf(answer)['stamped'], isEmpty);
+      expect(answer.json['waiting'], [
+        '$label · waits for fr:login/email_login/check_password',
+      ]);
+    });
+
+    test(
+      'an entry with no fingerprint is not the entry a stamp replaces',
+      () async {
+        final root = await writeCheckProject(
+          extra: fr('S2 $scenario', 'S2 notahash\n  - S2 $_old'),
+        );
+
+        _stamp(root, frAddress, ['S2=$scenario']);
+
+        expect(
+          readDoc(root, loginFr),
+          contains('confirmed:\n  - S2 notahash\n  - S2 $scenario\n'),
+        );
+      },
+    );
+
+    test(
+      'a confirmed field that is no list refuses and writes nothing',
+      () async {
+        for (final (field, problem) in [
+          ('confirmed: S2 abc\n', 'is a single value, not a list'),
+        ]) {
+          final root = await writeCheckProject(
+            extra: fr('confirmed:\n  - S2 $scenario\n', field),
+          );
+          final before = readDoc(root, loginFr);
+
+          final fault = _refused(root, frAddress, ['S2=$scenario']);
+
+          expect(
+            fault.refusals.single.code,
+            WriteFaultCode.stampEntryUnresolved,
+          );
+          expect(fault.refusals.single.message, contains('confirmed $problem'));
+          expect(readDoc(root, loginFr), before, reason: field);
+        }
+      },
+    );
+
+    test('S02 names the S2 entry and keeps its spelling', () async {
+      final root = await writeCheckProject(
+        extra: fr('S2 $scenario', 'S2 $_old'),
+      );
+
+      _stamp(root, frAddress, ['S02=$scenario']);
+
+      expect(
+        readDoc(root, loginFr),
+        contains('confirmed:\n  - S2 $scenario\n'),
+      );
+    });
+
+    test('a per-FR item label does not stamp its edge case row', () async {
+      final config = '${shippedPinsConfig()}verification_coverage: edge_case\n';
+      final root = await writeMatrixRecordProject(config: config);
+      final before = readDoc(root, loginRecord);
+
+      final fault = _refused(root, _recordAddress, [
+        'email_login/check_password=$_old',
+      ]);
+
+      expect(fault.refusals.single.code, WriteFaultCode.stampEntryUnknown);
+      expect(readDoc(root, loginRecord), before);
+    });
   });
 }

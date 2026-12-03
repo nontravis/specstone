@@ -248,7 +248,7 @@ void main() {
       _refusal(root, 'api:shop#errors/nope -> api:shop/cart\n'),
       isA<WriteFault>()
           .having((f) => f.code, 'code', WriteFaultCode.itemNotFound)
-          .having((f) => f.message, 'message', '$shopApi holds no errors/nope'),
+          .having((f) => f.message, 'message', 'api:shop holds no errors/nope'),
     );
   });
 
@@ -264,7 +264,7 @@ void main() {
           .having(
             (f) => f.message,
             'message',
-            '$_cartApi already holds errors/item_not_found',
+            'api:shop/cart already holds errors/item_not_found',
           ),
     );
   });
@@ -278,7 +278,7 @@ void main() {
           .having(
             (f) => f.message,
             'message',
-            '$cartDomain has no operations section for operations/additem',
+            'rulebook:shop/cart has no operations section for operations/additem',
           ),
     );
   });
@@ -410,7 +410,7 @@ void main() {
       isA<IndexFault>().having(
         (f) => f.message,
         'message',
-        '$_cartApi holds two or more tables in its errors section, '
+        'api:shop/cart holds two or more tables in its errors section, '
             'so it takes no row errors/item_not_found',
       ),
     );
@@ -576,7 +576,7 @@ void main() {
             .having(
               (f) => f.message,
               'message',
-              '$_cartApi already holds fr_trace/add_item/check_stock',
+              'api:shop/cart already holds fr_trace/add_item/check_stock',
             ),
       );
     });
@@ -595,7 +595,7 @@ void main() {
             .having(
               (f) => f.message,
               'message',
-              '$_cartApi already holds fr_trace/drop_item/check_stock',
+              'api:shop/cart already holds fr_trace/drop_item/check_stock',
             ),
       );
     });
@@ -662,7 +662,7 @@ void main() {
             .having(
               (f) => f.message,
               'message',
-              '$_cartApi already holds a confirmed entry for add_item/check_stock',
+              'api:shop/cart already holds a confirmed entry for add_item/check_stock',
             ),
       );
     });

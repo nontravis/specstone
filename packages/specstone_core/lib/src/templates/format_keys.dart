@@ -1286,6 +1286,21 @@ const _stepKinds = <FormatKey>[
     ],
   ),
   FormatKey(
+    'journey_step_refs',
+    whenRequired: 'one per step',
+    valueForm: 'map',
+    meaning: 'turns journey step values <story> S<N> into <story>#S<N>',
+    shape: KeyShape.map,
+    children: [
+      FormatKey(
+        'doc_type',
+        whenRequired: 'required',
+        valueForm: 'string',
+        meaning: 'the doc type id',
+      ),
+    ],
+  ),
+  FormatKey(
     'drop_shared_lines',
     whenRequired: 'one per step',
     valueForm: 'map',

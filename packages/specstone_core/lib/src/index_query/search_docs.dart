@@ -1,3 +1,5 @@
+import 'package:specstone_core/src/index_query/close_names.dart'
+    show minQueryLength;
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/index_store.dart';
@@ -8,7 +10,6 @@ import 'package:specstone_core/src/templates/template_fault.dart';
 /// The most hits `specstone search` prints when `--limit` is absent.
 const defaultSearchLimit = 20;
 
-const _minQueryLength = 3;
 final _whitespaceRun = RegExp(r'\s+');
 
 /// The filters and cap `specstone search` applies to its hits.
@@ -35,10 +36,10 @@ final class SearchOptions {
 
 /// Throws an [IndexFault] unless [query] holds at least 3 code points.
 void checkQuery(String query) {
-  if (query.runes.length < _minQueryLength) {
+  if (query.runes.length < minQueryLength) {
     throw IndexFault(
       IndexFaultCode.queryTooShort,
-      'a search needs at least $_minQueryLength characters: $query',
+      'a search needs at least $minQueryLength characters: $query',
     );
   }
 }
@@ -62,7 +63,11 @@ ReadAnswer answerSearch(DocIndex index, String query, SearchOptions options) {
   final scope = under == null
       ? null
       : {
-          for (final doc in index.under(under, codeTarget: options.codeTarget))
+          for (final doc in index.under(
+            under,
+            codeTarget: options.codeTarget,
+            suffix: SuffixUse.wholeDoc,
+          ))
             doc.docPath,
         };
   final hits = <({IndexedDoc doc, SearchRow row})>[];
@@ -80,7 +85,7 @@ ReadAnswer answerSearch(DocIndex index, String query, SearchOptions options) {
   return ReadAnswer(
     text: [
       for (final (:doc, :row) in hits)
-        '${_headLine(doc, row)}\n  ${_oneLine(row.snippet)}\n',
+        '${_headLine(index, doc, row)}\n  ${_oneLine(row.snippet)}\n',
     ].join(),
     json: {
       'hits': [for (final (:doc, :row) in hits) _hitJson(doc, row)],
@@ -88,12 +93,10 @@ ReadAnswer answerSearch(DocIndex index, String query, SearchOptions options) {
   );
 }
 
-String _headLine(IndexedDoc doc, SearchRow row) {
+String _headLine(DocIndex index, IndexedDoc doc, SearchRow row) {
   final key = row.sectionKey;
   final title = doc.title;
-  final typeId = doc.docTypeId;
-  return '${doc.name}${key == null ? '' : '#$key'}'
-      '${typeId == null ? '' : ' ($typeId)'}'
+  return '${printedName(index, doc)}${key == null ? '' : '#$key'}'
       '${title == null ? '' : ' — $title'}';
 }
 

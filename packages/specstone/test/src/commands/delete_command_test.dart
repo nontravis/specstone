@@ -76,6 +76,9 @@ void main() {
         'only the Owner deletes them, at an interactive terminal, or with '
         "--yes after the Owner's ok in the chat",
       );
+      expect(error['run'], [
+        'specstone delete fr:login/email_login/validate_credentials',
+      ]);
       expect(File('${root.path}/docs/$fr11').existsSync(), isTrue);
     },
   );
@@ -128,7 +131,7 @@ void main() {
       73,
       reason: '${real.err}',
     );
-    expect(real.err.toString(), contains('run specstone trust'));
+    expect(real.err.toString(), contains('run: specstone trust'));
     expect(
       File('${clone.path}/docs/prds/features/f02_billing/FEATURE.md')
           .existsSync(),
@@ -152,8 +155,8 @@ void main() {
   for (final (args, message) in [
     (
       ['--yes'],
-      '--yes needs --plan <hash>, the plan line specstone delete --dry-run '
-          'prints.',
+      '--yes needs --plan <hash>, the plan line of the dry run.\n'
+          'run: specstone delete $fr11Target --dry-run',
     ),
     (['--plan', '1a2b3c4d5e6f'], '--plan goes only with --yes.'),
     (
@@ -221,8 +224,9 @@ void main() {
     expect(out.toString(), isEmpty);
     expect(
       err.toString(),
-      'the delete list is not the one the Owner saw in the dry run; run '
-      'specstone delete --dry-run again, show it, and ask for a new ok\n',
+      'the delete list is not the one the Owner saw in the dry run; show a '
+      'new dry run and ask for a new ok\n'
+      'run: specstone delete $fr11Target --dry-run\n',
     );
     expect(File('${root.path}/docs/$fr11').existsSync(), isTrue);
   });
@@ -441,7 +445,11 @@ void main() {
         final (:runner, :out, :err) = writeRunner(await writeNestedProject());
         expect(await runner.run(['delete', 'feature:ay', '--dry-run']), 64);
         expect(out.toString(), isEmpty);
-        expect(err.toString(), 'no feature doc carries the name ay\n');
+        expect(
+          err.toString(),
+          'no feature doc carries the name ay\n'
+          'run: specstone delete feature:shop/pay --dry-run\n',
+        );
       },
     );
   });
@@ -520,6 +528,21 @@ void main() {
           '$story3: docs outside $resetStory link into it; also $fr12\n',
         );
         expect(File('${root.path}/docs/$story3').existsSync(), isTrue);
+      },
+    );
+
+    test(
+      'a mistyped name with a suffix prints a close line without the suffix, '
+      'so the line runs as printed',
+      () async {
+        final root = await writeWriteProject();
+        final (:runner, :out, :err) = writeRunner(root);
+        expect(await runner.run(['delete', 'feature:logn#x']), 64);
+        expect(
+          err.toString(),
+          contains('\nrun: specstone delete feature:login\n'),
+        );
+        expect(err.toString(), isNot(contains('login#x')));
       },
     );
 

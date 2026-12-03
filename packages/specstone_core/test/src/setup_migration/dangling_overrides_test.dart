@@ -252,8 +252,10 @@ void main() {
       fault.toText(),
       '.specstone/templates/runbook.yaml: sections.checklist: pack acme 1.2.0 '
       'defines no section checklist and no step renames it; edit the '
-      'override, then run specstone migrate again',
+      'override',
     );
+    expect(fault.rerun, isTrue);
+    expect(fault.run, isEmpty);
   });
 
   test('an override naming a section a selected step '
@@ -285,9 +287,7 @@ void main() {
 
     const file = '.specstone/templates/runbook.yaml';
     const head = 'pack acme 1.2.0 defines no section';
-    const tail =
-        'and no step renames it; edit the override, then run '
-        'specstone migrate again';
+    const tail = 'and no step renames it; edit the override';
     expect(fault.toText().split('\n'), [
       '$file: sections.checklist: $head checklist $tail',
       '$file: sections.gone: $head gone $tail',
@@ -307,8 +307,7 @@ void main() {
     expect(
       fault.toText(),
       '.specstone/templates/playbook.yaml: no pack defines the doc type '
-      'playbook and no step renames it; edit the override, then run '
-      'specstone migrate again',
+      'playbook and no step renames it; edit the override',
     );
     expect(fault.key, isNull);
   });
@@ -349,7 +348,7 @@ void main() {
 
   group('shared.yaml entries', () {
     const file = '.specstone/templates/shared.yaml';
-    const tail = 'edit the override, then run specstone migrate again';
+    const tail = 'edit the override';
 
     test('a line that is no complete new entry and whose id the new '
         'version lacks refuses, naming the file and the id', () async {

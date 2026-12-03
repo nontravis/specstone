@@ -69,7 +69,7 @@ Audited: <doc>@<hash>
   two spaces, then that section's whole new body in a bare fence of three or more backticks, longer than any run at a
   line start in it, indented the same. State a fix only as `Fix:` lines, never in prose; a point only the Owner
   settles gets none.
-- **Dry run**: before each `Fix:` line, run `specstone set <doc>#<key> --dry-run`, no `--base`, the fenced body on
+- **Dry run**: before each `Fix:` line, run `specstone set <doc>#<key> --dry-run`, no `@<hash>`, the fenced body on
   stdin. Fix in the body each finding it prints, a doc-level one too, and each refusal it causes, such as an open fence;
   dry-run again, write the line. One you cannot fix leaves no `Fix:` line.
 - A doc outside the drafts goes under `Findings:` too (the fix loop adds it); write no `Outside the drafts:` section.

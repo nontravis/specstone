@@ -337,14 +337,14 @@ void main() {
 
     test('an HTML block line gives no sentence', () {
       final text = _doc(
-        '## Steps\n\nstep: a S1\n$open\n- **Given** one. Two.\n'
+        '## Steps\n\nstep: a#S1\n$open\n- **Given** one. Two.\n'
         '$generatedEndMarker\n\n'
         '<details>\nHidden text here.\nMore hidden.\n</details>\n\nAfter.\n',
       );
 
       final sentences = approvalSentencesOf(text);
 
-      expect(sentences, ['step: a S1', '**Given** one.', 'Two.', 'After.']);
+      expect(sentences, ['step: a#S1', '**Given** one.', 'Two.', 'After.']);
     });
 
     test('a step-number heading is one sentence', () {
@@ -358,18 +358,18 @@ void main() {
     test('each journey key line is its own sentence', () async {
       final journey = prdCoreDocType(await resolvePrdCore(), 'journey');
       final text = _doc(
-        '## Steps\n\n### 1. Log in\n\nstep: a/b/c S1\nafter: 1\nthen: 2\n',
+        '## Steps\n\n### 1. Log in\n\nstep: a/b/c#S1\nafter: 1\nthen: 2\n',
       );
 
       expect(approvalSentencesOf(text, docType: journey), [
         '1. Log in',
-        'step: a/b/c S1',
+        'step: a/b/c#S1',
         'after: 1',
         'then: 2',
       ]);
       expect(approvalSentencesOf(text), [
         '1. Log in',
-        'step: a/b/c S1 after: 1 then: 2',
+        'step: a/b/c#S1 after: 1 then: 2',
       ]);
     });
   });

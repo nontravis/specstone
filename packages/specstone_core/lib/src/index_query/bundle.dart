@@ -1,3 +1,4 @@
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/fault.dart';
 import 'package:specstone_core/src/index_query/bundle_join.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
@@ -675,7 +676,7 @@ Bundle pickBundle(
         throw IndexFault(
           IndexFaultCode.argumentConflict,
           '--summary takes a doc with children, such as a feature; '
-          '${nameWithType(doc)} is not one',
+          '${printedName(index, doc)} is not one',
         );
       }
     }
@@ -738,14 +739,20 @@ List<List<IndexedDoc>> _pickAll(
 /// Returns the docs one [target] argument picks: the one chain doc of a name
 /// several docs share, else every doc the name resolves to.
 List<IndexedDoc> _pickOne(DocIndex index, String target, String? codeTarget) {
-  final resolved = index.resolve(target, codeTarget: codeTarget);
+  final resolved = index.resolve(
+    target,
+    codeTarget: codeTarget,
+    suffix: SuffixUse.wholeDoc,
+  );
   final untyped = resolved.where((doc) => doc.docTypeId == null).toList();
   if (untyped.isNotEmpty) {
     final docPath = untyped.first.docPath;
     throw IndexFault(
       IndexFaultCode.untypedTarget,
-      '$docPath has no doc type, so it never joins a bundle; '
-      'read it with specstone get',
+      '$docPath has no doc type, so it never joins a bundle',
+      run: [
+        specstoneCommand(['get', docPath]),
+      ],
     );
   }
   final chainDocs = [

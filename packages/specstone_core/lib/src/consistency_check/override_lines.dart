@@ -148,6 +148,7 @@ _Read _outOfChain(
   IndexedDoc target,
 ) {
   final targetPath = projectPathOfDocPath(target.docPath);
+  final address = context.index.addressOf(target);
   return _Read(
     line: OverrideLine(line: line),
     finding: context.finding(
@@ -155,9 +156,9 @@ _Read _outOfChain(
       FindingKind.overrideNotInChain,
       line: line,
       message:
-          '$shown names $targetPath, which is no doc above this one in its '
+          '$shown names $address, which is no doc above this one in its '
           'chain',
-      keys: {'value': shown, 'targetPath': targetPath},
+      keys: {'value': shown, 'targetPath': targetPath, 'doc': address},
     ),
   );
 }

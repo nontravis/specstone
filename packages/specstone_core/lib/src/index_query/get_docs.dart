@@ -1,10 +1,16 @@
 import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_splice.dart';
 import 'package:specstone_core/src/doc_model/models/doc_address.dart';
+import 'package:specstone_core/src/doc_model/reference_grammar.dart'
+    show ScenarioRef, isItemKey, itemKeyOf, readScenarioRef;
 import 'package:specstone_core/src/fault.dart';
+import 'package:specstone_core/src/index_query/bundle_trim.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
+import 'package:specstone_core/src/index_query/held_sections.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
+import 'package:specstone_core/src/index_query/item_links.dart';
+import 'package:specstone_core/src/index_query/models/cited_section.dart';
 import 'package:specstone_core/src/index_query/models/printed_part.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart';
 import 'package:specstone_core/src/rendering/layout.dart';
@@ -14,7 +20,8 @@ import 'package:specstone_core/src/templates/template_fault.dart';
 
 final _spaceTabEnd = RegExp(r'[ \t]+$');
 
-/// Returns the text of each doc [names] address, or of one section of each.
+/// Returns the text of each doc [names] address, or of one section or one
+/// item of each.
 ///
 /// Blocks print in argument order, each doc once; every name is resolved
 /// before any prints. [codeTarget], when given, keeps each name to that code
@@ -24,7 +31,7 @@ final _spaceTabEnd = RegExp(r'[ \t]+$');
 ReadAnswer answerGet(DocIndex index, List<String> names, {String? codeTarget}) {
   final blocks = _printedOnce(_readAll(index, names, codeTarget));
   return ReadAnswer(
-    text: [for (final block in blocks) block.printed].join('\n'),
+    text: [for (final block in blocks) block.printedIn(index)].join('\n'),
     json: {
       'docs': [
         for (final block in blocks)
@@ -33,6 +40,7 @@ ReadAnswer answerGet(DocIndex index, List<String> names, {String? codeTarget}) {
             'docType': ?block.doc.docTypeId,
             'path': block.doc.docPath,
             'section': ?block.sectionKey,
+            'item': ?block.itemId,
             'base': ?block.base,
             'bases': ?block.bases,
             'text': block.text,
@@ -53,8 +61,12 @@ List<List<_GetBlock>> _readAll(
 ) {
   final reads = <List<_GetBlock>>[];
   final groups = <String, _FaultGroup>{};
-  void collect(SpecstoneFault fault, String code, String message) =>
-      (groups[code] ??= _FaultGroup(fault)).messages.add(message);
+  void collect(SpecstoneFault fault, String code, String message) {
+    final group = groups[code] ??= _FaultGroup(fault);
+    group.messages.add(message);
+    if (fault case IndexFault(:final misses)) group.misses.addAll(misses);
+  }
+
   for (final name in names) {
     try {
       reads.add(_readName(index, name, codeTarget));
@@ -78,6 +90,7 @@ final class _FaultGroup {
 
   final SpecstoneFault first;
   final messages = <String>{};
+  final misses = <NameMiss>[];
 
   /// The fault that names every name of the group: [first] for one message,
   /// else one fault of its code holding the messages in first-name order.
@@ -85,7 +98,7 @@ final class _FaultGroup {
     if (messages.length == 1) return first;
     final joined = messages.join('; ');
     return switch (first) {
-      IndexFault(:final code) => IndexFault(code, joined),
+      IndexFault(:final code) => IndexFault(code, joined, misses: misses),
       TemplateFault(:final code) => TemplateFault(code, joined),
       _ => first,
     };
@@ -100,11 +113,15 @@ List<_GetBlock> _printedOnce(List<List<_GetBlock>> reads) {
     for (final block in blocks)
       if (block.sectionKey == null) block.doc.docPath: block,
   };
-  final seen = <(String, String?)>{};
+  final seen = <(String, String?, String?)>{};
   return [
     for (final block in blocks)
       if (whole[block.doc.docPath] ?? block case final printed
-          when seen.add((printed.doc.docPath, printed.sectionKey)))
+          when seen.add((
+            printed.doc.docPath,
+            printed.sectionKey,
+            printed.itemId,
+          )))
         printed,
   ];
 }
@@ -112,14 +129,18 @@ List<_GetBlock> _printedOnce(List<List<_GetBlock>> reads) {
 /// Returns the blocks one [address] reads, one per doc it holds a part of.
 List<_GetBlock> _readName(DocIndex index, String address, String? codeTarget) {
   final DocAddress(docPart: name, sectionKey: key) = index.splitAddress(
-    address,
+    index.withoutBase(address),
   );
 
   final blocks = <_GetBlock>[];
   for (final doc in index.resolve(name, codeTarget: codeTarget)) {
     final content = index.contentOf(doc);
     final docType = index.typeOf(doc);
-    if (key == null) {
+    if (key != null && isItemKey(key)) {
+      if (_itemBlock(doc, content, docType, key) case final item?) {
+        blocks.add(item);
+      }
+    } else if (key == null) {
       blocks.add(
         _GetBlock(
           doc,
@@ -135,10 +156,57 @@ List<_GetBlock> _readName(DocIndex index, String address, String? codeTarget) {
   if (blocks.isEmpty) {
     throw IndexFault(
       IndexFaultCode.sectionNotFound,
-      'no doc named $name holds a section with the key $key',
+      key != null && isItemKey(key)
+          ? 'no doc named $name holds the item $key'
+          : 'no doc named $name holds a section with the key $key',
     );
   }
   return blocks;
+}
+
+/// Returns the block `get` prints for the item [id] of [doc]: the item with
+/// its nested items, as a bundle prints a cited item, from the first section
+/// that holds it; null when no section does.
+_GetBlock? _itemBlock(
+  IndexedDoc doc,
+  DocContent content,
+  MergedDocType? docType,
+  String id,
+) {
+  final held = citedSectionsOf(content, docType);
+  for (final (at, section) in held.indexed) {
+    final body = sectionBodyLines(content.sections, content.lineFacts, at);
+    final extent = itemExtentsOf(
+      body,
+      prefixId: section.prefixId,
+      isAcceptanceCriteria: section.isAcceptanceCriteria,
+    )[_heldKeyOf(id, section)];
+    if (extent == null) continue;
+    final lines = [
+      for (final line in body)
+        if (line.line >= extent.first && line.line <= extent.last) line.text,
+    ];
+    return _GetBlock(
+      doc,
+      '${printedBodyOf(lines.join('\n'), firstLine: extent.first)}\n',
+      sectionKey: section.key,
+      itemId: id,
+    );
+  }
+  return null;
+}
+
+/// Returns the key [section] holds the item [id] by: a scenario's `S<N>` is
+/// held as `Scenario <N>`, any other ID as written.
+String _heldKeyOf(String id, CitedSection section) {
+  if (!section.isAcceptanceCriteria) return id;
+  return switch (readScenarioRef(id)) {
+    ScenarioRef(storyName: null, :final number) => itemKeyOf(
+      number,
+      isScenario: true,
+    ),
+    _ => id,
+  };
 }
 
 /// Returns the block `get` prints for the section [key] of [doc], or for its
@@ -290,6 +358,7 @@ final class _GetBlock {
     this.doc,
     this.text, {
     this.sectionKey,
+    this.itemId,
     this.base,
     this.bases,
     this.printsEmptyAsNothing = false,
@@ -301,6 +370,10 @@ final class _GetBlock {
   /// The key of the section [text] holds, `_lead` for the lead; null for a
   /// whole-doc read.
   final String? sectionKey;
+
+  /// The ID of the item [text] holds; null for a section or whole-doc read.
+  /// [sectionKey] is then the section holding it, and there is no [base].
+  final String? itemId;
 
   /// The base of the section [text] holds, or of the whole doc for a whole-doc
   /// read.
@@ -317,8 +390,14 @@ final class _GetBlock {
   ///
   /// The line names the target its base belongs to: the section, or the whole
   /// doc.
-  String get printed {
-    final line = namingLine(doc, sectionKey: sectionKey, base: base);
+  String printedIn(DocIndex index) {
+    final line = namingLine(
+      index,
+      doc,
+      sectionKey: sectionKey,
+      itemId: itemId,
+      base: base,
+    );
     return '$line\n$afterNamingLine';
   }
 

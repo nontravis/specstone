@@ -140,6 +140,59 @@ void main() {
     });
   });
 
+  group('heading anchors of a doc text', () {
+    const doc =
+        '---\nk: v\n---\n# T\n\n## Data\n\n### Same\n\n## Same\n\n'
+        '```md\n## Same\n```\n\ntext\n';
+
+    test(
+      "headingAnchorAt gives the heading's anchor at a line, a repeat suffix "
+      'included, and null off a heading or in a fence',
+      () {
+        expect(headingAnchorAt(doc, 4), 't');
+        expect(headingAnchorAt(doc, 6), 'data');
+        expect(headingAnchorAt(doc, 8), 'same');
+        expect(headingAnchorAt(doc, 10), 'same-1');
+        expect(headingAnchorAt(doc, 13), isNull);
+        expect(headingAnchorAt(doc, 17), isNull);
+        expect(headingAnchorAt(doc, 99), isNull);
+      },
+    );
+
+    test(
+      'sectionAnchorOf gives the anchor of the first ## heading of a header, '
+      'a repeat suffix included, and null when the doc lacks it',
+      () {
+        expect(sectionAnchorOf(doc, 'Same'), 'same-1');
+        expect(sectionAnchorOf(doc, 'Data'), 'data');
+        expect(sectionAnchorOf(doc, 'Absent'), isNull);
+        expect(sectionAnchorOf('# T\n\n### Only\n', 'Only'), isNull);
+      },
+    );
+  });
+
+  group('heading anchors of a doc whose heading lines do not pair', () {
+    // The setext title is a heading to markdown and no ATX line.
+    const doc = 'Title\n=====\n\n## Data\n\n### Same\n\n## Same\n';
+
+    // ignore: lines_longer_than_80_chars // one literal so check finds it
+    test('sectionAnchorOf gives the anchor of a ## heading from the parsed headings', () {
+      expect(sectionAnchorOf(doc, 'Data'), 'data');
+      expect(sectionAnchorOf(doc, 'Same'), 'same-1');
+    });
+
+    // ignore: lines_longer_than_80_chars // one literal so check finds it
+    test("headingAnchorAt takes the parsed heading of the line's level and slug when exactly one matches, else null", () {
+      expect(headingAnchorAt(doc, 4), 'data');
+      expect(headingAnchorAt(doc, 8), 'same-1');
+      expect(headingAnchorAt(doc, 6), 'same');
+      expect(
+        headingAnchorAt('Title\n=====\n\n## Same\n\n## Same\n', 4),
+        isNull,
+      );
+    });
+  });
+
   group('anchorsOfBody (scoped parse)', () {
     // Each body has no link syntax, so it takes the scoped parse; its anchors
     // must equal the full parse's.

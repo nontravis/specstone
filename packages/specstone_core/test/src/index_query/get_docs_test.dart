@@ -29,8 +29,8 @@ void main() {
     expect(
       text,
       startsWith(
-        '==> login (feature) · prds/features/f01_login/FEATURE.md · base ${baseHashOf(file('prds/features/f01_login/FEATURE.md'))} <==\n'
-        '${file('prds/features/f01_login/FEATURE.md')}\n==> login (api) · specs/f01_login/API.md · base ${baseHashOf(file('specs/f01_login/API.md'))} <==\n',
+        '==> feature:login@${baseHashOf(file('prds/features/f01_login/FEATURE.md'))} · prds/features/f01_login/FEATURE.md <==\n'
+        '${file('prds/features/f01_login/FEATURE.md')}\n==> api:login@${baseHashOf(file('specs/f01_login/API.md'))} · specs/f01_login/API.md <==\n',
       ),
     );
     expect('==> '.allMatches(text), hasLength(4));
@@ -39,9 +39,30 @@ void main() {
   test('one section from each doc that holds it, nothing else', () async {
     expect(
       answerGet(index, ['login#components']).text,
-      '==> login (architecture) · specs/f01_login/ARCHITECTURE.md#components · base cf930e1810b0 <==\n'
+      '==> architecture:login#components@cf930e1810b0 · specs/f01_login/ARCHITECTURE.md#components <==\n'
       '## Components\n| Component | Responsibility |\n|-----------|----------------|\n'
       '| Login form | Collects the email and the password |\n',
+    );
+  });
+  test('get <doc>@<hash> prints the doc as it is now with its current hash, a stale hash included', () async {
+    final current = answerGet(index, ['architecture:login']).text;
+    for (final hash in [
+      baseHashOf(file('specs/f01_login/ARCHITECTURE.md')),
+      '0123456789ab',
+    ]) {
+      expect(
+        answerGet(index, ['architecture:login@$hash']).text,
+        current,
+        reason: hash,
+      );
+    }
+  });
+  test('get <doc>#<key>@<hash> prints the section as it is now', () async {
+    final current = answerGet(index, ['architecture:login#components']).text;
+    expect(current, contains('cf930e1810b0'));
+    expect(
+      answerGet(index, ['architecture:login#components@0123456789ab']).text,
+      current,
     );
   });
   test('a doc type prefix narrows to one doc', () async {
@@ -55,7 +76,7 @@ void main() {
     () async {
       expect(
         answerGet(index, ['prds/d01_context.md#project_vision']).text,
-        '==> prds/d01_context.md · prds/d01_context.md#project_vision · base 6f3e9bae7bdc <==\n## Project vision\nOne SDD system; ค้นหา เอกสาร\n',
+        '==> prds/d01_context.md#project_vision@6f3e9bae7bdc · prds/d01_context.md#project_vision <==\n## Project vision\nOne SDD system; ค้นหา เอกสาร\n',
       );
     },
   );
@@ -66,6 +87,72 @@ void main() {
       ]).text,
       answerGet(index, ['architecture:login#components']).text,
     );
+  });
+  group('get <doc>#<item ID>', () {
+    const frPath =
+        'docs/prds/features/f01_login/us01_email_login/fr01_validate_credentials.md';
+    const storyPath =
+        'docs/prds/features/f01_login/us01_email_login/USER_STORY.md';
+    const fr =
+        '---\nverify_method: test\n---\n\n# Validate credentials\n\n## Statement\nThe system shall check.\n\n'
+        '## Edge cases\n1. E01 — A wrong password → refused.\n2. E02 — An empty email → refused.\n'
+        '3. E03 — A locked account → refused.\n   - the lock lasts 15 minutes\n   - it opens after that\n'
+        '4. E04 — A stale token → refused.\n';
+    const story =
+        '---\ngoals:\n  - PG-01\n---\n\n# Agent signs in with email\n\n## Use Case\nSign in.\n\n'
+        '## Acceptance Criteria\n\n### Scenario 1 — [happy] Sign in\n- **Given** an account\n'
+        '- **When** the agent signs in\n- **Then** the agent is in\n\n'
+        '### Scenario 2 — [failure] Wrong password\n- **Given** an account\n';
+
+    test(
+      'get <fr>#E03 prints that edge case alone with its nested items',
+      () async {
+        final docs = await indexWith({frPath: fr});
+        expect(
+          answerGet(docs, ['login/email_login/validate_credentials#E03']).text,
+          '==> fr:login/email_login/validate_credentials#E03 · '
+          'prds/features/f01_login/us01_email_login/fr01_validate_credentials.md#edge_cases <==\n'
+          '3. E03 — A locked account → refused.\n   - the lock lasts 15 minutes\n   - it opens after that\n',
+        );
+      },
+    );
+    test('get <story>#S1 prints that scenario alone', () async {
+      final docs = await indexWith({storyPath: story});
+      expect(
+        answerGet(docs, ['login/email_login#S1']).text,
+        '==> user_story:login/email_login#S1 · '
+        'prds/features/f01_login/us01_email_login/USER_STORY.md#acceptance_criteria <==\n'
+        '### Scenario 1 — [happy] Sign in\n- **Given** an account\n'
+        '- **When** the agent signs in\n- **Then** the agent is in\n',
+      );
+    });
+    test('an item ID the doc lacks is section_not_found naming it', () async {
+      final docs = await indexWith({frPath: fr});
+      expect(
+        () => answerGet(docs, ['login/email_login/validate_credentials#E09']),
+        throwsA(
+          isA<IndexFault>()
+              .having((f) => f.code, 'code', IndexFaultCode.sectionNotFound)
+              .having(
+                (f) => f.message,
+                'message',
+                'no doc named login/email_login/validate_credentials holds '
+                    'the item E09',
+              ),
+        ),
+      );
+    });
+    test('--json names the item and the holding section', () async {
+      final docs = await indexWith({frPath: fr});
+      final json = answerGet(docs, [
+        'login/email_login/validate_credentials#E03@0123456789ab',
+      ]).json;
+      final doc = (json['docs']! as List).single as Map;
+      expect(doc['item'], 'E03');
+      expect(doc['section'], 'edge_cases');
+      expect(doc.containsKey('base'), isFalse);
+      expect(doc.containsKey('bases'), isFalse);
+    });
   });
   test('a name no doc carries is doc_not_found', () async {
     expect(() => answerGet(index, ['logn']), throwsA(isA<IndexFault>()));
@@ -109,7 +196,7 @@ void main() {
     });
     expect(
       answerGet(notes, ['notes.md#notes']).text,
-      '==> notes.md · notes.md#notes · base 47471c97c516 <==\n## Notes\nfirst\n## Notes\nsecond\n',
+      '==> notes.md#notes@47471c97c516 · notes.md#notes <==\n## Notes\nfirst\n## Notes\nsecond\n',
     );
   });
   test(
@@ -122,7 +209,7 @@ void main() {
       final text = answerGet(doc, ['roots.md#root_schema']).text;
       expect(text, contains('## Root schema\nfirst\n'));
       expect(text, contains('## Root-schema\nsecond\n'));
-      expect(text, startsWith('==> roots.md · roots.md#root_schema · base '));
+      expect(text, startsWith('==> roots.md#root_schema@'));
       final content = parseIndexedDoc(
         docPath: 'roots.md',
         bytes: utf8.encode(
@@ -162,7 +249,7 @@ void main() {
     });
     expect(
       answerGet(crlf, ['crlf.md']).text,
-      '==> crlf.md · crlf.md · base ${baseHashOf('# Crlf\n\n## A\nx\n')} <==\n# Crlf\r\n\r\n## A\r\nx\r\n',
+      '==> crlf.md@${baseHashOf('# Crlf\n\n## A\nx\n')} · crlf.md <==\n# Crlf\r\n\r\n## A\r\nx\r\n',
     );
   });
   test('s02_api_get: a doc with no final newline prints as one that ends in a newline, JSON text verbatim', () async {
@@ -175,26 +262,27 @@ void main() {
       afterNamingLine(answer.text),
       afterNamingLine(answerGet(ended, ['login']).text),
     );
-    expect(answer.text, contains('$feature\n\n==> login (api) · '));
+    expect(answer.text, contains('$feature\n\n==> api:login@'));
     expect(answerGet(bare, ['feature:login']).text, endsWith('$feature\n'));
     final docs = answer.json['docs']! as List;
     expect((docs.first as Map)['text'], feature);
   });
-  test('namingLine: the name with its doc type, then the DocPath; an untyped doc has no type', () async {
+  test('namingLine: <type>:<name>, then the DocPath; an untyped doc prints its DocPath', () async {
     expect(
-      namingLine(index.resolve('login').first),
-      '==> login (feature) · prds/features/f01_login/FEATURE.md <==',
+      namingLine(index, index.resolve('login').first),
+      '==> feature:login · prds/features/f01_login/FEATURE.md <==',
     );
     expect(
-      namingLine(index.resolve('prds/d01_context.md').single),
+      namingLine(index, index.resolve('prds/d01_context.md').single),
       '==> prds/d01_context.md · prds/d01_context.md <==',
     );
     expect(
       namingLine(
+        index,
         index.at('prds/features/f01_login/FEATURE.md')!,
         base: 'abc123abc123',
       ),
-      '==> login (feature) · prds/features/f01_login/FEATURE.md · base abc123abc123 <==',
+      '==> feature:login@abc123abc123 · prds/features/f01_login/FEATURE.md <==',
     );
   });
   test('a section read names <DocPath>#<key> with its base; a whole-doc read names its path with its whole-doc base', () async {
@@ -204,14 +292,14 @@ void main() {
         'user_story:login/email_login#acceptance_criteria',
       ]).text,
       startsWith(
-        '==> login/email_login (user_story) · $storyPath#acceptance_criteria · base 6d6a67fa9a00 <==\n## Acceptance Criteria\n',
+        '==> user_story:login/email_login#acceptance_criteria@6d6a67fa9a00 · $storyPath#acceptance_criteria <==\n## Acceptance Criteria\n',
       ),
     );
     final whole = answerGet(index, ['user_story:login/email_login']);
     expect(
       whole.text,
       startsWith(
-        '==> login/email_login (user_story) · $storyPath · base ${baseHashOf(file(storyPath))} <==\n',
+        '==> user_story:login/email_login@${baseHashOf(file(storyPath))} · $storyPath <==\n',
       ),
     );
     final doc = (whole.json['docs']! as List).single as Map;
@@ -257,7 +345,7 @@ void main() {
       final text = answerGet(tight, [
         'user_story:login/email_login#acceptance_criteria',
       ]).text;
-      expect(text, contains('base 19db7e6aacbd <=='));
+      expect(text, contains('@19db7e6aacbd · '));
       expect(
         text,
         endsWith(
@@ -349,7 +437,7 @@ void main() {
   test('a template section the doc lacks prints its naming line alone with the base of empty text', () async {
     expect(
       answerGet(index, ['login/email_login#rules']).text,
-      '==> login/email_login (user_story) · prds/features/f01_login/us01_email_login/USER_STORY.md#rules · base e3b0c44298fc <==\n',
+      '==> user_story:login/email_login#rules@e3b0c44298fc · prds/features/f01_login/us01_email_login/USER_STORY.md#rules <==\n',
     );
     final doc =
         (answerGet(index, ['login/email_login#rules']).json['docs']! as List)
@@ -458,7 +546,7 @@ void main() {
     const lead = '\nLead [x](a.md).\n';
     expect(
       answer.text,
-      '==> gnfr (gnfr) · prds/GNFR.md#_lead · base ${baseHashOf(lead)} <==\n$lead',
+      '==> gnfr:gnfr#_lead@${baseHashOf(lead)} · prds/GNFR.md#_lead <==\n$lead',
     );
     final doc = (answer.json['docs']! as List).single as Map;
     expect(doc['section'], '_lead');
@@ -470,7 +558,7 @@ void main() {
     final answer = answerGet(index, ['gnfr#_lead']);
     expect(
       answer.text,
-      '==> gnfr (gnfr) · prds/GNFR.md#_lead · base $emptyBaseHash <==\n',
+      '==> gnfr:gnfr#_lead@$emptyBaseHash · prds/GNFR.md#_lead <==\n',
     );
     final doc = (answer.json['docs']! as List).single as Map;
     expect(doc['base'], emptyBaseHash);
@@ -503,14 +591,14 @@ void main() {
     final withEmpty = await indexWith({'docs/prds/empty.md': ''});
     expect(
       answerGet(withEmpty, ['prds/empty.md']).text,
-      '==> prds/empty.md · prds/empty.md · base $emptyBaseHash <==\n\n',
+      '==> prds/empty.md@$emptyBaseHash · prds/empty.md <==\n\n',
     );
   });
   test('a path holding # is read whole, as resolve reads it, so get splits no section key off it', () async {
     final noted = await indexWith({'docs/prds/notes#draft.md': '# Draft\n'});
     expect(
       answerGet(noted, ['prds/notes#draft.md']).text,
-      '==> prds/notes#draft.md · prds/notes#draft.md · base ${baseHashOf('# Draft\n')} <==\n# Draft\n',
+      '==> prds/notes#draft.md@${baseHashOf('# Draft\n')} · prds/notes#draft.md <==\n# Draft\n',
     );
     expect(
       () => answerGet(noted, ['prds/notes#draft']),
@@ -581,13 +669,13 @@ void main() {
       expect(
         answer.text,
         startsWith(
-          '==> login (feature) · $featurePath · base ${baseHashOf(file(featurePath))} <==\n',
+          '==> feature:login@${baseHashOf(file(featurePath))} · $featurePath <==\n',
         ),
       );
       expect(
         answer.text,
         contains(
-          '==> login/email_login (user_story) · $storyPath · base ${baseHashOf(file(storyPath))} <==\n',
+          '==> user_story:login/email_login@${baseHashOf(file(storyPath))} · $storyPath <==\n',
         ),
       );
       expect(
@@ -803,7 +891,7 @@ void main() {
     final text = withApprovalHashes(nestedFiles())['docs/$cartFeature']!;
     expect(
       answerGet(nested, ['feature:shop/cart']).text,
-      '==> shop/cart (feature) · $cartFeature · base ${baseHashOf(text)} <==\n$text',
+      '==> feature:shop/cart@${baseHashOf(text)} · $cartFeature <==\n$text',
     );
   });
 }

@@ -77,8 +77,8 @@ final readWriteCommands = <CliCommand>[
     console: null,
   ),
   (
-    name: 'set fr:$fr#statement --base <base>',
-    args: ['set', 'fr:$fr#statement', '--base', 'PLACEHOLDER'],
+    name: 'set fr:$fr#statement@<base>',
+    args: ['set', 'fr:$fr#statement@PLACEHOLDER'],
     console: () => FakeConsole(input: 'New statement.\n'),
   ),
   (
@@ -126,8 +126,7 @@ void everyCommandAnswers(
     test('$tags: ${command.name} answers', () async {
       final base = await statementBase();
       final args = [
-        for (final arg in command.args)
-          if (arg == 'PLACEHOLDER') base else arg,
+        for (final arg in command.args) arg.replaceAll('PLACEHOLDER', base),
       ];
 
       final withTail = await runIn(
@@ -158,7 +157,7 @@ Future<String> statementBase() async {
 
 const unparsedWarning =
     '\u26A0\uFE0F WARNING: '
-    'prds/features/f01_login/us01_email_login/fr01_validate_credentials.md: '
+    'fr:login/email_login/validate_credentials: '
     'the markdown parser failed; its links are not indexed';
 
 void main() {
@@ -178,8 +177,8 @@ void main() {
     expect(
       run.out,
       contains(
-        'prds/features/f01_login/us01_email_login/fr01_validate_credentials.md'
-        ':16: link_unresolved: link target %DB.md is no doc\n',
+        'fr:login/email_login/validate_credentials#edge_cases: '
+        'link_unresolved: link target %DB.md is no doc\n',
       ),
     );
     expect(run.err, isNot(contains('Unhandled exception')));

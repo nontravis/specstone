@@ -502,7 +502,7 @@ void main() {
       final found = outsideOf(report);
       expect(
         [for (final f in found) f.textLine],
-        ['$loginArchitecture:20: link_outside_docs: ${message('lib/login.dart')}'],
+        ['architecture:login#concerns: link_outside_docs: ${message('lib/login.dart')}'],
       );
       expect(found.single.keys, {
         'value': '${toRoot}lib/login.dart',

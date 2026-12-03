@@ -250,7 +250,7 @@ void main() {
       moved.findings
           .firstWhere((f) => f.kind == FindingKind.coversPathMissing)
           .textLine,
-      '$loginRecord:12: covers_path_missing: app/lib/login/ names nothing on disk',
+      'implementation:login: covers_path_missing: app/lib/login/ names nothing on disk',
     );
   });
 
@@ -742,7 +742,7 @@ void main() {
         report.findings
             .firstWhere((f) => f.kind == FindingKind.coversPathMissing)
             .textLine,
-        '$_projectArchitecture:$line: covers_path_missing: $gone names nothing on disk',
+        'project_architecture:project_architecture: covers_path_missing: $gone names nothing on disk',
       );
       expect(spots(report, FindingKind.fieldUndeclared), isEmpty);
     });

@@ -21,14 +21,14 @@ with the batch; its glossary section asks the Owner nothing.
 ## 2. Move each answered goal
 
 Read the goal doc with `specstone get goal:goal --json` first. Unless its title already reads `Project goals`, the one
-`specstone guide goal` names, pipe `Project goals`, with no `#`, to `specstone set goal:goal --title --base <hash>`,
+`specstone guide goal` names, pipe `Project goals`, with no `#`, to `specstone set goal:goal@<hash> --title`,
 `docs[0].bases.title` its base. Then take PROJECT's goals in turn:
 
 - **Kept:** a goal with no horizon answered, or whose `PG-` ID the goal doc already holds in any section, stays in
   PROJECT with its ID, never renumbered, and its section keeps its finding. List it once under open questions.
 - **Moved:** write its block, ID kept, verbatim but for its links, its fields as the goal template's bullets, into its
   horizon's section, `long_term`, `mid_term`, or `short_term`. Pipe the section's whole body to
-  `specstone set goal:goal#<key> --base <hash>`, the base `get` prints for it just before the write (the base of empty
+  `specstone set goal:goal#<key>@<hash>`, the base `get` prints for it just before the write (the base of empty
   text for a section the doc lacks): first the goals it already held, verbatim and in place, then the moved ones in
   PROJECT's order. An empty goal doc takes the same path.
 - **Its in-file links** (`#<anchor>`, no path): one to a goal that moves too stays as written; one to the goals section

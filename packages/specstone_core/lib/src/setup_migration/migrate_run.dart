@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:specstone_core/src/consistency_check/check_run.dart';
 import 'package:specstone_core/src/doc_model/doc_link.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/document_writing/move_journal.dart';
 import 'package:specstone_core/src/document_writing/owner_confirmation.dart';
 import 'package:specstone_core/src/document_writing/root_trust.dart';
@@ -50,7 +51,7 @@ final class MigrateRequest {
     this.planHash,
     this.addedPacks = const [],
     this.removedPacks = const [],
-    this.runGit = runMigrateGit,
+    this.runGit = runRealGit,
     this.warn = warnOnStderr,
     this.say = warnOnStderr,
     this.warningLog,
@@ -174,8 +175,9 @@ Future<int> _mappingGitFailures(Future<int> Function() run) async {
 
 MigrateFault _gitFailed(String command, String line) => MigrateFault(
   MigrateFaultCode.gitFailed,
-  '$command failed: $line; fix the cause, then run specstone migrate '
-  '$ownerConfirmationWays, to finish the run',
+  '$command failed: $line; fix the cause, then finish the run '
+  '$ownerConfirmationWays',
+  run: const [_migrateCommand],
 );
 
 Future<int> _migrate(MigrateRequest request) async {
@@ -207,8 +209,9 @@ Future<int> _migrate(MigrateRequest request) async {
       if (MoveJournal.remaining(target).isNotEmpty) {
         throw MigrateFault(
           MigrateFaultCode.workingTreeDirty,
-          'the move journal (${MoveJournal.journalPath}) has steps left; run '
-          'specstone migrate to finish the move, commit it, and plan again',
+          'the move journal (${MoveJournal.journalPath}) has steps left; '
+          'finish the move, commit it, and plan again',
+          run: const [_migrateCommand],
         );
       }
     } else {
@@ -289,7 +292,7 @@ void _checkPinChanges(
   if (changes.isEmpty) return;
   if (kind == RunKind.resume) {
     throw MigrateUsageError(
-      'finish the pending migrate run first: run specstone migrate',
+      'finish the pending migrate run first\n${runLine(_migrateCommand)}',
     );
   }
   for (final name in changes.added) {
@@ -313,7 +316,7 @@ void _checkAddedPacks(
     final pin = config.pins[name];
     if (pin != null) {
       throw MigrateUsageError(
-        '$name is already pinned at $pin; run specstone migrate to upgrade it',
+        '$name is already pinned at $pin\n${runLine(_migrateCommand)}',
       );
     }
     if (!request.templates.carriesPack(
@@ -402,8 +405,8 @@ void _warnOldPlugin(MigrateRequest request, Directory root) {
 
 const _oldPluginLine =
     'specstone: the Specstone plugin for Claude Code is still on; its hook '
-    'now comes from .claude/settings.json. Run: claude plugin uninstall '
-    'specstone@specstone';
+    'now comes from .claude/settings.json; uninstall it\n'
+    'run: claude plugin uninstall specstone@specstone';
 
 /// Returns the trust of [root], reached through the `docs` link of
 /// [linkFolder], or found itself when that is null.
@@ -453,7 +456,10 @@ Future<int> _plannedRun(
       return 0;
     }
     _printPlan(request, planText);
-    request.confirmation.refuseIfMissing(_applyRefusal);
+    request.confirmation.refuseIfMissing(
+      _applyRefusal,
+      run: _applyCommandOf(request),
+    );
     if (request.confirmation.prompts) {
       // Under `--json` the plan object waits for the run's end, so the Owner
       // reads the plan here, before the `y`.
@@ -477,8 +483,8 @@ Future<int> _plannedRun(
     );
     _printCommits(request, root, steps.whereType<CommitStep>().toList());
     _printCodexTrustLine(request, applied.agentFiles?.paths ?? const []);
-    await _printClosingLine(request, root);
-    _printPlanObject(request, planText, plan.lists);
+    final run = await _printClosingLine(request, root);
+    _printPlanObject(request, planText, plan.lists, run: run);
     return 0;
   } finally {
     index.close();
@@ -510,27 +516,27 @@ RunPlan _replanMatching(
   try {
     fresh = recorder.collect(() => _planOf(request, root, changes, index));
   } on FileSystemException catch (error) {
-    throw _inputChanged(_fromRoot(root, error.path));
+    throw _inputChanged(request, _fromRoot(root, error.path));
   } on TemplateFault catch (fault) {
-    throw _inputChanged(fault.file ?? recorder.firstUnreadable);
+    throw _inputChanged(request, fault.file ?? recorder.firstUnreadable);
   } on RenderFault catch (fault) {
-    throw _inputChanged(fault.file ?? recorder.firstUnreadable);
+    throw _inputChanged(request, fault.file ?? recorder.firstUnreadable);
   }
   final freshHash = planHashOf(fresh.toText(), fresh.inputs);
   if (freshHash == planHashOf(shown.toText(), shown.inputs)) return fresh;
-  throw _inputChanged(shown.inputs.firstDifferenceFrom(fresh.inputs));
+  throw _inputChanged(request, shown.inputs.firstDifferenceFrom(fresh.inputs));
 }
 
 /// Returns the refusal for a plan whose [input] changed while it was shown,
-/// or the plan itself when [input] is null or empty.
-MigrateFault _inputChanged(String? input) {
+/// or the plan itself when [input] is null or empty; it names the dry run.
+MigrateFault _inputChanged(MigrateRequest request, String? input) {
   final changed = input == null || input.isEmpty
       ? 'the plan'
       : '$input, an input of the plan,';
   return MigrateFault(
     MigrateFaultCode.workingTreeDirty,
-    '$changed changed while the plan was shown; run specstone migrate again '
-    'to plan from it',
+    '$changed changed while the plan was shown; plan again from it',
+    run: [_dryRunCommandOf(request)],
   );
 }
 
@@ -618,7 +624,10 @@ Future<int> _resume(
     return 0;
   }
   _printPlan(request, planText);
-  request.confirmation.refuseIfMissing(_applyRefusal);
+  request.confirmation.refuseIfMissing(
+    _applyRefusal,
+    run: _applyCommandOf(request),
+  );
   if (!request.confirmation.prompts) {
     _requireSeenPlan(request, planText, inputs);
   }
@@ -633,8 +642,8 @@ Future<int> _resume(
       ProjectConfig.read(root).agentFileRoots,
     ),
   );
-  await _printClosingLine(request, root);
-  _printPlanObject(request, planText, const PlanLists());
+  final run = await _printClosingLine(request, root);
+  _printPlanObject(request, planText, const PlanLists(), run: run);
   return 0;
 }
 
@@ -645,13 +654,14 @@ void _printPlan(MigrateRequest request, String planText) {
 }
 
 /// Prints the one `--json` plan object: [planText], `dirty` when [isTreeDirty]
-/// is not null, the path [lists] the count lines leave out, and `warnings`
-/// last, the request's warning log when it has one.
+/// is not null, the path [lists] the count lines leave out, `run` when [run]
+/// is not null, and `warnings` last, the request's warning log when it has one.
 void _printPlanObject(
   MigrateRequest request,
   String planText,
   PlanLists lists, {
   bool? isTreeDirty,
+  List<String>? run,
 }) {
   if (!request.asJson) return;
   request.out.writeln(
@@ -659,6 +669,7 @@ void _printPlanObject(
       'plan': planText,
       'dirty': ?isTreeDirty,
       ...lists.toJson(),
+      'run': ?run,
       'warnings': ?request.warningLog,
     }),
   );
@@ -690,6 +701,10 @@ void _printDryRun(
 }
 
 const _dryRunLine = 'dry run: nothing written';
+
+/// The command the closing line tells the reader to run.
+const _checkCommand = 'specstone check';
+const _migrateCommand = 'specstone migrate';
 
 /// Says [text] after the plan: on [MigrateRequest.out], or under `--json` on
 /// its `say`, so the object stays alone on `out`.
@@ -738,18 +753,20 @@ void _printCodexTrustLine(MigrateRequest request, List<String> writtenPaths) {
 }
 
 /// Says how many findings a whole-project `check` reports at [root] after the
-/// last commit.
-Future<void> _printClosingLine(MigrateRequest request, Directory root) async {
+/// last commit, then the `run:` line, and returns the commands it names.
+Future<List<String>> _printClosingLine(
+  MigrateRequest request,
+  Directory root,
+) async {
   final findings = await ReadSession.runAsync(
     (session) async => (await runCheck(session)).findings.length,
     templates: request.templates,
     workingDirectory: root,
     homeDirectory: request.homeDirectory,
   );
-  _say(
-    request,
-    'check: $findings findings left; run specstone check to see them',
-  );
+  _say(request, 'check: $findings findings left');
+  _say(request, runLine(_checkCommand));
+  return const [_checkCommand];
 }
 
 /// Refuses a `--yes` run whose plan is not the one the Owner saw.
@@ -764,10 +781,29 @@ void _requireSeenPlan(
   if (request.planHash == planHashOf(planText, inputs)) return;
   throw MigrateFault(
     MigrateFaultCode.planMismatch,
-    'the plan is not the one the Owner saw in the dry run; run specstone '
-    'migrate --dry-run again, show it, and ask for a new ok',
+    'the plan is not the one the Owner saw in the dry run; show the new dry '
+    'run to the Owner and ask for a new ok',
+    run: [_dryRunCommandOf(request)],
   );
 }
+
+/// Returns the command that prints the plan of [request]: `migrate --dry-run`
+/// with each `--add` and `--remove` name in the order the request gives.
+String _dryRunCommandOf(MigrateRequest request) =>
+    _migrateCommandOf(request, dryRun: true);
+
+/// Returns the command the Owner runs at a terminal to apply [request]:
+/// `migrate` with each `--add` and `--remove` name, and no `--yes`.
+String _applyCommandOf(MigrateRequest request) =>
+    _migrateCommandOf(request, dryRun: false);
+
+String _migrateCommandOf(MigrateRequest request, {required bool dryRun}) =>
+    specstoneCommand([
+      'migrate',
+      if (dryRun) '--dry-run',
+      for (final name in request.addedPacks) ...['--add', name],
+      for (final name in request.removedPacks) ...['--remove', name],
+    ]);
 
 /// Returns the journal target of the migrate run at [root].
 ///

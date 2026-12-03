@@ -1,3 +1,4 @@
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/index_query/ancestor_pieces.dart';
 import 'package:specstone_core/src/index_query/bundle.dart';
 import 'package:specstone_core/src/index_query/bundle_file.dart'
@@ -18,15 +19,34 @@ import 'package:specstone_core/src/index_query/read_answer.dart';
 import 'package:specstone_core/src/templates/merged_doc_type.dart'
     show verificationMatrixOf;
 
-String _summaryNextStep(BundleMode mode) =>
-    'Read a summary doc whole with: '
-    'specstone context <name> --for ${mode.wire}';
+/// Returns one `run:` line per summary doc of [pieces], in list order, each
+/// reading the doc whole, under [codeTarget] when the bundle was read under
+/// one.
+String _summaryNextSteps(
+  DocIndex index,
+  List<_Piece> pieces,
+  BundleMode mode,
+  String? codeTarget,
+) {
+  final docs = <String, IndexedDoc>{
+    for (final piece in pieces)
+      if (piece.summary) ?piece.doc?.docPath: ?piece.doc,
+  };
+  final commands = [
+    for (final doc in docs.values)
+      specstoneCommand([
+        'context',
+        printedName(index, doc),
+        '--for',
+        mode.wire,
+        if (codeTarget != null) ...['--target', codeTarget],
+      ]),
+  ];
+  return [for (final command in commands) '${runLine(command)}\n'].join();
+}
 
 const _overBudgetNextStep =
-    'narrow the target, or run it again with --out and no --budget';
-
-const _overBudgetSummaryNextStep =
-    'narrow the target, or run it again with --summary --out and no --budget';
+    'narrow the target, or read the whole bundle into a file';
 
 /// The tier of a part a split read-first file always holds.
 const _mustTier = 0;
@@ -92,48 +112,54 @@ String _overBudgetLine(String listName, int tokens) =>
     '- $listName · $tokens tokens\n';
 
 /// Returns the closing-list name of [doc], marked ` · summary` when [summary].
-String _listName(IndexedDoc doc, bool summary) =>
-    summary ? '${nameWithType(doc)} · summary' : nameWithType(doc);
+String _listName(DocIndex index, IndexedDoc doc, bool summary) =>
+    summary ? '${printedName(index, doc)} · summary' : printedName(index, doc);
 
 /// Returns the closing-list name of a picked [doc]: its stub name when
 /// [imported], else [_listName].
 String _docListName(
+  DocIndex index,
   IndexedDoc doc, {
   required bool summary,
   required bool imported,
-}) => imported ? stubListName(doc) : _listName(doc, summary);
+}) => imported ? stubListName(index, doc) : _listName(index, doc, summary);
 
 /// Returns the closing-list name of [part],
-/// `<name> (<doc type>) · cited <section key> [<ID>]`; a summary doc's is
+/// `<doc type>:<name> · cited <section key> [<ID>]`; a summary doc's is
 /// marked ` · summary` before ` · cited`, a naming line's has no key, and
 /// a path's is `<DocPath> · cited`; a stub's is its stub name alone.
-String _partListName(AppendedPart part) => part.loaded
-    ? stubListName(part.doc)
-    : '${part.pathOnly ? part.doc.docPath : _listName(part.doc, part.summary)}'
-          ' · cited'
-          '${part.sectionKey == null ? '' : ' ${part.sectionKey}'}'
-          '${part.itemId == null ? '' : ' [${part.itemId}]'}';
+String _partListName(DocIndex index, AppendedPart part) {
+  if (part.loaded) return stubListName(index, part.doc);
+  final name = part.pathOnly
+      ? part.doc.docPath
+      : _listName(index, part.doc, part.summary);
+  return '$name'
+      ' · cited'
+      '${part.sectionKey == null ? '' : ' ${part.sectionKey}'}'
+      '${part.itemId == null ? '' : ' [${part.itemId}]'}';
+}
 
 /// Returns the block of [part]: its naming line, `<DocPath>#<section key>`
 /// with ` · block <anchor>` for a `###` block that starts no item,
 /// ` · item <ID>` for an item, or ` · summary` for a summary doc, then
 /// ` · cited`, then its text; a whole doc takes no mark; a path prints as
 /// `==> <DocPath> · cited <==` alone, and a naming-line doc as
-/// `==> <name> (<doc type>) · <DocPath> · cited <==` alone; a stub prints as
+/// `==> <doc type>:<name> · <DocPath> · cited <==` alone; a stub prints as
 /// its stub line.
-String _partBlock(AppendedPart part) {
+String _partBlock(DocIndex index, AppendedPart part) {
   final doc = part.doc;
-  if (part.loaded) return stubLine(doc);
+  if (part.loaded) return stubLine(index, doc);
   if (part.pathOnly) return '==> ${doc.docPath} · cited <==';
   if (part.nameOnly) {
-    return '==> ${nameWithType(doc)} · ${doc.docPath} · cited <==';
+    return '==> ${printedName(index, doc)} · ${doc.docPath} · cited <==';
   }
   final key = part.sectionKey;
   final path = key == null ? doc.docPath : '${doc.docPath}#$key';
   final block = part.heading == null ? '' : ' · block ${part.heading}';
   final item = part.itemId == null ? '' : ' · item ${part.itemId}';
   final summary = part.summary ? ' · summary' : '';
-  return '==> ${nameWithType(doc)} · $path$block$item$summary · cited <==\n'
+  return '==> ${printedName(index, doc)} · $path$block$item$summary · '
+      'cited <==\n'
       '${part.text}';
 }
 
@@ -144,11 +170,11 @@ String _pieceMark(PieceDirection direction) => switch (direction) {
 };
 
 /// Returns the closing-list name of [piece],
-/// `<name> (<doc type>) · cited <section key> [<ID>]`, with `cites` for an
+/// `<doc type>:<name> · cited <section key> [<ID>]`, with `cites` for an
 /// inbound piece; a lead piece has no section key and a piece with no item ID
 /// no `[<ID>]`.
-String _pieceListName(AncestorPiece piece) =>
-    '${nameWithType(piece.doc)} · ${_pieceMark(piece.direction)}'
+String _pieceListName(DocIndex index, AncestorPiece piece) =>
+    '${printedName(index, piece.doc)} · ${_pieceMark(piece.direction)}'
     '${piece.sectionKey.isEmpty ? '' : ' ${piece.sectionKey}'}'
     '${piece.itemId == null ? '' : ' [${piece.itemId}]'}';
 
@@ -156,12 +182,12 @@ String _pieceListName(AncestorPiece piece) =>
 /// (`<DocPath>` alone for a piece of the lead) with ` · block <anchor>` for a
 /// `###` block that starts no item and ` · item <ID>` for an item, then
 /// ` · cited` or ` · cites`, then its text.
-String _pieceBlock(AncestorPiece piece) {
+String _pieceBlock(DocIndex index, AncestorPiece piece) {
   final key = piece.sectionKey;
   final path = key.isEmpty ? piece.doc.docPath : '${piece.doc.docPath}#$key';
   final block = piece.heading == null ? '' : ' · block ${piece.heading}';
   final item = piece.itemId == null ? '' : ' · item ${piece.itemId}';
-  return '==> ${nameWithType(piece.doc)} · $path$block$item · '
+  return '==> ${printedName(index, piece.doc)} · $path$block$item · '
       '${_pieceMark(piece.direction)} <==\n${piece.text}';
 }
 
@@ -301,7 +327,7 @@ ContextAnswer _answerContext(
   final docBlocks = [for (final print in docPrints) print.text];
   final patternParts = featurePatternParts(index, bundle, ordered);
   final patternBlocks = [
-    for (final part in patternParts) featurePatternBlock(part),
+    for (final part in patternParts) featurePatternBlock(index, part),
   ];
   final slots = _slotsOf(ordered, patternParts);
   final parts = followLinks(
@@ -309,7 +335,7 @@ ContextAnswer _answerContext(
     bundle,
     ancestorPieceRanges: ancestors.pieceRanges,
   );
-  final partBlocks = [for (final part in parts) _partBlock(part)];
+  final partBlocks = [for (final part in parts) _partBlock(index, part)];
   final pieces = [
     ..._docSidePieces(
       index,
@@ -339,7 +365,7 @@ ContextAnswer _answerContext(
         partBlocks[i],
         doc: part.doc,
         kind: BundleEntryKind.cited,
-        listName: _partListName(part),
+        listName: _partListName(index, part),
         tier: null,
         inRefs: splits,
         summary: part.summary,
@@ -354,6 +380,7 @@ ContextAnswer _answerContext(
   final codeLine = codeTargetLine(named);
   if (budget != null && tokens > budget) {
     return _overBudget(
+      index,
       ordered,
       docBlocks,
       summaryOnly,
@@ -374,22 +401,26 @@ ContextAnswer _answerContext(
       ? _filledPieces(pieces, codeTargetLine: codeLine, end: readFirstEnd)
       : pieces;
   final readFirst = _textOf(
+    index,
     [
       for (final piece in placed)
         if (!piece.inRefs) piece,
     ],
     mode: bundle.mode,
+    codeTarget: bundle.codeTarget,
     codeTargetLine: codeLine,
     countsWholeFile: splits,
     end: readFirstEnd,
   );
   final refs = splits
       ? _textOf(
+          index,
           [
             for (final piece in placed)
               if (piece.inRefs) piece,
           ],
           mode: bundle.mode,
+          codeTarget: bundle.codeTarget,
           codeTargetLine: '',
           countsWholeFile: true,
           isRefs: true,
@@ -435,7 +466,7 @@ ContextAnswer _answerContext(
     ],
     if (bundle.mode == BundleMode.design)
       'featurePatterns': [
-        for (final part in patternParts) featurePatternJson(part),
+        for (final part in patternParts) featurePatternJson(index, part),
       ],
     ..._mapJson(index, bundle.mapTops, bundle.codeTarget),
     ..._namesJson(index, bundle.nameListTops, bundle.codeTarget),
@@ -514,6 +545,7 @@ String _cutKeyOf(Set<int> cut) =>
 /// from them as `answerContext` does, with no code target line. No appended
 /// part, cited-by part, or refs block is built, since none is read-first.
 int readFirstTokensOf(DocIndex index, Bundle bundle) => _textOf(
+  index,
   [
     for (final piece in _filledPieces(
       _readFirstPieces(index, bundle, kept: _Kept.readFirst),
@@ -522,6 +554,7 @@ int readFirstTokensOf(DocIndex index, Bundle bundle) => _textOf(
       if (!piece.inRefs) piece,
   ],
   mode: bundle.mode,
+  codeTarget: bundle.codeTarget,
   codeTargetLine: '',
   countsWholeFile: true,
 ).tokens;
@@ -537,6 +570,7 @@ int? readFirstOverLimitOf(DocIndex index, Bundle bundle) {
     index,
     _readFirstPieces(index, bundle, kept: _Kept.must),
     mode: bundle.mode,
+    codeTarget: bundle.codeTarget,
   );
   return tokens > readRangeTokenLimit ? tokens : null;
 }
@@ -580,6 +614,7 @@ int _wholeFileTokensOf(
   DocIndex index,
   List<_Piece> pieces, {
   required BundleMode mode,
+  required String? codeTarget,
 }) {
   final runes = _blockRunes[index] ??= Map<String, int>.identity();
   var blockRunes = _ReadFirstSize._blocksEndRunes;
@@ -589,10 +624,9 @@ int _wholeFileTokensOf(
   if (pieces.length > 1) {
     blockRunes += (pieces.length - 1) * _ReadFirstSize._blockGapRunes;
   }
-  final listsSummary = pieces.any((piece) => piece.summary);
   final listed =
       '${[for (final piece in pieces) _listLineOf(piece)].join()}'
-      '${listsSummary ? '${_summaryNextStep(mode)}\n' : ''}';
+      '${_summaryNextSteps(index, pieces, mode, codeTarget)}';
   final docs = {
     for (final piece in pieces)
       if (piece.doc case final doc?)
@@ -619,7 +653,7 @@ List<_Piece> _readFirstPieces(
       bundle,
       ordered,
       patternParts,
-      [for (final part in patternParts) featurePatternBlock(part)],
+      [for (final part in patternParts) featurePatternBlock(index, part)],
       _slotsOf(ordered, patternParts),
       kept == _Kept.must
           ? _AncestorSpecs(
@@ -752,14 +786,14 @@ CitedByIndex _citedByOf(
 
 /// Returns the bundle piece that prints the ancestor spec [piece], an entry of
 /// its own.
-_Piece _ancestorPiece(AncestorPiece piece) => _Piece(
-  _pieceBlock(piece),
+_Piece _ancestorPiece(DocIndex index, AncestorPiece piece) => _Piece(
+  _pieceBlock(index, piece),
   doc: piece.doc,
   kind: switch (piece.direction) {
     PieceDirection.outbound => BundleEntryKind.cited,
     PieceDirection.inbound => BundleEntryKind.cites,
   },
-  listName: _pieceListName(piece),
+  listName: _pieceListName(index, piece),
   tier: _pieceTier,
   sectionKey: piece.sectionKey.isEmpty ? null : piece.sectionKey,
   itemId: piece.itemId,
@@ -821,7 +855,9 @@ List<_Piece> _docSidePieces(
     final tier = imported && docTier != null ? _mustTier : docTier;
     final inRefs = splits && tier == null;
     if (!imported && kept != _Kept.must) {
-      pieces.addAll(ancestors.piecesOf(picked).map(_ancestorPiece));
+      pieces.addAll(
+        ancestors.piecesOf(picked).map((piece) => _ancestorPiece(index, piece)),
+      );
     }
     if (kept != _Kept.all && inRefs) continue;
     if (kept == _Kept.must && tier != _mustTier) continue;
@@ -839,7 +875,12 @@ List<_Piece> _docSidePieces(
       doc,
       holdsMatrix ? _MatrixPart.without : _MatrixPart.whole,
     );
-    final listName = _docListName(picked, summary: summary, imported: imported);
+    final listName = _docListName(
+      index,
+      picked,
+      summary: summary,
+      imported: imported,
+    );
     _Piece docPiece(
       DocPrint of, {
       required int? tier,
@@ -873,7 +914,7 @@ List<_Piece> _docSidePieces(
       final cited = holdsMatrix
           ? printOf(doc, _MatrixPart.whole).cited
           : print.cited;
-      pieces.addAll(_citedByPieces(picked, cited));
+      pieces.addAll(_citedByPieces(index, picked, cited));
     }
   }
   return pieces;
@@ -1014,11 +1055,12 @@ final class _Piece {
   );
 
   /// Returns the entry of the block, which starts on line [first] of its text.
-  BundleEntry? entryAt(int first) {
+  BundleEntry? entryAt(DocIndex index, int first) {
     final doc = this.doc;
     if (doc == null) return null;
     return BundleEntry(
       doc: doc,
+      name: printedName(index, doc),
       kind: kind,
       summary: summary,
       sectionKey: sectionKey,
@@ -1038,13 +1080,17 @@ final class _Piece {
 
 /// Returns the cited-by part of each item, block, section, or doc of [items]
 /// of [doc], in the refs text.
-List<_Piece> _citedByPieces(IndexedDoc doc, List<CitedItem> items) => [
+List<_Piece> _citedByPieces(
+  DocIndex index,
+  IndexedDoc doc,
+  List<CitedItem> items,
+) => [
   for (final item in items)
     _Piece(
-      citedByPartBlock(doc, item),
+      citedByPartBlock(index, doc, item),
       doc: doc,
       kind: BundleEntryKind.citedBy,
-      listName: citedByListName(doc, item),
+      listName: citedByListName(index, doc, item),
       tier: null,
       inRefs: true,
       sectionKey: item.sectionKey,
@@ -1168,8 +1214,10 @@ String _listLineOf(_Piece piece) => switch (piece.listName) {
 ///   a split file's header does; else the blocks alone.
 /// - [end]: closes the text after its list, counted with the whole text.
 BundleText _textOf(
+  DocIndex index,
   List<_Piece> pieces, {
   required BundleMode mode,
+  required String? codeTarget,
   required String codeTargetLine,
   required bool countsWholeFile,
   bool isRefs = false,
@@ -1180,13 +1228,12 @@ BundleText _textOf(
     for (final piece in pieces) piece.block,
   ], firstLine: codeTargetLine.isEmpty ? 1 : 2);
   final entries = [
-    for (final (i, piece) in pieces.indexed) ?piece.entryAt(starts[i]),
+    for (final (i, piece) in pieces.indexed) ?piece.entryAt(index, starts[i]),
   ];
-  final listsSummary = pieces.any((piece) => piece.summary);
   final blocks = isRefs && pieces.isEmpty ? '' : '$shown\n';
   final listed =
       '${[for (final piece in pieces) _listLineOf(piece)].join()}'
-      '${listsSummary ? '${_summaryNextStep(mode)}\n' : ''}';
+      '${_summaryNextSteps(index, pieces, mode, codeTarget)}';
   final docs = docCountOf(entries);
   final tokens = countsWholeFile
       ? wholeFileTokensOf(
@@ -1275,9 +1322,9 @@ Map<String, Object> _argumentKeys(String? code, List<String> targets) {
 }
 
 /// Returns the reply for a bundle of [tokens] est. tokens that exceeds
-/// [budget]: each doc's and part's size, no doc text, and the next step,
-/// which keeps `--summary` when the bundle has it.
+/// [budget]: each doc's and part's size, no doc text, and the next step.
 ContextAnswer _overBudget(
+  DocIndex index,
   List<IndexedDoc> ordered,
   List<String> docBlocks,
   Set<String> summaryOnly,
@@ -1293,9 +1340,7 @@ ContextAnswer _overBudget(
   required int tokens,
   required String? codeTarget,
 }) {
-  final next = bundle.summary
-      ? _overBudgetSummaryNextStep
-      : _overBudgetNextStep;
+  const next = _overBudgetNextStep;
   final sizes = [for (final block in docBlocks) tokenSizeOf(block)];
   final lines = [
     for (final _Slot(:doc, :part) in slots)
@@ -1307,6 +1352,7 @@ ContextAnswer _overBudget(
       else
         _overBudgetLine(
           _docListName(
+            index,
             ordered[doc],
             summary: summaryOnly.contains(ordered[doc].docPath),
             imported: bundle.isImported(ordered[doc]),
@@ -1314,7 +1360,7 @@ ContextAnswer _overBudget(
           sizes[doc],
         ),
     for (final (i, part) in parts.indexed)
-      _overBudgetLine(_partListName(part), tokenSizeOf(partBlocks[i])),
+      _overBudgetLine(_partListName(index, part), tokenSizeOf(partBlocks[i])),
   ];
   final text =
       '${codeTargetLine(codeTarget)}'
@@ -1350,7 +1396,7 @@ ContextAnswer _overBudget(
         for (final (i, part) in patternParts.indexed)
           {
             'id': part.pattern.id,
-            'doc': featurePatternDocAddress(part.lister),
+            'doc': featurePatternDocAddress(index, part.lister),
             'tokens': tokenSizeOf(patternBlocks[i]),
           },
       ],
@@ -1390,7 +1436,11 @@ DocPrint _docBlock(
   _MatrixPart part = _MatrixPart.whole,
 }) {
   if (imported) {
-    return DocPrint(text: stubLine(doc), cited: const [], sections: const []);
+    return DocPrint(
+      text: stubLine(index, doc),
+      cited: const [],
+      sections: const [],
+    );
   }
   final content = index.contentOf(doc);
   final docType = index.typeOf(doc);
@@ -1402,7 +1452,7 @@ DocPrint _docBlock(
       docType,
       citedBy,
       keyHeadings: true,
-    ).afterLine(namingLine(doc, summary: true));
+    ).afterLine(namingLine(index, doc, summary: true));
   }
   return wholePrintOf(
     doc,
@@ -1417,7 +1467,7 @@ DocPrint _docBlock(
       final isMatrix = section.key == matrixKey;
       return isMatrix ? part != _MatrixPart.without : part != _MatrixPart.only;
     },
-  ).afterLine(namingLine(doc));
+  ).afterLine(namingLine(index, doc));
 }
 
 /// Returns whether a split design [bundle] prints [doc] as a record whose
@@ -1479,23 +1529,23 @@ String _mapBlock(DocIndex index, IndexedDoc top, String? codeTarget) {
     for (final member in index.subtreeOf(top))
       if (member.inTarget(codeTarget)) _mapLine(index, top, member),
   ];
-  return '==> map: ${nameWithType(top)} <==\n${lines.join('\n')}';
+  return '==> map: ${printedName(index, top)} <==\n${lines.join('\n')}';
 }
 
 String _mapLine(DocIndex index, IndexedDoc top, IndexedDoc member) =>
     '${' ' * (2 * _depthBelow(index, top, member))}'
-    '- ${nameWithType(member)} · ${member.tokens} tokens';
+    '- ${printedName(index, member)} · ${member.tokens} tokens';
 
-/// Returns the names block of [top]: one `- <name> (<doc type>) · <n> tokens`
+/// Returns the names block of [top]: one `- <doc type>:<name> · <n> tokens`
 /// line per ChainType child of [top]; [codeTarget] keeps
 /// that target's per-target children alone.
 String _namesBlock(DocIndex index, IndexedDoc top, String? codeTarget) {
   final lines = [
     for (final child in index.childrenOf(top))
       if (index.isChainDoc(child) && (child.inTarget(codeTarget)))
-        '- ${nameWithType(child)} · ${child.tokens} tokens',
+        '- ${printedName(index, child)} · ${child.tokens} tokens',
   ];
-  return '==> names: ${nameWithType(top)} <==\n${lines.join('\n')}';
+  return '==> names: ${printedName(index, top)} <==\n${lines.join('\n')}';
 }
 
 int _depthBelow(DocIndex index, IndexedDoc top, IndexedDoc doc) {

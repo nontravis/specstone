@@ -15,6 +15,8 @@ import 'package:specstone_core/src/index_query/code_root_files.dart'
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/models/matrix_line.dart';
+import 'package:specstone_core/src/index_query/read_answer.dart'
+    show printedName;
 import 'package:specstone_core/src/index_query/read_session.dart';
 import 'package:specstone_core/src/index_query/sync_prefill.dart';
 import 'package:specstone_core/src/index_query/sync_work.dart';
@@ -194,7 +196,7 @@ String? _textOf(File file) {
 /// Behavior, and Edge cases; any other doc whole, less its Rationale.
 void _writeDoc(StringBuffer out, DocIndex index, IndexedDoc doc) {
   final isFr = doc.docTypeId == frType;
-  out.write(_naming(['doc', '${doc.name} (${doc.docTypeId})', doc.docPath]));
+  out.write(_naming(['doc', printedName(index, doc), doc.docPath]));
   final texts = [
     for (final section in index.contentOf(doc).sections)
       if (isFr
@@ -216,7 +218,13 @@ void _writeSuspectRow(StringBuffer out, ReadSession session, Finding finding) {
     'fingerprint': final String fingerprint,
   }) {
     out
-      ..write(_naming(['matrix row', label, '${finding.path}:${finding.line}']))
+      ..write(
+        _naming([
+          'matrix row',
+          label,
+          finding.place ?? '${finding.path}:${finding.line}',
+        ]),
+      )
       ..write(_lineEnded(text))
       ..write('fingerprint $fingerprint\n');
     final index = session.index;

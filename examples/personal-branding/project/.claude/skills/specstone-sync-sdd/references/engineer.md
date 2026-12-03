@@ -54,8 +54,8 @@ A refused file writes 0 docs: answer every refused line, then rerun `specstone s
 On a fix-the-spec pick of `picks`:
 
 - Hand a story or FR it needs to `specstone-brainstorming-sdd`.
-- Else draft by `specstone new <type>`, or `specstone set <doc>#<section key> --base <hash>` for a section.
-- Until approved, write no record code path or `covers:` entry naming this code; then point the doc at it by `specstone set <doc> --field covers --base <hash>`, or a record's `--field implements`.
+- Else draft by `specstone new <type>`, or `specstone set <doc>#<section key>@<hash>` for a section.
+- Until approved, write no record code path or `covers:` entry naming this code; then point the doc at it by `specstone set <doc>@<hash> --field covers`, or a record's `--field implements`.
 - After the draft, replace the link's `mismatch` lines with one `match` line taking the `fingerprint` line under the link's finding in a step 4 `check <doc>` file, and rerun `specstone set --sync`.
 
 ## Matrix rows

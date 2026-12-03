@@ -37,21 +37,30 @@ void main() {
     () async {
       expect(
         answerRefs(index, 'login/email_login').text,
-        '==> login/email_login (user_story) · prds/features/f01_login/us01_email_login/USER_STORY.md <==\n'
-        'Outbound\n- persona: buyer (persona)\n- link: password_rules (reference)\n'
-        'Inbound\n- link: login/email_login/validate_credentials (fr)\n'
+        '==> user_story:login/email_login · prds/features/f01_login/us01_email_login/USER_STORY.md <==\n'
+        'Outbound\n- persona: persona:buyer\n- link: reference:password_rules\n'
+        'Inbound\n- link: fr:login/email_login/validate_credentials\n'
         'Mentions\n- none\nUntyped mentions\n- none\n',
       );
       expect(
         answerRefs(index, 'login/email_login/validate_credentials').text,
-        contains('Outbound\n- link: login/email_login (user_story)\nInbound\n'),
+        contains('Outbound\n- link: user_story:login/email_login\nInbound\n'),
       );
     },
   );
+  test('a reference names its doc as <type>:<name>', () async {
+    final text = answerRefs(index, 'login/email_login').text;
+    expect(text, contains('- persona: persona:buyer\n'));
+    expect(
+      text,
+      contains('- link: fr:login/email_login/validate_credentials\n'),
+    );
+    expect(text, isNot(contains(' (persona)')));
+  });
   test("a doc_ref targets its field's doc types only, and shows inbound on the target", () async {
     expect(
       answerRefs(index, 'persona:buyer').text,
-      contains('Inbound\n- persona: login/email_login (user_story)\n'),
+      contains('Inbound\n- persona: user_story:login/email_login\n'),
     );
     expect(
       answerRefs(index, 'anti_persona:buyer').text,
@@ -67,11 +76,11 @@ void main() {
       });
       expect(
         answerRefs(withDeps, 'feature:signup').text,
-        contains('Outbound\n- depends_on: login (feature)\nInbound\n'),
+        contains('Outbound\n- depends_on: feature:login\nInbound\n'),
       );
       expect(
         answerRefs(withDeps, 'feature:login').text,
-        contains('Inbound\n- depends_on: signup (feature)\n'),
+        contains('Inbound\n- depends_on: feature:signup\n'),
       );
       final signup =
           (answerRefs(withDeps, 'feature:signup').json['docs']! as List).single
@@ -90,38 +99,38 @@ void main() {
       indexWith({emailFr: frTracing(entries)});
   const frName = 'login/email_login/validate_credentials';
 
-  test('a traced_from '
-      'entry is outbound once per story and inbound on it; S<N> is no reference', () async {
-    final traced = await withFrTracing([
-      'S1',
-      'login/reset_password#S2',
-      'login/reset_password#S3',
-    ]);
-    expect(
-      answerRefs(traced, frName).text,
-      contains(
-        'Outbound\n- traced_from: login/reset_password (user_story)\nInbound\n',
-      ),
-    );
-    expect(
-      answerRefs(traced, 'login/reset_password').text,
-      contains('Inbound\n- traced_from: $frName (fr)\n'),
-    );
-  });
+  test(
+    'a traced_from '
+    'entry is outbound once per story and inbound on it; S<N> is no reference',
+    () async {
+      final traced = await withFrTracing([
+        'S1',
+        'login/reset_password#S2',
+        'login/reset_password#S3',
+      ]);
+      expect(
+        answerRefs(traced, frName).text,
+        contains(
+          'Outbound\n- traced_from: user_story:login/reset_password\nInbound\n',
+        ),
+      );
+      expect(
+        answerRefs(traced, 'login/reset_password').text,
+        contains('Inbound\n- traced_from: fr:$frName\n'),
+      );
+    },
+  );
   test('a story of another feature is listed, one that resolves to no story is not', () async {
     final traced = await withFrTracing([
       'signup/create_account#S1',
       'nowhere/story#S1',
     ]);
     final text = answerRefs(traced, frName).text;
-    expect(
-      text,
-      contains('- traced_from: signup/create_account (user_story)\n'),
-    );
+    expect(text, contains('- traced_from: user_story:signup/create_account\n'));
     expect(text, isNot(contains('nowhere')));
     expect(
       answerRefs(traced, 'signup/create_account').text,
-      contains('- traced_from: $frName (fr)\n'),
+      contains('- traced_from: fr:$frName\n'),
     );
   });
   test(
@@ -132,11 +141,11 @@ void main() {
       });
       expect(
         answerRefs(repeated, 'feature:signup').text,
-        contains('Outbound\n- depends_on: login (feature)\nInbound\n'),
+        contains('Outbound\n- depends_on: feature:login\nInbound\n'),
       );
       expect(
         answerRefs(repeated, 'feature:login').text,
-        contains('Inbound\n- depends_on: signup (feature)\nMentions\n'),
+        contains('Inbound\n- depends_on: feature:signup\nMentions\n'),
       );
     },
   );
@@ -162,8 +171,8 @@ void main() {
         'docs/prds/features/f02_signup/FEATURE.md': '---\nstatus: planned\ndepends_on:\n  - login\nreference:\n  - login\n---\n\n# Sign up\n\n## Problem\nNew users.\n',
       });
       final text = answerRefs(both, 'feature:signup').text;
-      expect(text, contains('- depends_on: login (feature)\n'));
-      expect(text, contains('- reference: login (feature)\n'));
+      expect(text, contains('- depends_on: feature:login\n'));
+      expect(text, contains('- reference: feature:login\n'));
     },
   );
   test('an empty depends_on '
@@ -236,18 +245,18 @@ void main() {
     () async {
       final withJourney = await _withJourney([
         '### 3. Enter details',
-        'step: login/email_login S1',
+        'step: login/email_login#S1',
         '### 3x. Wrong password',
         'after: 3',
-        'step: login/email_login S2',
+        'step: login/email_login#S2',
       ]);
       expect(
         answerRefs(withJourney, 'journey:sign_in').text,
-        contains('Outbound\n- step: login/email_login (user_story)\nInbound\n'),
+        contains('Outbound\n- step: user_story:login/email_login\nInbound\n'),
       );
       expect(
         answerRefs(withJourney, 'login/email_login').text,
-        contains('- step: sign_in (journey)\n'),
+        contains('- step: journey:sign_in\n'),
       );
       final story =
           (answerRefs(withJourney, 'login/email_login').json['docs']! as List)
@@ -267,7 +276,7 @@ void main() {
   test('refs feature:login has no step line', () async {
     final withJourney = await _withJourney([
       '### 1. Enter details',
-      'step: login/email_login S1',
+      'step: login/email_login#S1',
     ]);
     expect(
       answerRefs(withJourney, 'feature:login').text,
@@ -277,7 +286,7 @@ void main() {
   test('a step naming no story is not listed', () async {
     final withJourney = await _withJourney([
       '### 1. Enter details',
-      'step: nope/none S1',
+      'step: nope/none#S1',
       '### 2. Wander',
       'no step line here',
     ]);
@@ -289,15 +298,15 @@ void main() {
   test('a step naming a missing scenario of a story is listed', () async {
     final withJourney = await _withJourney([
       '### 1. Enter details',
-      'step: login/email_login S9',
+      'step: login/email_login#S9',
     ]);
     expect(
       answerRefs(withJourney, 'journey:sign_in').text,
-      contains('- step: login/email_login (user_story)\n'),
+      contains('- step: user_story:login/email_login\n'),
     );
   });
   test('the groups print doc_ref, link, step, then implements and covers', () async {
-    final steps = ['### 1. Enter details', 'step: login/email_login S1'];
+    final steps = ['### 1. Enter details', 'step: login/email_login#S1'];
     final withJourney = await indexWith({
       _journeyDoc:
           '---\npersona:\n  - buyer\n---\n\n${_journey(steps)}\n[rules](../../references/password_rules/REFERENCE.md)\n',
@@ -305,13 +314,13 @@ void main() {
     expect(
       answerRefs(withJourney, 'journey:sign_in').text,
       contains(
-        'Outbound\n- persona: buyer (persona)\n- link: password_rules (reference)\n- step: login/email_login (user_story)\n',
+        'Outbound\n- persona: persona:buyer\n- link: reference:password_rules\n- step: user_story:login/email_login\n',
       ),
     );
     expect(
       answerRefs(withJourney, 'login/email_login').text,
       contains(
-        'Inbound\n- link: login/email_login/validate_credentials (fr)\n- step: sign_in (journey)\n',
+        'Inbound\n- link: fr:login/email_login/validate_credentials\n- step: journey:sign_in\n',
       ),
     );
   });
@@ -341,7 +350,7 @@ void main() {
         'Outbound\n- none\n'
         'Inbound\n- link: specs/tools/summary.md\n'
         'Mentions\n- none\n'
-        'Untyped mentions\n- specs/tools/summary.md:3\n- specs/tools/summary.md:4\n',
+        'Untyped mentions\n- specs/tools/summary.md#_lead\n',
       );
     });
     test('--json lists each mention by path and line', () async {
@@ -411,11 +420,8 @@ void main() {
         ).text,
         endsWith(
           'Untyped mentions\n'
-          '- prds/features/f01_login/us01_email_login/notes.md:3\n'
-          '- superpowers/ledger.md:3\n'
-          '- superpowers/ledger.md:4\n'
-          '- superpowers/ledger.md:5\n'
-          '- superpowers/ledger.md:6\n',
+          '- prds/features/f01_login/us01_email_login/notes.md#_lead\n'
+          '- superpowers/ledger.md#_lead\n',
         ),
       );
       expect(
@@ -423,7 +429,54 @@ void main() {
           mentions,
           'prds/features/f01_login/us02_reset_password/USER_STORY.md',
         ).text,
-        endsWith('Untyped mentions\n- superpowers/ledger.md:7\n'),
+        endsWith('Untyped mentions\n- superpowers/ledger.md#_lead\n'),
+      );
+    });
+    test('a mention names its doc and section as <type>:<name>#<section key>', () async {
+      final mentions = await indexWith({
+        'docs/prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md':
+            '---\nsummary: Sees ../us01_email_login/USER_STORY.md in a field.\n---\n\n'
+            '# Send a reset link\n\n'
+            'The lead reads `../us01_email_login/USER_STORY.md` first.\n\n'
+            '## Statement\nThe system shall mail a link, as `../us01_email_login/USER_STORY.md` signs in.\n',
+        'docs/superpowers/plans/plan.md': '# Plan\n\nLead `docs/prds/features/f01_login/us01_email_login/USER_STORY.md`.\n\n## Steps\nEdit `docs/prds/features/f01_login/us01_email_login/USER_STORY.md`.\n',
+      });
+
+      final answer = answerRefs(mentions, 'login/email_login');
+
+      expect(
+        answer.text,
+        endsWith(
+          'Mentions\n'
+          '- fr:login/reset_password/send_reset_link\n'
+          '- fr:login/reset_password/send_reset_link#_lead\n'
+          '- fr:login/reset_password/send_reset_link#statement\n'
+          'Untyped mentions\n'
+          '- superpowers/plans/plan.md#_lead\n'
+          '- superpowers/plans/plan.md#steps\n',
+        ),
+      );
+      final doc = (answer.json['docs']! as List).single as Map;
+      expect((doc['mentions']! as List).first, {
+        'path': 'prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md',
+        'line': 2,
+      });
+    });
+    test('two mentions in one section print one text line, and --json keeps both lines', () async {
+      final mentions = await indexWith({
+        'docs/prds/personas/buyer/PERSONA.md': '# Buyer\n\n## Profile\nUses `feature:login` daily.\nAlso `feature:login` weekly.\n',
+      });
+
+      final answer = answerRefs(mentions, 'feature:login');
+
+      expect(
+        answer.text,
+        contains('Mentions\n- persona:buyer#profile\nUntyped'),
+      );
+      final doc = (answer.json['docs']! as List).single as Map;
+      expect(
+        [for (final m in doc['mentions']! as List) (m as Map)['line']],
+        [4, 5],
       );
     });
     group('in untyped docs', () {
@@ -443,9 +496,9 @@ void main() {
           text,
           endsWith(
             'Mentions\n'
-            '- prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md:4\n'
+            '- fr:login/reset_password/send_reset_link#statement\n'
             'Untyped mentions\n'
-            '- superpowers/plans/plan.md:3\n',
+            '- superpowers/plans/plan.md#_lead\n',
           ),
         );
       });
@@ -493,11 +546,11 @@ void main() {
       });
       expect(
         answerRefs(mentions, 'INDEX.md').text,
-        endsWith('Untyped mentions\n- notes.md:4\n'),
+        endsWith('Untyped mentions\n- notes.md#_lead\n'),
       );
       expect(
         answerRefs(mentions, 'specs/INDEX.md').text,
-        endsWith('Untyped mentions\n- notes.md:3\n'),
+        endsWith('Untyped mentions\n- notes.md#_lead\n'),
       );
     });
   });
@@ -515,14 +568,11 @@ void main() {
     expect(
       answerRefs(mentions, 'login/email_login').text,
       endsWith(
-        'Mentions\n- none\nUntyped mentions\n- specs/f01_login/notes_code.md:3\n',
+        'Mentions\n- none\nUntyped mentions\n- specs/f01_login/notes_code.md#_lead\n',
       ),
     );
     final feature = answerRefs(mentions, 'feature:login');
-    expect(
-      feature.text,
-      contains('Mentions\n- prds/personas/buyer/PERSONA.md:4\n'),
-    );
+    expect(feature.text, contains('Mentions\n- persona:buyer#profile\n'));
     final json = feature.json['docs']! as List;
     expect((json.single as Map)['mentions'], [
       {'path': 'prds/personas/buyer/PERSONA.md', 'line': 4},
@@ -537,10 +587,7 @@ void main() {
           '```text\nN[login/email_login E06]\n```\n',
     });
     final answer = answerRefs(mentions, 'login/email_login');
-    expect(
-      answer.text,
-      contains('Mentions\n- prds/personas/buyer/PERSONA.md:6\n'),
-    );
+    expect(answer.text, contains('Mentions\n- persona:buyer#profile\n'));
     final json = answer.json['docs']! as List;
     expect((json.single as Map)['mentions'], [
       {'path': 'prds/personas/buyer/PERSONA.md', 'line': 6},
@@ -561,7 +608,7 @@ void main() {
     () async {
       final nested = await nestedIndexWith();
       final text = answerRefs(nested, 'user_story:shop/cart/add_item').text;
-      expect(text, contains('Inbound\n- link: shop (api)'));
+      expect(text, contains('Inbound\n- link: api:shop'));
       expect(text, contains(cartAdd));
     },
   );
@@ -832,15 +879,13 @@ void main() {
           'flutter_lib/.keep': '',
           _journeyDoc: _journey([
             '### 1. Enter details',
-            'step: login/email_login S1',
+            'step: login/email_login#S1',
           ]),
         });
 
         expect(
           answerRefs(twin, 'journey:sign_in').text,
-          contains(
-            'Outbound\n- step: login/email_login (user_story)\nInbound\n',
-          ),
+          contains('Outbound\n- step: user_story:login/email_login\nInbound\n'),
         );
       },
     );
@@ -877,7 +922,7 @@ void main() {
 
     expect(
       answer.text,
-      '==> login (implementation) · $_recordPath <==\n'
+      '==> implementation:login · $_recordPath <==\n'
       'Outbound\n'
       '- covers: app/lib/src/login/\n'
       '- covers: app/lib/src/signup/form.dart\n'
@@ -1141,7 +1186,7 @@ void main() {
       });
       expect(
         answerRefs(cited, 'prds/GOAL.md').text,
-        '==> goal (goal) · prds/GOAL.md <==\n'
+        '==> goal:goal · prds/GOAL.md <==\n'
         'Outbound\n- none\nInbound\n- none\nMentions\n- none\n'
         'Untyped mentions\n- none\n',
       );
@@ -1164,7 +1209,7 @@ void main() {
       final story = answerRefs(parsed, 'login/email_login').text;
       expect(
         story,
-        contains('Outbound\n- persona: buyer (persona)\nInbound\n- none\n'),
+        contains('Outbound\n- persona: persona:buyer\nInbound\n- none\n'),
       );
       expect(
         answerRefs(parsed, 'password_rules').text,
@@ -1172,7 +1217,7 @@ void main() {
       );
       expect(
         answerRefs(parsed, 'persona:buyer').text,
-        contains('Inbound\n- persona: login/email_login (user_story)\n'),
+        contains('Inbound\n- persona: user_story:login/email_login\n'),
       );
     });
 
@@ -1188,7 +1233,7 @@ void main() {
       expect(
         answer.text,
         contains(
-          'Mentions\n- $buyerPath:4\n- $buyerPath:10\n- $buyerPath:11\n'
+          'Mentions\n- persona:buyer\n- persona:buyer#snapshot\n'
           'Untyped mentions\n- none\n',
         ),
       );
@@ -1213,7 +1258,7 @@ void main() {
       expect(
         answerRefs(mentions, 'specs/INDEX.md').text,
         '==> specs/INDEX.md · specs/INDEX.md <==\n'
-        'Outbound\n- none\nInbound\n- link: buyer (persona)\n'
+        'Outbound\n- none\nInbound\n- link: persona:buyer\n'
         'Mentions\n- none\nUntyped mentions\n- none\n',
       );
     });
@@ -1228,7 +1273,9 @@ void main() {
       });
       expect(
         answerRefs(mentions, 'specs/INDEX.md').text,
-        contains('Mentions\n- $buyerPath:5\nUntyped mentions\n- none\n'),
+        contains(
+          'Mentions\n- persona:buyer#snapshot\nUntyped mentions\n- none\n',
+        ),
       );
     });
   });

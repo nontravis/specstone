@@ -41,7 +41,7 @@ sections:
     header: Steps
     required: true
     description: |-
-      One `### <number>. <heading>` line per step, then `step: <story identity> S<N>` naming one scenario.
+      One `### <number>. <heading>` line per step, then `step: <story identity>#S<N>` naming one scenario.
       A branch step adds `after: <number>`, the step it follows, which for an alternate of step N is step N-1.
       Without it a step follows the one above.
       For example, `### 3x`, an alternate of step 3, takes `after: 2`.
@@ -50,7 +50,7 @@ sections:
       Write the main line first and its branch steps after it; a number is digits, then letters, such as `3x`.
       The system pastes each step's scenario text under it; never edit that block by hand.
     template: |-
-      <one "### <number>. <heading>" line per step, then its "step: <story identity> S<N>" line>
+      <one "### <number>. <heading>" line per step, then its "step: <story identity>#S<N>" line>
 lint:
   title_no_number: true
   max_lines: 400

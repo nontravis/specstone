@@ -22,11 +22,42 @@ class HookCommand extends SpecstoneCommand {
   String get invocation => 'specstone hook <command>';
 }
 
+/// Prints a fault of a hook command with no `run:` line: the agent client
+/// runs a hook with a JSON payload on stdin, never the reader.
+mixin HookFaults on SpecstoneCommand {
+  @override
+  int fail(
+    SpecstoneFault fault, {
+    required bool asJson,
+    List<String> warnings = const [],
+  }) => super.fail(
+    fault is RunsCommands ? _BareFault(fault) : fault,
+    asJson: asJson,
+    warnings: warnings,
+  );
+}
+
+/// A fault shown with its own text, JSON, and exit status, and no commands.
+final class _BareFault implements SpecstoneFault {
+  const new(this._fault);
+
+  final SpecstoneFault _fault;
+
+  @override
+  int get exitStatus => _fault.exitStatus;
+
+  @override
+  Map<String, Object> toJson() => _fault.toJson();
+
+  @override
+  String toText() => _fault.toText();
+}
+
 /// Checks the doc a `PostToolUse` hook reports as edited.
 ///
 /// Reads the hook JSON on stdin and prints the doc's findings as hook output.
 /// It never exits 2, so it blocks no edit.
-class PostEditCommand extends SpecstoneCommand {
+class PostEditCommand extends SpecstoneCommand with HookFaults {
   static const _expected =
       'hook post-edit expects one JSON object holding tool_input.file_path '
       'on stdin';
@@ -117,7 +148,7 @@ class PostEditCommand extends SpecstoneCommand {
 ///
 /// Reads the hook JSON on stdin. A refusal prints one line on stderr and
 /// exits 2; every other run exits with another status, so the command runs.
-class PreShellCommand extends SpecstoneCommand {
+class PreShellCommand extends SpecstoneCommand with HookFaults {
   static const _expected =
       'hook pre-shell expects one JSON object holding tool_input.command or '
       'command on stdin';

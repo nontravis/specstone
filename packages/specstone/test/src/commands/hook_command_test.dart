@@ -7,6 +7,8 @@ import 'dart:io';
 
 import 'package:specstone/src/command_runner.dart';
 import 'package:specstone/src/commands/hook_command.dart' show isInsideProject;
+import 'package:specstone/src/commands/specstone_command.dart'
+    show SpecstoneCommand;
 import 'package:specstone_core/specstone_core.dart';
 import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
@@ -65,7 +67,7 @@ Map<String, String> _brokenStory() => {
 };
 
 final _e05Context = RegExp(
-  r'^prds/features/f01_login/us01_email_login/USER_STORY\.md:\d+: link_unresolved: link target \.\./us02_reset_password/USER_STORY\.md is no doc\n1 finding$',
+  r'^user_story:login/email_login#acceptance_criteria: link_unresolved: link target \.\./us02_reset_password/USER_STORY\.md is no doc\n1 finding$',
 );
 
 /// The layer that lifts the title and name rules off the technical diagram
@@ -310,6 +312,37 @@ void main() {
     expect(err.toString().trimRight().split('\n'), hasLength(1));
   });
 
+  for (final name in ['post-edit', 'pre-shell']) {
+    test('a hook fault carrying run lines prints none: $name', () async {
+      final root = await writeCheckProject();
+      final out = StringBuffer();
+      final err = StringBuffer();
+      final runner = SpecstoneCommandRunner(
+        out: out,
+        err: err,
+        templates: TemplateResolver(),
+        workingDirectory: root,
+        homeDirectory: testHome(),
+        console: FakeConsole(input: ''),
+      );
+      final command =
+          runner.commands['hook']!.subcommands[name]! as SpecstoneCommand;
+
+      final status = command.fail(
+        WriteFault(
+          WriteFaultCode.migratePending,
+          'a migration is unfinished',
+          run: ['specstone migrate'],
+          rerun: true,
+        ),
+        asJson: false,
+      );
+
+      expect(status, 75);
+      expect(err.toString(), 'a migration is unfinished\n');
+    });
+  }
+
   test('a run with findings prints no decision key and exits 0, never '
       '2', () async {
     final root = await writeCheckProject(extra: _brokenStory());
@@ -394,7 +427,7 @@ void main() {
     final decoded = jsonDecode(result.out) as Map<String, Object?>;
     final specific = decoded['hookSpecificOutput']! as Map<String, Object?>;
     final lines = (specific['additionalContext']! as String).split('\n');
-    expect(lines.first, startsWith('$loginRecord:'));
+    expect(lines.first, startsWith('implementation:login: '));
     expect(lines.last, matches(RegExp(r'^\d+ findings?$')));
   });
 
@@ -986,7 +1019,7 @@ void main() {
         specific['additionalContext'],
         matches(
           RegExp(
-            '^${RegExp.escape(loginArchitecture)}:17: diagram_parse_failed: '
+            '^architecture:login#technical_diagram: diagram_parse_failed: '
             r'Parse error on line 3: .*\n1 finding$',
           ),
         ),
@@ -1020,8 +1053,12 @@ void main() {
       expect(
         context,
         allOf(
-          contains('$loginArchitecture:9: diagram_parse_timed_out: $message'),
-          contains('$loginArchitecture:14: diagram_parse_timed_out: $message'),
+          contains(
+            'architecture:login#technical_diagram: diagram_parse_timed_out: '
+            '$message\n'
+            'architecture:login#technical_diagram: diagram_parse_timed_out: '
+            '$message\n',
+          ),
           endsWith('2 findings'),
           isNot(contains('skipped')),
         ),

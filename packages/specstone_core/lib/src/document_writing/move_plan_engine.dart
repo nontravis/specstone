@@ -1,3 +1,4 @@
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/document_writing/move_plan.dart';
 import 'package:specstone_core/src/document_writing/move_plan_judge.dart';
 import 'package:specstone_core/src/document_writing/move_reply.dart';
@@ -61,8 +62,17 @@ void _requireSources(WriteSession session, MovePlan plan, String? codeTarget) {
     if (bytes != null && sourceHashOf(bytes) == line.hash) continue;
     throw WriteFault(
       WriteFaultCode.planMismatch,
-      '${doc.docPath} changed since the plan was written; write it again '
-      'with move --plan-out',
+      '${session.index.addressOf(doc)} changed since the plan was written; '
+      'write the plan again',
+      run: [
+        specstoneCommand([
+          'move',
+          '--plan-out',
+          for (final source in plan.lines.whereType<SourceLine>())
+            source.address.docPart,
+          if (codeTarget != null) ...['--target', codeTarget],
+        ]),
+      ],
     );
   }
 }

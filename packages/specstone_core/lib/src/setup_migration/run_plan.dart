@@ -341,18 +341,13 @@ final class RunPlan {
             MigrateFaultCode.upgradeCollision,
             'the run creates ${_shown(create.path)}, but a file or folder '
             'already holds that path, or a name the volume reads as the same; '
-            'move or rename it, then run specstone migrate again',
+            'move or rename it',
             file: create.path,
+            rerun: true,
           ),
     ];
     if (faults.isEmpty) return;
-    final first = faults.first;
-    throw MigrateFault(
-      first.code,
-      first.message,
-      file: first.file,
-      more: faults.sublist(1),
-    );
+    throw faults.first.copyWith(more: faults.sublist(1));
   }
 
   /// Returns the journal steps that apply the plan on top of HEAD [base].

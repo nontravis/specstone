@@ -5,6 +5,9 @@ import 'package:specstone_core/src/doc_model/models/doc_address.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart'
     show isRecordsDocPath;
 import 'package:specstone_core/src/doc_model/reference_grammar.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart'
+    show specstoneCommand;
+import 'package:specstone_core/src/index_query/close_names.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/index_store.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
@@ -26,11 +29,28 @@ import 'package:specstone_core/src/templates/template_fault.dart';
 export 'package:specstone_core/src/index_query/indexed_doc.dart'
     show featureType, frType, storyType;
 
-/// A `@<hash>` suffix: 12 lowercase hex characters.
-final _hashSuffix = RegExp(r'@[0-9a-f]{12}$');
-
 /// The docs root as a path from the project root begins.
 const _docsPrefix = 'docs/';
+
+/// What [DocIndex.resolve] does with a `#<section key>` or `@<hash>` left on a
+/// name.
+enum SuffixUse {
+  /// Reads the doc before the suffix whole.
+  wholeDoc,
+
+  /// Refuses with `argument_invalid`.
+  refuse,
+
+  /// Refuses with `argument_invalid`, naming the suffix for a run line.
+  refuseWithRun,
+}
+
+/// Returns `<doc type>:<name>` when [sameNamed], the count of docs of [doc]'s
+/// type and name, is one, else the DocPath of [doc].
+String docAddress(IndexedDoc doc, {required int sameNamed}) =>
+    sameNamed == 1 && doc.docTypeId != null
+    ? '${doc.docTypeId}:${doc.name}'
+    : doc.docPath;
 
 /// The docs of one read snapshot, with their names, parent tree, and links.
 ///
@@ -128,10 +148,10 @@ final class DocIndex {
   ///   keeps the doc only when it has that doc type.
   ///
   /// The path is read first: the whole text naming a doc wins, so a path may
-  /// hold `#` or `@`. A command that reads a `#<section key>` or an `@<hash>`
-  /// splits it off before it calls; one left on text before it that names a
-  /// doc is refused, so a whole-doc command never acts on a doc the caller
-  /// meant to narrow.
+  /// hold `#` or `@`. A `#<section key>` or an `@<hash>` left on text before
+  /// it that names a doc is read by [suffix]: [SuffixUse.wholeDoc] reads the
+  /// doc whole, so a read command answers for the doc; the others refuse, so
+  /// a write never acts on a doc the caller meant to narrow.
   ///
   /// A name no doc carries reads as the one identity that ends with it at a
   /// `/` boundary, among one doc type's docs for `<doc type>:<suffix>`; an
@@ -141,23 +161,53 @@ final class DocIndex {
   /// to that target's docs and the shared docs; a path names its doc
   /// whatever target.
   ///
+  /// [fromWorkingDirectory] false skips the file path read from the working
+  /// directory, for text a doc holds, which is never relative to where the
+  /// CLI runs.
+  ///
   /// Throws an [IndexFault] for a code target [targetNames] holds none of
   /// (`argument_invalid`) or an empty one (`argument_missing`), and
-  /// `argument_invalid` for such a suffix and for a name that 2 or more
-  /// identities end with; a [TemplateFault] for a doc type id the set lacks
-  /// and an [IndexFault] `doc_not_found` when no doc carries or ends with the
-  /// name.
-  List<IndexedDoc> resolve(String address, {String? codeTarget}) {
+  /// `argument_invalid` for such a suffix under a refusing [suffix], with
+  /// [IndexFault.refusedSuffix] set under [SuffixUse.refuseWithRun], and for a
+  /// name that 2 or more identities end with; a [TemplateFault] for a doc type
+  /// id the set lacks and an [IndexFault] `doc_not_found` when no doc carries
+  /// or ends with the name.
+  List<IndexedDoc> resolve(
+    String address, {
+    String? codeTarget,
+    SuffixUse suffix = SuffixUse.refuse,
+    bool fromWorkingDirectory = true,
+  }) {
     checkCodeTarget(codeTarget);
-    if (_atPath(address) case final doc?) return [doc];
+    if (_atPath(address, fromWorkingDirectory) case final doc?) return [doc];
     final docPart = _beforeSuffix(address);
     if (docPart == null) return _named(address, codeTarget);
     // Throws the not-found fault when the text before the suffix names no doc.
-    if (_atPath(docPart) == null) _named(docPart, codeTarget);
+    final docs = switch (_atPath(docPart, fromWorkingDirectory)) {
+      final doc? => [doc],
+      _ => _named(
+        docPart,
+        codeTarget,
+        refusesSuffix: suffix != SuffixUse.wholeDoc,
+      ),
+    };
+    if (suffix == SuffixUse.wholeDoc) return docs;
     throw IndexFault(
       IndexFaultCode.argumentInvalid,
       '$address: this command takes no #<section key> or @<hash>',
+      refusedSuffix: suffix == SuffixUse.refuseWithRun
+          ? address.substring(docPart.length)
+          : null,
     );
+  }
+
+  /// Returns [address] less a trailing `@<hash>`, unless the whole text names
+  /// a doc as a path.
+  ///
+  /// `get` reads a copied `@<hash>` as the doc as it is now.
+  String withoutBase(String address) {
+    if (_atPath(address) != null) return address;
+    return readBaseSuffix(address)?.rest ?? address;
   }
 
   /// Returns this index with [planned] docs, which a write creates but no file
@@ -276,13 +326,12 @@ final class DocIndex {
 
   /// Returns the shortest address that picks only [doc]: `<doc type>:<name>`
   /// when that names one doc, else its DocPath.
-  String addressOf(IndexedDoc doc) {
-    final typed = '${doc.docTypeId}:${doc.name}';
-    return doc.docTypeId != null &&
-            statusTree.ofTypeNamed(doc.docTypeId!, doc.name).length == 1
-        ? typed
-        : doc.docPath;
-  }
+  String addressOf(IndexedDoc doc) => docAddress(
+    doc,
+    sameNamed: doc.docTypeId == null
+        ? 0
+        : statusTree.ofTypeNamed(doc.docTypeId!, doc.name).length,
+  );
 
   /// Splits [address] into a [DocAddress]: the text that names docs and its
   /// `#<section key>`.
@@ -301,17 +350,27 @@ final class DocIndex {
   String? _beforeSuffix(String address) {
     final read = readDocAddress(address);
     if (read.sectionKey != null) return read.docPart;
-    final hash = _hashSuffix.firstMatch(address);
-    return hash == null ? null : address.substring(0, hash.start);
+    return readBaseSuffix(address)?.rest;
   }
 
-  List<IndexedDoc> _named(String address, String? codeTarget) {
+  List<IndexedDoc> _named(
+    String address,
+    String? codeTarget, {
+    bool refusesSuffix = false,
+  }) {
     final read = readDocAddress(address);
     final typeId = read.typeId;
     if (typeId == null) {
       return _namedOf(_byName[read.body], codeTarget) ??
           _bySuffixEnd(read.body, null, codeTarget) ??
-          _notFound('no doc carries the name ${read.body}');
+          _notFound(
+            'no doc carries the name ${read.body}',
+            missOf(
+              address,
+              codeTarget: codeTarget,
+              refusesSuffix: refusesSuffix,
+            ),
+          );
     }
     if (set.lookup(typeId) == null) {
       throw TemplateFault(
@@ -322,7 +381,55 @@ final class DocIndex {
     final typed = statusTree.ofTypeNamed(typeId, read.body);
     return _namedOf(typed.isEmpty ? null : typed, codeTarget) ??
         _bySuffixEnd(read.body, typeId, codeTarget) ??
-        _notFound('no $typeId doc carries the name ${read.body}');
+        _notFound(
+          'no $typeId doc carries the name ${read.body}',
+          missOf(
+            address,
+            typeId: typeId,
+            codeTarget: codeTarget,
+            refusesSuffix: refusesSuffix,
+          ),
+        );
+  }
+
+  /// Returns the miss of [given], a name that resolved to no doc, of doc
+  /// type [typeId] when given, under [codeTarget] when given.
+  ///
+  /// [given] is the name as typed. The close docs are read when the miss is
+  /// first asked for them: a caught miss costs nothing.
+  NameMiss missOf(
+    String given, {
+    String? typeId,
+    String? codeTarget,
+    bool refusesSuffix = false,
+  }) {
+    final body = readDocAddress(given).body;
+    final tail = lastSegmentOf(normalizedName(body));
+    final words = switch (typeId) {
+      final typeId? => ['list', typeId],
+      _ when tail.runes.length >= minQueryLength => ['search', tail],
+      _ => ['structure'],
+    };
+    return NameMiss(
+      given: given,
+      refusesSuffix: refusesSuffix,
+      fallback: specstoneCommand([
+        ...words,
+        if (codeTarget != null) ...['--target', codeTarget],
+      ]),
+      closeAddresses: () => [
+        for (final doc in closeDocs(
+          [
+            for (final doc in docs)
+              if (doc.inTarget(codeTarget)) doc,
+          ],
+          body,
+          typeId: typeId,
+          docPathOfFile: _docPathOfFile,
+        ))
+          addressOf(doc),
+      ],
+    );
   }
 
   /// Returns the docs that carry the one identity [suffix] ends at a `/`
@@ -370,23 +477,24 @@ final class DocIndex {
   ///
   /// The whole text is tried as a path too: `c:/docs/x.md` reads as the doc
   /// type id `c`.
-  IndexedDoc? _atPath(String address) {
+  IndexedDoc? _atPath(String address, [bool fromWorkingDirectory = true]) {
     final read = readDocAddress(address);
     final typeId = read.typeId;
     if (typeId != null) {
-      final typed = _docAtPath(read.body);
+      final typed = _docAtPath(read.body, fromWorkingDirectory);
       if (typed != null && typed.docTypeId == typeId) return typed;
     }
-    return _docAtPath(address);
+    return _docAtPath(address, fromWorkingDirectory);
   }
 
-  IndexedDoc? _docAtPath(String path) {
+  IndexedDoc? _docAtPath(String path, bool fromWorkingDirectory) {
     if (at(path) case final doc?) return doc;
     if (path.startsWith(_docsPrefix)) {
       if (at(path.substring(_docsPrefix.length)) case final doc?) {
         return doc;
       }
     }
+    if (!fromWorkingDirectory) return null;
     final docPath = _docPathOfFile(path);
     return docPath == null ? null : at(docPath);
   }
@@ -397,9 +505,13 @@ final class DocIndex {
   /// shared docs, as [resolve] does; a subtree member of another target
   /// stays out, since a resolved shared doc's subtree holds one tree per
   /// target.
-  List<IndexedDoc> under(String name, {String? codeTarget}) {
+  List<IndexedDoc> under(
+    String name, {
+    String? codeTarget,
+    SuffixUse suffix = SuffixUse.refuse,
+  }) {
     final paths = {
-      for (final doc in resolve(name, codeTarget: codeTarget))
+      for (final doc in resolve(name, codeTarget: codeTarget, suffix: suffix))
         for (final member in subtreeOf(doc))
           if (member.inTarget(codeTarget)) member.docPath,
     };
@@ -515,8 +627,8 @@ final class DocIndex {
   }
 }
 
-Never _notFound(String message) =>
-    throw IndexFault(IndexFaultCode.docNotFound, message);
+Never _notFound(String message, NameMiss miss) =>
+    throw IndexFault(IndexFaultCode.docNotFound, message, misses: [miss]);
 
 /// Returns [doc] nested under [parentPath].
 IndexedDoc _withParent(IndexedDoc doc, String? parentPath) => IndexedDoc(

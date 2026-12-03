@@ -5,8 +5,6 @@ import 'package:specstone_core/src/consistency_check/check_report.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
 import 'package:specstone_core/src/consistency_check/mermaid_parse_rules.dart'
     show mermaidParseSkipPrefix;
-import 'package:specstone_core/src/document_writing/approval_writes.dart'
-    show addressOf;
 import 'package:specstone_core/src/document_writing/approve_drafts.dart';
 import 'package:specstone_core/src/document_writing/delete_doc.dart';
 import 'package:specstone_core/src/document_writing/models/path_move.dart';
@@ -414,7 +412,7 @@ String _createSubFeature(Directory root) => writeIn(root, (s) {
     answerNew(
       s,
       docTypeId: 'feature',
-      parent: addressOf(top),
+      parent: s.index.addressOf(top),
       slug: 'sibling',
       generators: _generators,
     ),
@@ -483,7 +481,7 @@ Map<String, Object?> _newStory(Directory root, String slug) =>
         answerNew(
           s,
           docTypeId: 'user_story',
-          parent: addressOf(_parentOf(s.index, story)),
+          parent: s.index.addressOf(_parentOf(s.index, story)),
           slug: slug,
           generators: _generators,
         ),
@@ -503,7 +501,7 @@ String _addressIn(ReadAnswer answer) => _addressOfDoc(_docIn(answer));
 void _runSet(Directory root, {String? text}) {
   final story = writeIn(
     root,
-    (s) => addressOf(_firstOf(s.index, 'user_story')),
+    (s) => s.index.addressOf(_firstOf(s.index, 'user_story')),
   );
   final target = '$story#use_case';
   final doc = getDoc(root, target);
@@ -512,7 +510,7 @@ void _runSet(Directory root, {String? text}) {
     root,
     (s) => answerSet(
       s,
-      SetRequest.parse(target, base: doc['base']! as String),
+      SetRequest.parse('$target@${doc['base']! as String}'),
       text ?? (held.trim().isEmpty ? 'Sign in with an email.\n' : held),
       generators: _generators,
     ),
@@ -546,7 +544,7 @@ String _createDestination(Directory root) {
       root,
       (s) => answerSet(
         s,
-        SetRequest.parse(address, field: field, base: base),
+        SetRequest.parse('$address@$base', field: field),
         [for (final value in values) '- $value\n'].join(),
         generators: _generators,
       ),
@@ -561,7 +559,7 @@ List<PathMove> _runMove(Directory root, String destination) =>
       return _movesIn(
         answerMove(
           s,
-          [addressOf(story)],
+          [s.index.addressOf(story)],
           under: destination,
           generators: _generators,
         ),
@@ -573,7 +571,7 @@ List<PathMove> _runRename(Directory root) => writeIn(root, (s) {
   return _movesIn(
     answerRename(
       s,
-      addressOf(story),
+      s.index.addressOf(story),
       slug: _renamedSlug,
       generators: _generators,
     ),
@@ -724,7 +722,7 @@ void callCommand(Directory root, String command) {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse('$_flatStory#use_case', base: 'abc'),
+          SetRequest.parse('$_flatStory#use_case@0123456789ab'),
           'Text.\n',
           generators: noGenerators,
         ),

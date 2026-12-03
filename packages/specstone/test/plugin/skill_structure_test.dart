@@ -3606,14 +3606,8 @@ const _updateSkill = 'specstone-update-sdd/SKILL.md';
 void _smallEditTests() {
   test('update-sdd writes through set with the base hash as a draft', () {
     final write = _sectionOf(_pluginText(_updateSkill), '## 3. Write the edit');
-    expect(
-      write,
-      contains('specstone set <type>:<name>#<section key> --base <hash>'),
-    );
-    expect(
-      write,
-      contains('specstone set <type>:<name> --field <id> --base <hash>'),
-    );
+    expect(write, contains('specstone set <type>:<name>#<section key>@<hash>'));
+    expect(write, contains('specstone set <type>:<name>@<hash> --field <id>'));
     expect(_hasSentenceWith(write, ['`draft: true`']), isTrue);
   });
 
@@ -4144,6 +4138,26 @@ void _planFlowTests() {
     );
   });
 
+  // D3
+  test('plan-check ranks a cheap fault Minor and skips pure wording', () {
+    final text = _pluginText(_planCheck);
+    expect(text, isNot(contains('costs a reader a pass')));
+    expect(
+      text,
+      contains(
+        '`Minor`: a fault a builder spots and fixes alone at low cost, '
+        'such as a wrong path, line, or name.',
+      ),
+    );
+    expect(
+      text,
+      contains(
+        'A point of wording or order that changes neither the build nor '
+        'how a builder reads a step gets no line.',
+      ),
+    );
+  });
+
   // D1
   test(
     'an okayed note has the plan check rank a decided line clash as Critical',
@@ -4389,6 +4403,27 @@ void _bootstrapRoutingTests() {
         reason: skill,
       );
       expect('fix-loop.md'.allMatches(text), hasLength(1), reason: skill);
+    }
+  });
+
+  test('bootstrap takes a code target from the get naming line or the finding run line, and the first listed only for a shared doc or an old file naming none', () {
+    for (final file in [
+      'specstone-sdd-engineer.md',
+      ..._bootstrapSkills,
+      _prdProcedure,
+      _specProcedure,
+    ]) {
+      final text = _oneLine(_pluginText(file));
+      expect(text, contains('specstone get <name>'), reason: file);
+      expect(text, contains(RegExp('finding(.s)? `run:`')), reason: file);
+      expect(
+        text,
+        contains(
+          RegExp('first listed.{0,40}shared doc|shared doc.{0,80}first listed'),
+        ),
+        reason: file,
+      );
+      expect(text, isNot(contains("finding DocPath's")), reason: file);
     }
   });
 

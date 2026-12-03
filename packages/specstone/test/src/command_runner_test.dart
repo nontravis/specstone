@@ -157,7 +157,7 @@ void main() {
     const journeyDoc = 'docs/prds/journeys/sign_in/JOURNEY.md';
     const journeyText =
         '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
-        '### 1. Open the page\nstep: login/email_login S1\n';
+        '### 1. Open the page\nstep: login/email_login#S1\n';
 
     test('a bare --out names the file by the command, its flags, and its arguments', () async {
       final project = await writeReadProject(extra: {journeyDoc: journeyText});

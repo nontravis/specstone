@@ -60,7 +60,7 @@ ReadAnswer _remove(Directory root, List<String> tasks, {String? codeTarget}) =>
 /// on disk now.
 String _line(Directory root, String docPath, String removed) {
   final doc = getDoc(root, docPath);
-  return '==> ${doc['name']} (${doc['docType']}) · $docPath · base ${_baseOf(root, docPath)} · removed $removed <==\n';
+  return '==> ${doc['docType']}:${doc['name']}@${_baseOf(root, docPath)} · $docPath · removed $removed <==\n';
 }
 
 void main() {
@@ -485,9 +485,7 @@ void main() {
           () => _remove(clone, ['ENG-42']),
           throwsA(
             predicate(
-              (f) => '$f'.contains(
-                'run specstone trust at a terminal to allow it',
-              ),
+              (f) => '$f'.contains('the Owner allows it at a terminal'),
             ),
           ),
         );

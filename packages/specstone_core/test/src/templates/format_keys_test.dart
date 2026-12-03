@@ -43,6 +43,7 @@ const _stepKinds = {
   'move_file',
   'relink_merged_docs',
   'bullet_lines',
+  'journey_step_refs',
   'drop_shared_lines',
   'mark_retrim',
   'drop_section',

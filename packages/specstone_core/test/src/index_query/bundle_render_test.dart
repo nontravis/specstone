@@ -77,43 +77,43 @@ Map<String, String> _shopFiles() => {
 /// The unsplit text of `design shop/cart/add_item` on [_shopFiles], captured
 /// before the split existed, each section heading ending with its key.
 const _shopDesignUnsplit =
-    '==> gnfr (gnfr) · prds/GNFR.md <==\n'
+    '==> gnfr:gnfr · prds/GNFR.md <==\n'
     '# Global non-functional requirements\n'
     '\n'
     '## Security {#security}\n'
     '- Keep secrets out.\n'
     '\n'
-    '==> project (project) · prds/PROJECT.md <==\n'
+    '==> project:project · prds/PROJECT.md <==\n'
     '# Project context\n'
     '\n'
     '## Project name {#name}\n'
     'Shop demo\n'
     '\n'
-    '==> tech_stack (tech_stack) · specs/TECH_STACK.md <==\n'
+    '==> tech_stack:tech_stack · specs/TECH_STACK.md <==\n'
     '# Tech stack\n'
     '\n'
     '## Stack {#stack}\n'
     'Dart\n'
     '\n'
-    '==> shop (feature) · prds/features/f01_shop/FEATURE.md <==\n'
+    '==> feature:shop · prds/features/f01_shop/FEATURE.md <==\n'
     '# Shop\n'
     '\n'
     '## Problem {#problem}\n'
     'Shoppers buy things.\n'
     '\n'
-    '==> shop/cart (feature) · prds/features/f01_shop/f01_cart/FEATURE.md <==\n'
+    '==> feature:shop/cart · prds/features/f01_shop/f01_cart/FEATURE.md <==\n'
     '# Cart\n'
     '\n'
     '## Problem {#problem}\n'
     'Carts hold items.\n'
     '\n'
-    '==> shop/cart/add_item (user_story) · prds/features/f01_shop/f01_cart/us01_add_item/USER_STORY.md <==\n'
+    '==> user_story:shop/cart/add_item · prds/features/f01_shop/f01_cart/us01_add_item/USER_STORY.md <==\n'
     '# Agent adds an item\n'
     '\n'
     '## Use Case {#use_case}\n'
     'Add it.\n'
     '\n'
-    '==> shop/cart/add_item/check_stock (fr) · prds/features/f01_shop/f01_cart/us01_add_item/fr01_check_stock.md <==\n'
+    '==> fr:shop/cart/add_item/check_stock · prds/features/f01_shop/f01_cart/us01_add_item/fr01_check_stock.md <==\n'
     '# Check the stock\n'
     '\n'
     '## Statement {#statement}\n'
@@ -121,39 +121,39 @@ const _shopDesignUnsplit =
     '\n'
     '## Edge cases {#edge_cases}\n'
     '1. E01 — A sold-out item → refused, by [INV-1](../../../../../specs/f01_shop/DOMAIN.md#invariants) and [INV-7](../../../../../specs/f02_pay/DOMAIN.md#invariants).\n'
-    '  · cited by guide (charter) — #purpose\n'
+    '  · cited by charter:guide#purpose\n'
     '\n'
-    '==> shop/cart/drop_item (user_story) · prds/features/f01_shop/f01_cart/us02_drop_item/USER_STORY.md · summary <==\n'
+    '==> user_story:shop/cart/drop_item · prds/features/f01_shop/f01_cart/us02_drop_item/USER_STORY.md · summary <==\n'
     '# Agent drops an item\n'
     '\n'
     '## Use Case {#use_case}\n'
     'Drop it.\n'
     '\n'
-    '==> shop (rulebook) · specs/f01_shop/DOMAIN.md <==\n'
+    '==> rulebook:shop · specs/f01_shop/DOMAIN.md <==\n'
     '# Shop domain\n'
     '\n'
     '## Invariants {#invariants}\n'
     '- **INV-1** An order holds a line.\n'
-    '  · cited by shop/cart/add_item/check_stock (fr) E01 #edge_cases\n'
+    '  · cited by fr:shop/cart/add_item/check_stock#E01\n'
     '- **INV-2** An order has an owner.\n'
     '\n'
-    '==> names: shop (feature) <==\n'
-    '- shop/cart (feature) · 9 tokens\n'
+    '==> names: feature:shop <==\n'
+    '- feature:shop/cart · 9 tokens\n'
     '\n'
-    '==> pay (rulebook) · specs/f02_pay/DOMAIN.md#invariants · item INV-7 · cited <==\n'
+    '==> rulebook:pay · specs/f02_pay/DOMAIN.md#invariants · item INV-7 · cited <==\n'
     '- **INV-7** A payment has a payer.\n'
-    '==> bundle: 9 docs, 427 tokens <==\n'
-    '- gnfr (gnfr)\n'
-    '- project (project)\n'
-    '- tech_stack (tech_stack)\n'
-    '- shop (feature)\n'
-    '- shop/cart (feature)\n'
-    '- shop/cart/add_item (user_story)\n'
-    '- shop/cart/add_item/check_stock (fr)\n'
-    '- shop/cart/drop_item (user_story) · summary\n'
-    '- shop (rulebook)\n'
-    '- pay (rulebook) · cited invariants [INV-7]\n'
-    'Read a summary doc whole with: specstone context <name> --for design\n';
+    '==> bundle: 9 docs, 416 tokens <==\n'
+    '- gnfr:gnfr\n'
+    '- project:project\n'
+    '- tech_stack:tech_stack\n'
+    '- feature:shop\n'
+    '- feature:shop/cart\n'
+    '- user_story:shop/cart/add_item\n'
+    '- fr:shop/cart/add_item/check_stock\n'
+    '- user_story:shop/cart/drop_item · summary\n'
+    '- rulebook:shop\n'
+    '- rulebook:pay · cited invariants [INV-7]\n'
+    'run: specstone context user_story:shop/cart/drop_item --for design\n';
 
 /// Expects [readFirstTokensOf] to equal the read-first size of the split
 /// answer for each chain doc of [index], in design (in summary too, where the
@@ -253,11 +253,11 @@ void main() {
     expect(
       a.text,
       endsWith(
-        '==> bundle: 11 docs, ${tokenSizeOf(shown(a))} tokens <==\n- gnfr (gnfr)\n'
-        '- project (project)\n- tech_stack (tech_stack)\n- login (feature)\n- login/email_login (user_story)\n'
-        '- login/email_login/validate_credentials (fr)\n- login/email_login/lock_after_failures (fr)\n'
-        '- login/email_login/login_latency (nf)\n- login (api)\n- login (architecture)\n- login (rulebook)\n'
-        '- password_rules (reference) · cited\n',
+        '==> bundle: 11 docs, ${tokenSizeOf(shown(a))} tokens <==\n- gnfr:gnfr\n'
+        '- project:project\n- tech_stack:tech_stack\n- feature:login\n- user_story:login/email_login\n'
+        '- fr:login/email_login/validate_credentials\n- fr:login/email_login/lock_after_failures\n'
+        '- nf:login/email_login/login_latency\n- api:login\n- architecture:login\n- rulebook:login\n'
+        '- reference:password_rules · cited\n',
       ),
     );
     expect(a.json.keys.toList(), ['args', 'for', 'tokens', 'docs']);
@@ -269,7 +269,7 @@ void main() {
     expect(
       a.text,
       contains(
-        '==> password_rules (reference) · prds/references/password_rules/REFERENCE.md · cited <==\n'
+        '==> reference:password_rules · prds/references/password_rules/REFERENCE.md · cited <==\n'
         '# Password rules\n\n## Summary {#summary}\nTwelve characters at least.\n'
         '==> bundle: ',
       ),
@@ -279,9 +279,9 @@ void main() {
     final a = ctx('login/email_login', BundleMode.implement);
     expect(
       a.text,
-      endsWith('- login (rulebook)\n- password_rules (reference) · cited\n'),
+      endsWith('- rulebook:login\n- reference:password_rules · cited\n'),
     );
-    expect(a.text, isNot(contains('Read a summary doc whole with:')));
+    expect(a.text, isNot(contains('run: specstone context')));
   });
   test(
     'a whole-doc append is a --json object with cited true and no summary key',
@@ -327,15 +327,15 @@ void main() {
         BundleMode.design,
       ).text.split('==> bundle: ').last.split('\n').skip(1);
       expect(list.skip(3).take(9), [
-        '- login (feature)',
-        '- login/email_login (user_story)',
-        '- login/email_login/validate_credentials (fr)',
-        '- login/email_login/lock_after_failures (fr)',
-        '- login/email_login/login_latency (nf)',
-        '- login/reset_password (user_story) · summary',
-        '- login/reset_password/send_reset_link (fr) · summary',
-        '- login (api)',
-        '- login (architecture)',
+        '- feature:login',
+        '- user_story:login/email_login',
+        '- fr:login/email_login/validate_credentials',
+        '- fr:login/email_login/lock_after_failures',
+        '- nf:login/email_login/login_latency',
+        '- user_story:login/reset_password · summary',
+        '- fr:login/reset_password/send_reset_link · summary',
+        '- api:login',
+        '- architecture:login',
       ]);
     },
   );
@@ -344,14 +344,14 @@ void main() {
     expect(
       a.text,
       contains(
-        '==> login/reset_password (user_story) · prds/features/f01_login/us02_reset_password/USER_STORY.md · summary <==\n'
+        '==> user_story:login/reset_password · prds/features/f01_login/us02_reset_password/USER_STORY.md · summary <==\n'
         '# Agent resets a password\n\n## Use Case {#use_case}\nReset it.\n',
       ),
     );
     expect(
       a.text,
       contains(
-        '==> login/reset_password/send_reset_link (fr) · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md · summary <==\n'
+        '==> fr:login/reset_password/send_reset_link · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md · summary <==\n'
         '# Send a reset link\n\n## Statement {#statement}\nThe system shall mail a link.\n',
       ),
     );
@@ -362,10 +362,11 @@ void main() {
     expect(
       a.text,
       endsWith(
-        '- login/reset_password (user_story) · summary\n'
-        '- login/reset_password/send_reset_link (fr) · summary\n- login (api)\n- login (architecture)\n'
-        '- login (rulebook)\n- password_rules (reference) · cited\n'
-        'Read a summary doc whole with: specstone context <name> --for design\n',
+        '- user_story:login/reset_password · summary\n'
+        '- fr:login/reset_password/send_reset_link · summary\n- api:login\n- architecture:login\n'
+        '- rulebook:login\n- reference:password_rules · cited\n'
+        'run: specstone context user_story:login/reset_password --for design\n'
+        'run: specstone context fr:login/reset_password/send_reset_link --for design\n',
       ),
     );
     final docs = (a.json['docs']! as List).cast<Map<String, Object?>>();
@@ -389,7 +390,7 @@ void main() {
     expect(
       ctxIn(i, 'login/email_login', BundleMode.design).text,
       contains(
-        '==> login/sign_up_later (user_story) · prds/features/f01_login/us03_sign_up_later/USER_STORY.md · summary <==\n'
+        '==> user_story:login/sign_up_later · prds/features/f01_login/us03_sign_up_later/USER_STORY.md · summary <==\n'
         '# Agent signs up later\n\n==> ',
       ),
     );
@@ -402,7 +403,7 @@ void main() {
     expect(
       ctxIn(i, 'login/email_login', BundleMode.design).text,
       contains(
-        '==> login/reset_password/send_reset_link (fr) · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md · summary <==\n'
+        '==> fr:login/reset_password/send_reset_link · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md · summary <==\n'
         '# Send a reset link\n\n==> ',
       ),
     );
@@ -412,7 +413,7 @@ void main() {
     () {
       final a = ctx('signup/create_account', BundleMode.design);
       expect(a.text, isNot(contains('· summary')));
-      expect(a.text, isNot(contains('Read a summary doc whole')));
+      expect(a.text, isNot(contains('run: specstone context')));
     },
   );
   test('over budget, a summary doc is listed marked at its printed size', () {
@@ -434,7 +435,7 @@ void main() {
     expect(
       a.text,
       contains(
-        '- login/reset_password (user_story) · summary · $printed tokens\n',
+        '- user_story:login/reset_password · summary · $printed tokens\n',
       ),
     );
     expect(printed, lessThan(full));
@@ -450,38 +451,41 @@ void main() {
     });
     final a = ctxIn(i, 'login/email_login', BundleMode.design);
     const banner =
-        '==> login/reset_password/send_reset_link (fr) · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md <==';
+        '==> fr:login/reset_password/send_reset_link · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md <==';
     expect(RegExp(RegExp.escape(banner)).allMatches(a.text), hasLength(1));
     expect(
       a.text,
       isNot(
         contains(
-          'send_reset_link (fr) · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md · summary',
+          'fr:send_reset_link · prds/features/f01_login/us02_reset_password/fr01_send_reset_link.md · summary',
         ),
       ),
     );
   });
-  test('query prints query sections with no frontmatter, then the map', () async {
-    final i = await indexWith({
-      _projectFile: _projectWithoutGlossary,
-      _glossaryFile: _glossaryBody,
-    });
-    final a = ctxIn(i, 'login', BundleMode.query);
-    expect(
-      shown(a),
-      startsWith(
-        '==> glossary (glossary) · prds/GLOSSARY.md <==\n## Terms {#terms}\n\n'
-        '- **Doc** — one markdown file under the docs root\n\n'
-        '==> project (project) · prds/PROJECT.md <==\n## Role {#roles}\n'
-        '- `Owner` — the solo builder who owns the docs.\n\n## Out-of-scope {#out_of_scope}\n- Billing — not planned\n\n'
-        '==> login (feature) · prds/features/f01_login/FEATURE.md <==\n# Login\n\n## Problem {#problem}\n'
-        'Users sign in with an email and a password.\n\n## Out-of-scope {#out_of_scope}\n- Social sign-in — not planned\n\n'
-        '==> map: login (feature) <==\n- login (feature) · ',
-      ),
-    );
-    expect(a.text, contains('\n  - login/email_login (user_story) · '));
-    expect(a.text, contains('==> bundle: 3 docs, '));
-  });
+  test(
+    'query prints query sections with no frontmatter, then the map',
+    () async {
+      final i = await indexWith({
+        _projectFile: _projectWithoutGlossary,
+        _glossaryFile: _glossaryBody,
+      });
+      final a = ctxIn(i, 'login', BundleMode.query);
+      expect(
+        shown(a),
+        startsWith(
+          '==> glossary:glossary · prds/GLOSSARY.md <==\n## Terms {#terms}\n\n'
+          '- **Doc** — one markdown file under the docs root\n\n'
+          '==> project:project · prds/PROJECT.md <==\n## Role {#roles}\n'
+          '- `Owner` — the solo builder who owns the docs.\n\n## Out-of-scope {#out_of_scope}\n- Billing — not planned\n\n'
+          '==> feature:login · prds/features/f01_login/FEATURE.md <==\n# Login\n\n## Problem {#problem}\n'
+          'Users sign in with an email and a password.\n\n## Out-of-scope {#out_of_scope}\n- Social sign-in — not planned\n\n'
+          '==> map: feature:login <==\n- feature:login · ',
+        ),
+      );
+      expect(a.text, contains('\n  - user_story:login/email_login · '));
+      expect(a.text, contains('==> bundle: 3 docs, '));
+    },
+  );
   test(
     'a query on an FR prints its head and kept sections, with no frontmatter',
     () {
@@ -489,7 +493,7 @@ void main() {
       expect(
         a.text,
         contains(
-          '==> login/email_login/validate_credentials (fr) · prds/features/f01_login/us01_email_login/fr01_validate_credentials.md <==\n'
+          '==> fr:login/email_login/validate_credentials · prds/features/f01_login/us01_email_login/fr01_validate_credentials.md <==\n'
           '# Validate credentials\n\n## Statement {#statement}\nThe system shall check the email and the password.',
         ),
       );
@@ -502,7 +506,7 @@ void main() {
       expect(a.text, isNot(contains('fill in later')));
       expect(a.text, isNot(contains('verify_method')));
       expect(a.text, isNot(contains('# Agent signs in with email')));
-      expect(a.text, contains('==> map: login (feature) <=='));
+      expect(a.text, contains('==> map: feature:login <=='));
     },
   );
   test('a query on an FR drops its not-applicable section', () {
@@ -523,14 +527,14 @@ void main() {
     expect(
       a.text,
       contains(
-        '==> login (architecture) · specs/f01_login/ARCHITECTURE.md <==\n'
+        '==> architecture:login · specs/f01_login/ARCHITECTURE.md <==\n'
         '# Login architecture\n\n## Components {#components}\n',
       ),
     );
     expect(
       a.text,
       contains(
-        '==> login (feature) · prds/features/f01_login/FEATURE.md <==\n'
+        '==> feature:login · prds/features/f01_login/FEATURE.md <==\n'
         '## Problem {#problem}\nUsers sign in with an email and a password.\n\n'
         '## Out-of-scope {#out_of_scope}\n- Social sign-in — not planned\n',
       ),
@@ -556,11 +560,11 @@ void main() {
     expect(
       shown(a),
       startsWith(
-        '==> glossary (glossary) · prds/GLOSSARY.md <==\n## Terms {#terms}\n\n'
+        '==> glossary:glossary · prds/GLOSSARY.md <==\n## Terms {#terms}\n\n'
         '- **Doc** — one markdown file under the docs root\n\n'
-        '==> project (project) · prds/PROJECT.md <==\n## Role {#roles}\n'
+        '==> project:project · prds/PROJECT.md <==\n## Role {#roles}\n'
         '- `Owner` — the solo builder who owns the docs.\n\n## Out-of-scope {#out_of_scope}\n- Billing — not planned\n\n'
-        '==> login (feature) · prds/features/f01_login/FEATURE.md <==\n## Problem {#problem}\n'
+        '==> feature:login · prds/features/f01_login/FEATURE.md <==\n## Problem {#problem}\n'
         'Users sign in with an email and a password.\n\n## Out-of-scope {#out_of_scope}\n- Social sign-in — not planned\n\n',
       ),
     );
@@ -568,12 +572,12 @@ void main() {
     expect(
       a.text,
       contains(
-        '==> login/email_login (user_story) · prds/features/f01_login/us01_email_login/USER_STORY.md <==\n'
+        '==> user_story:login/email_login · prds/features/f01_login/us01_email_login/USER_STORY.md <==\n'
         '## Use Case {#use_case}\nSign in with an email.',
       ),
     );
     expect(a.text, isNot(contains('# Agent signs in with email')));
-    expect(a.text, contains('==> map: login (feature) <=='));
+    expect(a.text, contains('==> map: feature:login <=='));
   });
   test('an implement and a design bundle print frontmatter verbatim, and a query bundle prints none', () async {
     const frontmatter =
@@ -672,13 +676,13 @@ void main() {
       expect(
         a.text,
         contains(
-          '==> glossary (glossary) · prds/GLOSSARY.md <==\n## Terms {#terms}\n',
+          '==> glossary:glossary · prds/GLOSSARY.md <==\n## Terms {#terms}\n',
         ),
       );
     },
   );
   group('the glossary doc in a one-file bundle', () {
-    const head = '==> glossary (glossary) · prds/GLOSSARY.md <==';
+    const head = '==> glossary:glossary · prds/GLOSSARY.md <==';
     const whole = '$head\n$_keyedGlossaryBody';
     late DocIndex withGlossary;
     setUpAll(
@@ -697,9 +701,9 @@ void main() {
         expect(a.text, contains(whole), reason: mode.wire);
         expect(head.allMatches(a.text), hasLength(1), reason: mode.wire);
         for (final later in [
-          '==> gnfr (gnfr)',
-          '==> project (project)',
-          '==> tech_stack (tech_stack)',
+          '==> gnfr:gnfr',
+          '==> project:project',
+          '==> tech_stack:tech_stack',
         ]) {
           expect(
             a.text.indexOf(head),
@@ -707,7 +711,7 @@ void main() {
             reason: '${mode.wire} $later',
           );
         }
-        expect(listOf(a), contains('- glossary (glossary)'), reason: mode.wire);
+        expect(listOf(a), contains('- glossary:glossary'), reason: mode.wire);
       }
     });
     test(
@@ -722,7 +726,7 @@ void main() {
           );
           expect(
             a.text,
-            isNot(contains('glossary (glossary)')),
+            isNot(contains('glossary:glossary')),
             reason: mode.wire,
           );
           expect(a.text, isNot(contains('- **Doc** —')), reason: mode.wire);
@@ -743,7 +747,7 @@ void main() {
           expect(a.text, contains(whole), reason: 'noProject $noProject');
           expect(head.allMatches(a.text), hasLength(1));
           expect(
-            listOf(a).where((line) => line == '- glossary (glossary)'),
+            listOf(a).where((line) => line == '- glossary:glossary'),
             hasLength(1),
           );
         }
@@ -913,7 +917,7 @@ void main() {
     '--no-project leaves joined docs out of the text, the list, and the size',
     () async {
       final a = ctx('login/email_login', BundleMode.implement, noProject: true);
-      expect(a.text, isNot(contains('==> project (project)')));
+      expect(a.text, isNot(contains('==> project:project')));
       expect(
         a.text,
         contains('==> bundle: 8 docs, ${tokenSizeOf(shown(a))} tokens <=='),
@@ -927,7 +931,7 @@ void main() {
       expect(
         shown(a),
         contains(
-          '==> names: login (feature) <==\n- login/email_login (user_story) · ',
+          '==> names: feature:login <==\n- user_story:login/email_login · ',
         ),
       );
       expect((a.json['names']! as List).length, 2);
@@ -962,9 +966,7 @@ void main() {
           '# C\r\n\r\n## Statement\r\nx\r\n\r\n## Rationale\r\nN/A\r\n',
     });
     final text = ctxIn(crlf, 'login/email_login', BundleMode.implement).text;
-    final block = text.substring(
-      text.indexOf('==> login/email_login/crlf (fr)'),
-    );
+    final block = text.substring(text.indexOf('==> fr:login/email_login/crlf'));
     expect(block, contains('## Statement'));
     expect(
       block.substring(0, block.indexOf('\n==> ')),
@@ -1003,22 +1005,22 @@ void main() {
       expect(
         a.text,
         contains(
-          '==> signup (rulebook) · specs/f02_signup/DOMAIN.md#invariants · item INV-14 · cited <==\n'
+          '==> rulebook:signup · specs/f02_signup/DOMAIN.md#invariants · item INV-14 · cited <==\n'
           '- **INV-14** Locks after five failures; see [purpose](../topics/rules.md#purpose).\n'
           '  - **Enforcer:** the lock service\n\n'
-          '==> rules (charter) · specs/topics/rules.md#purpose · cited <==\n## Purpose\nHold the rules.\n'
+          '==> charter:rules · specs/topics/rules.md#purpose · cited <==\n## Purpose\nHold the rules.\n'
           '==> bundle: ',
         ),
       );
       expect(
         a.text.indexOf('· cited <=='),
-        greaterThan(a.text.indexOf('==> login (rulebook)')),
+        greaterThan(a.text.indexOf('==> rulebook:login')),
       );
       expect(
         a.text,
         endsWith(
-          '- signup (rulebook) · cited invariants [INV-14]\n'
-          '- rules (charter) · cited purpose\n',
+          '- rulebook:signup · cited invariants [INV-14]\n'
+          '- charter:rules · cited purpose\n',
         ),
       );
       expect(a.text, isNot(contains('INV-13')));
@@ -1026,7 +1028,7 @@ void main() {
     });
     test('a cited imported doc prints its stub once, lists its stub name, and carries the stub entry in JSON and over budget', () async {
       const rulesPath = 'specs/topics/rules.md';
-      const stub = '==> rules (charter) · $rulesPath · loaded by CLAUDE.md <==';
+      const stub = '==> charter:rules · $rulesPath · loaded by CLAUDE.md <==';
       final i = await citing(
         'Lock, by $inv14 and [purpose]($specs/topics/rules.md#purpose).',
       );
@@ -1049,8 +1051,8 @@ void main() {
       final a = answer();
       expect(stub.allMatches(a.text), hasLength(1));
       expect(a.text, isNot(contains('Hold the rules.')));
-      expect(a.text, contains('\n- rules (charter) · loaded by CLAUDE.md\n'));
-      expect(a.text, isNot(contains('- rules (charter) · cited')));
+      expect(a.text, contains('\n- charter:rules · loaded by CLAUDE.md\n'));
+      expect(a.text, isNot(contains('- charter:rules · cited')));
       final docs = (a.json['docs']! as List).cast<Map<String, Object?>>();
       final entry = docs.singleWhere((d) => d['path'] == rulesPath);
       expect(entry.keys.toList(), [
@@ -1068,7 +1070,7 @@ void main() {
       expect(
         over.text,
         contains(
-          '- rules (charter) · loaded by CLAUDE.md · ${tokenSizeOf(stub)} tokens\n',
+          '- charter:rules · loaded by CLAUDE.md · ${tokenSizeOf(stub)} tokens\n',
         ),
       );
       final overDocs = (over.json['docs']! as List)
@@ -1084,15 +1086,15 @@ void main() {
       expect(
         a.text,
         contains(
-          '==> login/reset_password (user_story) · prds/features/f01_login/us02_reset_password/USER_STORY.md · summary · cited <==\n'
+          '==> user_story:login/reset_password · prds/features/f01_login/us02_reset_password/USER_STORY.md · summary · cited <==\n'
           '# Agent resets a password\n\n## Use Case {#use_case}\nReset it.\n==> bundle: ',
         ),
       );
       expect(
         a.text,
         endsWith(
-          '- login/reset_password (user_story) · summary · cited\n'
-          'Read a summary doc whole with: specstone context <name> --for implement\n',
+          '- user_story:login/reset_password · summary · cited\n'
+          'run: specstone context user_story:login/reset_password --for implement\n',
         ),
       );
     });
@@ -1150,7 +1152,7 @@ void main() {
     test('parts that take a bundle over the budget refuse it', () async {
       final a = implement(await citing('Lock, by $inv14.'));
       final docsOnly = tokenSizeOf(
-        a.text.substring(0, a.text.indexOf('\n\n==> signup (rulebook)')),
+        a.text.substring(0, a.text.indexOf('\n\n==> rulebook:signup')),
       );
       final over = implement(
         await citing('Lock, by $inv14.'),
@@ -1159,7 +1161,7 @@ void main() {
       expect(over.exitStatus, 1);
       expect(
         over.text,
-        contains('- signup (rulebook) · cited invariants [INV-14] · '),
+        contains('- rulebook:signup · cited invariants [INV-14] · '),
       );
       final listed = (over.json['docs']! as List)
           .cast<Map<String, Object?>>()
@@ -1178,17 +1180,17 @@ void main() {
       const line = 'See [terms]($specs/topics/terms.md).';
       final a = implement(await citing(line));
       final block = a.text.substring(
-        a.text.indexOf('==> terms (charter)'),
+        a.text.indexOf('==> charter:terms'),
         a.text.indexOf('\n==> bundle: ') + 1,
       );
       final docsOnly = tokenSizeOf(
-        a.text.substring(0, a.text.indexOf('\n==> terms (charter)')),
+        a.text.substring(0, a.text.indexOf('\n==> charter:terms')),
       );
       final over = implement(await citing(line), budget: docsOnly);
 
       expect(over.exitStatus, 1);
-      expect(over.text, contains('- terms (charter) · cited · '));
-      expect(over.text, isNot(contains('- terms (charter) · summary')));
+      expect(over.text, contains('- charter:terms · cited · '));
+      expect(over.text, isNot(contains('- charter:terms · summary')));
       final listed = (over.json['docs']! as List)
           .cast<Map<String, Object?>>()
           .firstWhere((d) => d['cited'] == true);
@@ -1248,10 +1250,10 @@ void main() {
       expect(
         a.text,
         contains(
-          '==> terms (charter) · specs/topics/terms.md#examples · block a-note · cited <==\n### A note\nShort.\n',
+          '==> charter:terms · specs/topics/terms.md#examples · block a-note · cited <==\n### A note\nShort.\n',
         ),
       );
-      expect(a.text, endsWith('- terms (charter) · cited examples\n'));
+      expect(a.text, endsWith('- charter:terms · cited examples\n'));
       final block = (a.json['docs']! as List).cast<Map<String, Object?>>().last;
       expect(block.keys.skip(5).toList(), ['cited', 'section', 'heading']);
       expect(block['section'], 'examples');
@@ -1309,7 +1311,7 @@ void main() {
         a.text,
         contains(
           '## Problem {#problem}\n'
-          '  · cited by acme (competitor) CL-01 #lessons\n'
+          '  · cited by competitor:acme#CL-01\n'
           'Users sign in with an email and a password.\n',
         ),
       );
@@ -1320,7 +1322,7 @@ void main() {
         a.text,
         contains(
           '## Edge cases {#edge_cases}\n\n$e01\n2. E02 — A locked account → refused.\n'
-          '  · cited by guide (charter) — #purpose\n',
+          '  · cited by charter:guide#purpose\n',
         ),
       );
       expect(a.json['tokens'], tokenSizeOf(shown(a)));
@@ -1330,7 +1332,7 @@ void main() {
       expect(
         a.text,
         contains(
-          '==> signup (rulebook) · specs/f02_signup/DOMAIN.md#invariants · item INV-14 · cited <==\n'
+          '==> rulebook:signup · specs/f02_signup/DOMAIN.md#invariants · item INV-14 · cited <==\n'
           '- **INV-14** Locks after five failures.\n'
           '==> ',
         ),
@@ -1367,7 +1369,7 @@ void main() {
         );
         expect(a.text, contains('### PV-01 — One system'));
         expect(a.text, isNot(contains('PV-01 — One system\nText.\n  · cited')));
-        expect(a.text, isNot(contains('cited by $frName (fr) — #statement')));
+        expect(a.text, isNot(contains('cited by fr:$frName#statement')));
       },
     );
     test('under --json a doc object gains citedBy, one object per line, after its other keys', () async {
@@ -1444,7 +1446,7 @@ void main() {
           a.text,
           contains(
             '## Rules {#rules}\n- **BR-1** Links expire.\n'
-            '  · cited by $frName (fr) — #statement',
+            '  · cited by fr:$frName#statement',
           ),
         );
         final summary = docsOf(a).firstWhere(
@@ -1485,7 +1487,7 @@ void main() {
           .where((l) => !l.startsWith('  · cited by '))
           .join('\n');
 
-      expect(text, contains('  · cited by guide (charter)'));
+      expect(text, contains('  · cited by charter:guide'));
       final room = tokenSizeOf(withoutLines);
       expect(room, lessThan(a.json['tokens']! as int));
       expect(design(i, budget: room).exitStatus, 1);
@@ -1506,13 +1508,13 @@ void main() {
         a.text,
         startsWith(
           'The bundle holds $tokens est. tokens, over the budget of ${tokens - 1}; no doc text is printed.\n'
-          'Docs it would hold:\n- gnfr (gnfr) · ',
+          'Docs it would hold:\n- gnfr:gnfr · ',
         ),
       );
       expect(
         a.text,
         endsWith(
-          'Next step: narrow the target, or run it again with --out and no --budget.\n',
+          'Next step: narrow the target, or read the whole bundle into a file.\n',
         ),
       );
       expect(a.text, isNot(contains('## Statement')));
@@ -1568,16 +1570,15 @@ void main() {
       expect(json['overBudget'], isTrue);
       expect(
         json['next'],
-        'narrow the target, or run it again with --out and no --budget',
+        'narrow the target, or read the whole bundle into a file',
       );
       expect(
         ((json['docs']! as List).first as Map).containsKey('text'),
         isFalse,
       );
     });
-    test('over budget with --summary, the next step keeps --summary on the --out call', () {
-      const next =
-          'narrow the target, or run it again with --summary --out and no --budget';
+    test('over budget with --summary, the next step is the same one', () {
+      const next = 'narrow the target, or read the whole bundle into a file';
       final answer = answerContext(
         index,
         pickBundle(
@@ -1613,9 +1614,7 @@ void main() {
       for (final d in ordinary) {
         expect(
           over.text,
-          contains(
-            '- ${d['name']} (${d['docType']}) · ${d['tokens']} tokens\n',
-          ),
+          contains('- ${d['docType']}:${d['name']} · ${d['tokens']} tokens\n'),
         );
       }
     });
@@ -1640,7 +1639,7 @@ void main() {
       final whole = ctx('login', BundleMode.query);
       final over = ctx('login', BundleMode.query, budget: 1);
 
-      expect(whole.text, contains('==> map: login (feature) <=='));
+      expect(whole.text, contains('==> map: feature:login <=='));
       expect(whole.json['tokens'], tokenSizeOf(shown(whole)));
       expect(over.exitStatus, 1);
       expect(
@@ -1652,7 +1651,7 @@ void main() {
       expect(
         over.text,
         endsWith(
-          'Next step: narrow the target, or run it again with --out and no --budget.\n',
+          'Next step: narrow the target, or read the whole bundle into a file.\n',
         ),
       );
       expect(over.text, isNot(contains('## Problem')));
@@ -1675,7 +1674,7 @@ void main() {
       expect(
         a.text,
         contains(
-          '==> login (feature) · prds/features/f01_login/FEATURE.md <==\n',
+          '==> feature:login · prds/features/f01_login/FEATURE.md <==\n',
         ),
       );
       expect(
@@ -1686,7 +1685,7 @@ void main() {
       for (final story in ['email_login', 'reset_password']) {
         expect(
           a.refs!.text,
-          contains('==> login/$story (user_story) · prds/features/f01_login/'),
+          contains('==> user_story:login/$story · prds/features/f01_login/'),
         );
       }
       expect(
@@ -1712,7 +1711,8 @@ void main() {
 
   group('feature pattern parts', () {
     const feature = 'docs/prds/features/f01_login/FEATURE.md';
-    const partHead = '==> sign_in_checks (feature pattern) · login <==\n';
+    const partHead =
+        '==> sign_in_checks (feature pattern) · feature:login <==\n';
     const partText =
         '${partHead}Sign-in checklist.\n'
         '- **lockout** Name the lockout rule.\n'
@@ -1760,15 +1760,17 @@ void main() {
 
       expect(
         a.text,
-        contains('$partText\n==> link_notes (feature pattern) · login <==\n'),
+        contains(
+          '$partText\n==> link_notes (feature pattern) · feature:login <==\n',
+        ),
       );
-      final feature = a.text.indexOf('==> login (feature) · ');
-      final story = a.text.indexOf('==> login/email_login (user_story) · ');
+      final feature = a.text.indexOf('==> feature:login · ');
+      final story = a.text.indexOf('==> user_story:login/email_login · ');
       expect(a.text.indexOf(partHead), inInclusiveRange(feature, story));
       expect(
         a.text,
         contains(
-          '- login (feature)\n- sign_in_checks (feature pattern)\n- link_notes (feature pattern)\n- login/email_login (user_story)\n',
+          '- feature:login\n- sign_in_checks (feature pattern)\n- link_notes (feature pattern)\n- user_story:login/email_login\n',
         ),
       );
       final plain = designOf(await indexWith());
@@ -1814,11 +1816,11 @@ void main() {
       () async {
         final a = designOf(await patterned());
 
-        expect(a.text, isNot(contains('==> signup (architecture)')));
+        expect(a.text, isNot(contains('==> architecture:signup')));
         expect(a.text, isNot(contains('==> signup/')));
         final block = a.text.substring(
           a.text.indexOf('==> link_notes (feature pattern)'),
-          a.text.indexOf('==> login/email_login (user_story)'),
+          a.text.indexOf('==> user_story:login/email_login'),
         );
         expect(block, isNot(contains('cited by')));
         expect(block.trimRight().split('\n').length, 3);
@@ -1929,9 +1931,11 @@ void main() {
 
       expect(
         a.text,
-        contains('$partText\n==> link_notes (feature pattern) · login <==\n'),
+        contains(
+          '$partText\n==> link_notes (feature pattern) · feature:login <==\n',
+        ),
       );
-      final feature = a.text.indexOf('==> login (feature) · ');
+      final feature = a.text.indexOf('==> feature:login · ');
       final between = a.text.substring(feature, a.text.indexOf(partHead));
       expect('==> '.allMatches(between), hasLength(1));
       expect(a.refs!.text, isNot(contains('feature pattern')));
@@ -1958,14 +1962,14 @@ void main() {
         '==> list_checks (feature pattern) · '.allMatches(a.text),
         hasLength(1),
       );
-      const part = '==> list_checks (feature pattern) · shop <==\n';
+      const part = '==> list_checks (feature pattern) · feature:shop <==\n';
       expect(
-        a.text.indexOf('==> shop (feature) · '),
+        a.text.indexOf('==> feature:shop · '),
         lessThan(a.text.indexOf(part)),
       );
       expect(
         a.text.indexOf(part),
-        lessThan(a.text.indexOf('==> shop/cart (feature) · ')),
+        lessThan(a.text.indexOf('==> feature:shop/cart · ')),
       );
       expect(
         (a.json['featurePatterns']! as List).map((p) => (p as Map)['doc']),
@@ -2019,13 +2023,13 @@ void main() {
       final a = designOf(i);
 
       const part =
-          '==> sign_in_checks (feature pattern) · login/email_login <==\n';
-      final story = a.text.indexOf('==> login/email_login (user_story) · ');
+          '==> sign_in_checks (feature pattern) · user_story:login/email_login <==\n';
+      final story = a.text.indexOf('==> user_story:login/email_login · ');
       expect(a.text.indexOf(part), greaterThan(story));
       expect(
         a.text.indexOf(part),
         lessThan(
-          a.text.indexOf('==> login/email_login/validate_credentials (fr) · '),
+          a.text.indexOf('==> fr:login/email_login/validate_credentials · '),
         ),
       );
       expect(
@@ -2080,13 +2084,13 @@ void main() {
         '==> list_checks (feature pattern) · '.allMatches(a.text),
         hasLength(1),
       );
-      final login = a.text.indexOf('==> login (feature) · ');
+      final login = a.text.indexOf('==> feature:login · ');
       final listChecks = a.text.indexOf(
-        '==> list_checks (feature pattern) · login <==',
+        '==> list_checks (feature pattern) · feature:login <==',
       );
-      final signup = a.text.indexOf('==> signup (feature) · ');
+      final signup = a.text.indexOf('==> feature:signup · ');
       final linkNotes = a.text.indexOf(
-        '==> link_notes (feature pattern) · signup <==',
+        '==> link_notes (feature pattern) · feature:signup <==',
       );
       expect(login, greaterThanOrEqualTo(0));
       expect([
@@ -2181,7 +2185,7 @@ void main() {
         expect(
           text,
           contains(
-            '==> fewer_resets (measurement) · measurements/fewer_resets/MEASUREMENT.md · summary · cited <==\n'
+            '==> measurement:fewer_resets · measurements/fewer_resets/MEASUREMENT.md · summary · cited <==\n'
             '# Fewer resets\n\n## Scope {#scope}\n- Resets per week.\n\n## Results {#results}\n'
             '$results\n',
           ),
@@ -2219,11 +2223,11 @@ void main() {
     test('prints its naming line alone and lists as the doc and its type', () async {
       final a = await storyBundle(BundleMode.implement);
       const naming =
-          '==> fewer_resets (measurement) · measurements/fewer_resets/MEASUREMENT.md · cited <==';
+          '==> measurement:fewer_resets · measurements/fewer_resets/MEASUREMENT.md · cited <==';
 
       expect(a.text, contains('$naming\n\n'));
       expect(a.text, isNot(contains('Resets per week')));
-      expect(a.text, contains('- fewer_resets (measurement) · cited\n'));
+      expect(a.text, contains('- measurement:fewer_resets · cited\n'));
       expect(a.text, isNot(contains('(measurement) · summary')));
     });
     test('is a --json object of name, docType, path, tokens, and cited with no text', () async {
@@ -2245,7 +2249,7 @@ void main() {
       expect(
         part['tokens'],
         tokenSizeOf(
-          '==> fewer_resets (measurement) · measurements/fewer_resets/MEASUREMENT.md · cited <==',
+          '==> measurement:fewer_resets · measurements/fewer_resets/MEASUREMENT.md · cited <==',
         ),
       );
     });
@@ -2263,7 +2267,7 @@ void main() {
         expect(entry.last, entry.first);
         expect(
           a.text.split('\n')[entry.first - 1],
-          startsWith('==> fewer_resets'),
+          startsWith('==> measurement:fewer_resets'),
         );
       },
     );
@@ -2278,7 +2282,7 @@ void main() {
         '## Results\nNewest first. Met: halved.\n\n| Date | Run | Met |\n|---|---|---|\n'
         '| 2026-11-14 | 2 | no |';
     const naming =
-        '==> fewer_resets (measurement) · measurements/fewer_resets/MEASUREMENT.md#results · summary · cited <==';
+        '==> measurement:fewer_resets · measurements/fewer_resets/MEASUREMENT.md#results · summary · cited <==';
     Future<ContextAnswer> projectBundle({int? budget}) async => ctxIn(
       await indexWith({
         _projectFile: project,
@@ -2309,8 +2313,8 @@ void main() {
         expect(
           a.text,
           endsWith(
-            '- fewer_resets (measurement) · summary · cited results\n'
-            'Read a summary doc whole with: specstone context <name> --for implement\n',
+            '- measurement:fewer_resets · summary · cited results\n'
+            'run: specstone context measurement:fewer_resets --for implement\n',
           ),
         );
       },
@@ -2342,7 +2346,7 @@ void main() {
       expect(
         a.text,
         contains(
-          '- fewer_resets (measurement) · summary · cited results · ${tokenSizeOf('$naming\n$cut')} tokens\n',
+          '- measurement:fewer_resets · summary · cited results · ${tokenSizeOf('$naming\n$cut')} tokens\n',
         ),
       );
       final part = (a.json['docs']! as List)
@@ -2373,7 +2377,7 @@ void main() {
     const inv14 = '[INV-14]($specs/f02_signup/DOMAIN.md#invariants)';
     const frName = 'login/email_login/validate_credentials';
     const resetStory =
-        '==> login/reset_password (user_story) · prds/features/f01_login/us02_reset_password/USER_STORY.md · summary <==';
+        '==> user_story:login/reset_password · prds/features/f01_login/us02_reset_password/USER_STORY.md · summary <==';
 
     Future<DocIndex> citingIndex([String statement = 'Lock, by $inv14.']) =>
         indexWith({
@@ -2414,18 +2418,18 @@ void main() {
         final a = splitIn(await citingIndex(), frName, BundleMode.implement);
 
         for (final head in [
-          '==> login (feature) · ',
-          '==> login/email_login (user_story) · ',
-          '==> $frName (fr) · ',
-          '==> login (api) · ',
-          '==> login (architecture) · ',
-          '==> tech_stack (tech_stack) · ',
-          '==> project_rulebook (project_rulebook) · ',
+          '==> feature:login · ',
+          '==> user_story:login/email_login · ',
+          '==> fr:$frName · ',
+          '==> api:login · ',
+          '==> architecture:login · ',
+          '==> tech_stack:tech_stack · ',
+          '==> project_rulebook:project_rulebook · ',
         ]) {
           expect(a.text, contains(head), reason: head);
         }
-        expect(a.text, isNot(contains('==> project (project) · ')));
-        expect(a.text, isNot(contains('==> gnfr (gnfr) · ')));
+        expect(a.text, isNot(contains('==> project:project · ')));
+        expect(a.text, isNot(contains('==> gnfr:gnfr · ')));
       },
     );
     test(
@@ -2434,14 +2438,14 @@ void main() {
         final a = splitIn(await citingIndex(), frName, BundleMode.implement);
 
         for (final head in [
-          '==> project (project) · prds/PROJECT.md <==',
-          '==> gnfr (gnfr) · prds/GNFR.md <==',
-          '==> signup (rulebook) · specs/f02_signup/DOMAIN.md#invariants · item INV-14 · cited <==',
+          '==> project:project · prds/PROJECT.md <==',
+          '==> gnfr:gnfr · prds/GNFR.md <==',
+          '==> rulebook:signup · specs/f02_signup/DOMAIN.md#invariants · item INV-14 · cited <==',
         ]) {
           expect(head.allMatches(a.refs!.text), hasLength(1), reason: head);
           expect(a.text, isNot(contains(head)), reason: head);
         }
-        expect(a.refs!.text, isNot(contains('==> login (feature)')));
+        expect(a.refs!.text, isNot(contains('==> feature:login')));
       },
     );
     test('each text ends with its own list', () async {
@@ -2449,12 +2453,12 @@ void main() {
 
       final refs = listOf(a.refs!.text);
       expect(refs, [
-        '- gnfr (gnfr)',
-        '- project (project)',
-        '- signup (rulebook) · cited invariants [INV-14]',
+        '- gnfr:gnfr',
+        '- project:project',
+        '- rulebook:signup · cited invariants [INV-14]',
       ]);
       expect(listOf(a.text).toSet().intersection(refs.toSet()), isEmpty);
-      expect(listOf(a.text), contains('- tech_stack (tech_stack)'));
+      expect(listOf(a.text), contains('- tech_stack:tech_stack'));
       expect(a.text, endsWith('${listOf(a.text).join('\n')}\n'));
       expect(a.refs!.text, endsWith('${refs.join('\n')}\n'));
     });
@@ -2472,14 +2476,14 @@ void main() {
         ('architecture', 'ARCHITECTURE'),
         ('rulebook', 'DOMAIN'),
       ]) {
-        final head = '==> login ($doc) · specs/f01_login/$file.md <==\n';
+        final head = '==> $doc:login · specs/f01_login/$file.md <==\n';
         expect(head.allMatches(a.refs!.text), hasLength(1), reason: doc);
         expect(a.text, isNot(contains(head)), reason: doc);
       }
       expect(
         a.text,
         contains(
-          '==> login (architecture) · specs/f01_login/ARCHITECTURE.md#components · cited <==\n'
+          '==> architecture:login · specs/f01_login/ARCHITECTURE.md#components · cited <==\n'
           '## Components\n',
         ),
       );
@@ -2487,7 +2491,7 @@ void main() {
       expect(a.refs!.text, contains('- locked'));
     });
     group('the glossary doc', () {
-      const head = '==> glossary (glossary) · prds/GLOSSARY.md <==';
+      const head = '==> glossary:glossary · prds/GLOSSARY.md <==';
       const whole = '$head\n$_keyedGlossaryBody';
 
       Future<DocIndex> glossaryIndex() => indexWith({
@@ -2511,13 +2515,13 @@ void main() {
             );
             expect(a.refs!.text, contains(whole), reason: mode.wire);
             expect(a.text, isNot(contains(head)), reason: mode.wire);
-            expect(listOf(a.refs!.text), contains('- glossary (glossary)'));
-            expect(listOf(a.text), isNot(contains('- glossary (glossary)')));
+            expect(listOf(a.refs!.text), contains('- glossary:glossary'));
+            expect(listOf(a.text), isNot(contains('- glossary:glossary')));
           }
           expect(listOf(splitIn(i, frName, BundleMode.implement).refs!.text), [
-            '- glossary (glossary)',
-            '- gnfr (gnfr)',
-            '- project (project)',
+            '- glossary:glossary',
+            '- gnfr:gnfr',
+            '- project:project',
           ]);
         },
       );
@@ -2544,8 +2548,8 @@ void main() {
           expect(
             listOf(a.text),
             noProject
-                ? equals(['- glossary (glossary)'])
-                : contains('- glossary (glossary)'),
+                ? equals(['- glossary:glossary'])
+                : contains('- glossary:glossary'),
           );
           expect(a.refs!.text, isNot(contains(head)));
           expect(listOf(a.refs!.text), noProject ? isEmpty : isNotEmpty);
@@ -2569,10 +2573,10 @@ void main() {
 
       final refs = listOf(a.refs!.text);
       expect(refs, [
-        '- gnfr (gnfr)',
-        '- goal (goal)',
-        '- project (project)',
-        '- signup (rulebook) · cited invariants [INV-14]',
+        '- gnfr:gnfr',
+        '- goal:goal',
+        '- project:project',
+        '- rulebook:signup · cited invariants [INV-14]',
       ]);
       expect(listOf(a.text).toSet().intersection(refs.toSet()), isEmpty);
     });
@@ -2585,17 +2589,18 @@ void main() {
 
       expect(a.refs!.text, contains(resetStory));
       expect(a.text, isNot(contains(' · summary')));
-      expect(a.text, isNot(contains('Read a summary doc whole with:')));
+      expect(a.text, isNot(contains('run: specstone context')));
       expect(
         a.refs!.text,
         endsWith(
-          '- login/reset_password (user_story) · summary\n'
-          '- login/reset_password/send_reset_link (fr) · summary\n'
-          '- login (api)\n'
-          '- login (architecture)\n'
-          '- login (rulebook)\n'
-          '- password_rules (reference) · cited\n'
-          'Read a summary doc whole with: specstone context <name> --for design\n',
+          '- user_story:login/reset_password · summary\n'
+          '- fr:login/reset_password/send_reset_link · summary\n'
+          '- api:login\n'
+          '- architecture:login\n'
+          '- rulebook:login\n'
+          '- reference:password_rules · cited\n'
+          'run: specstone context user_story:login/reset_password --for design\n'
+          'run: specstone context fr:login/reset_password/send_reset_link --for design\n',
         ),
       );
     });
@@ -2608,25 +2613,26 @@ void main() {
       );
 
       expect(listOf(a.refs!.text), [
-        '- gnfr (gnfr)',
-        '- project (project)',
-        '- login/email_login (user_story) · summary',
-        '- login/email_login (user_story) · cited by',
-        '- login/email_login/validate_credentials (fr) · summary',
-        '- login/email_login/lock_after_failures (fr) · summary',
-        '- login/email_login/login_latency (nf) · summary',
-        '- login/reset_password (user_story) · summary',
-        '- login/reset_password/send_reset_link (fr) · summary',
-        '- password_rules (reference) · cited',
+        '- gnfr:gnfr',
+        '- project:project',
+        '- user_story:login/email_login · summary',
+        '- user_story:login/email_login · cited by',
+        '- fr:login/email_login/validate_credentials · summary',
+        '- fr:login/email_login/lock_after_failures · summary',
+        '- nf:login/email_login/login_latency · summary',
+        '- user_story:login/reset_password · summary',
+        '- fr:login/reset_password/send_reset_link · summary',
+        '- reference:password_rules · cited',
       ]);
       expect(
         a.refs!.text,
         endsWith(
-          'Read a summary doc whole with: specstone context <name> --for design\n',
+          'run: specstone context user_story:login/reset_password --for design\n'
+          'run: specstone context fr:login/reset_password/send_reset_link --for design\n',
         ),
       );
       expect(a.text, isNot(contains(' · summary')));
-      expect(a.text, isNot(contains('Read a summary doc whole with:')));
+      expect(a.text, isNot(contains('run: specstone context')));
       expect(
         a.refs!.text,
         contains('==> bundle: 8 docs, ${tokenSizeOf(a.refs!.text)} tokens <=='),
@@ -2647,11 +2653,11 @@ void main() {
       expect(
         a.refs!.text,
         endsWith(
-          '- fewer_resets (measurement) · summary · cited results\n'
-          'Read a summary doc whole with: specstone context <name> --for implement\n',
+          '- measurement:fewer_resets · summary · cited results\n'
+          'run: specstone context measurement:fewer_resets --for implement\n',
         ),
       );
-      expect(a.text, isNot(contains('Read a summary doc whole with:')));
+      expect(a.text, isNot(contains('run: specstone context')));
     });
     test('entries count lines from each text own first line', () async {
       final a = splitIn(
@@ -2696,12 +2702,46 @@ void main() {
         expect(a.codeTarget, 'jaspr');
       },
     );
+    test(
+      'a summary doc run line keeps the --target the bundle was read under',
+      () async {
+        final session = openSession(
+          await writeTwinProject(
+            extra: {
+              'docs/prds/features/f01_login/us02_reset_password/USER_STORY.md':
+                  '# Agent resets a password\n\n## Use Case\nReset it.\n',
+            },
+          ),
+        );
+        addTearDown(session.close);
+        final a = answerContext(
+          session.index,
+          pickBundle(
+            session.index,
+            ['login/email_login'],
+            BundleMode.design,
+            noProject: false,
+            codeTarget: 'jaspr',
+          ),
+          targets: ['login/email_login'],
+        );
+        final runs = RegExp(
+          r'^run: specstone context .*$',
+          multiLine: true,
+        ).allMatches(a.text).map((m) => m.group(0)!).toList();
+
+        expect(runs, isNotEmpty, reason: a.text);
+        for (final run in runs) {
+          expect(run, endsWith(' --for design --target jaspr'));
+        }
+      },
+    );
     test('a project target stays read-first', () async {
       final a = splitIn(await indexWith(), 'project', BundleMode.implement);
 
-      expect(a.text, contains('==> project (project) · prds/PROJECT.md <=='));
-      expect(a.refs!.text, isNot(contains('==> project (project)')));
-      expect(a.refs!.text, contains('==> gnfr (gnfr) · prds/GNFR.md <=='));
+      expect(a.text, contains('==> project:project · prds/PROJECT.md <=='));
+      expect(a.refs!.text, isNot(contains('==> project:project')));
+      expect(a.refs!.text, contains('==> gnfr:gnfr · prds/GNFR.md <=='));
     });
     test(
       'the closing line of each text counts its own docs and tokens',
@@ -2765,10 +2805,10 @@ void main() {
       );
       final lines = a.text.split('\n');
       expect(names.doc.name, 'shop');
-      expect(lines[names.first - 1], '==> names: shop (feature) <==');
+      expect(lines[names.first - 1], '==> names: feature:shop <==');
       expect(
         lines.sublist(names.first - 1, names.last).join('\n'),
-        '==> names: shop (feature) <==\n- shop/cart (feature) · 9 tokens',
+        '==> names: feature:shop <==\n- feature:shop/cart · 9 tokens',
       );
       expect(a.refs!.text, isNot(contains('names:')));
     });
@@ -2776,27 +2816,27 @@ void main() {
       final a = await splitShop();
 
       expect(listOf(a.text), [
-        '- tech_stack (tech_stack)',
-        '- shop (feature)',
-        '- shop/cart (feature)',
-        '- shop/cart/add_item (user_story)',
-        '- shop/cart/add_item/check_stock (fr)',
-        '- shop (rulebook) · cited invariants [INV-1]',
+        '- tech_stack:tech_stack',
+        '- feature:shop',
+        '- feature:shop/cart',
+        '- user_story:shop/cart/add_item',
+        '- fr:shop/cart/add_item/check_stock',
+        '- rulebook:shop · cited invariants [INV-1]',
       ]);
       expect(listOf(a.refs!.text), [
-        '- gnfr (gnfr)',
-        '- project (project)',
-        '- shop/cart/add_item/check_stock (fr) · cited by [E01]',
-        '- shop/cart/drop_item (user_story) · summary',
-        '- shop (rulebook)',
-        '- pay (rulebook) · cited invariants [INV-7]',
+        '- gnfr:gnfr',
+        '- project:project',
+        '- fr:shop/cart/add_item/check_stock · cited by [E01]',
+        '- user_story:shop/cart/drop_item · summary',
+        '- rulebook:shop',
+        '- rulebook:pay · cited invariants [INV-7]',
       ]);
       expect(a.text, isNot(contains('· cited by')));
       expect(
         a.refs!.text,
         contains(
-          '==> shop/cart/add_item/check_stock (fr) · prds/features/f01_shop/f01_cart/us01_add_item/fr01_check_stock.md#edge_cases · item E01 · cited by <==\n'
-          '  · cited by guide (charter) — #purpose\n',
+          '==> fr:shop/cart/add_item/check_stock · prds/features/f01_shop/f01_cart/us01_add_item/fr01_check_stock.md#edge_cases · item E01 · cited by <==\n'
+          '  · cited by charter:guide#purpose\n',
         ),
       );
     });
@@ -2815,7 +2855,7 @@ void main() {
         targets: ['shop/cart/add_item'],
         split: split,
       );
-      const citedLine = '  · cited by guide (charter) — #purpose';
+      const citedLine = '  · cited by charter:guide#purpose';
 
       final unsplitFirst = answer(split: false);
       final splitAfter = answer(split: true);
@@ -2906,17 +2946,17 @@ void main() {
         expect(
           a.refs!.text,
           contains(
-            '==> shop (rulebook) · $shopDomain <==\n'
+            '==> rulebook:shop · $shopDomain <==\n'
             '# Shop domain\n\n## Invariants {#invariants}\n'
             '- **INV-1** An order holds a line.\n'
             '- **INV-2** An order has an owner.',
           ),
         );
         for (final (name, path) in [
-          ('shop (api)', shopApi),
-          ('shop (architecture)', shopArchitecture),
-          ('shop (rulebook)', shopDomain),
-          ('shop/cart (rulebook)', cartDomain),
+          ('api:shop', shopApi),
+          ('architecture:shop', shopArchitecture),
+          ('rulebook:shop', shopDomain),
+          ('rulebook:shop/cart', cartDomain),
         ]) {
           final head = '==> $name · $path <==\n';
           expect(head.allMatches(a.refs!.text), hasLength(1), reason: name);
@@ -2928,9 +2968,9 @@ void main() {
         expect(
           listOf(a.refs!.text),
           containsAllInOrder([
-            '- shop (api)',
-            '- shop (architecture)',
-            '- shop (rulebook)',
+            '- api:shop',
+            '- architecture:shop',
+            '- rulebook:shop',
           ]),
         );
       });
@@ -2955,12 +2995,12 @@ void main() {
         });
 
         const row =
-            '==> shop (api) · $shopApi#fr_trace · cites <==\n'
+            '==> api:shop · $shopApi#fr_trace · cites <==\n'
             '| FR | Operation |\n'
             '|----|-----------|\n'
             '| [check stock]($toFr) | `addItem` |\n';
         const item =
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited <==\n'
             '- **INV-1** An order holds a line.\n';
         expect(a.text, contains(row));
         expect(a.text, contains(item));
@@ -2970,8 +3010,8 @@ void main() {
         expect(
           listOf(a.text),
           containsAllInOrder([
-            '- shop (api) · cites fr_trace',
-            '- shop (rulebook) · cited invariants [INV-1]',
+            '- api:shop · cites fr_trace',
+            '- rulebook:shop · cited invariants [INV-1]',
           ]),
         );
         final kinds = {
@@ -3000,12 +3040,12 @@ void main() {
         });
 
         const block =
-            '==> shop (architecture) · $shopArchitecture#component_details · block cart-service · cites <==\n'
+            '==> architecture:shop · $shopArchitecture#component_details · block cart-service · cites <==\n'
             '### Cart service\n'
             'The service asks [the fr]($toFr).\n'
             'It then stores.\n';
         const paragraph =
-            '==> shop (architecture) · $shopArchitecture#interaction · cites <==\n'
+            '==> architecture:shop · $shopArchitecture#interaction · cites <==\n'
             'A paragraph that cites [the fr]($toFr)\n'
             'and wraps.\n';
         expect(a.text, contains(block));
@@ -3015,8 +3055,8 @@ void main() {
         expect(
           listOf(a.text),
           containsAllInOrder([
-            '- shop (architecture) · cites component_details',
-            '- shop (architecture) · cites interaction',
+            '- architecture:shop · cites component_details',
+            '- architecture:shop · cites interaction',
           ]),
         );
       });
@@ -3035,7 +3075,7 @@ void main() {
         expect(
           a.text,
           contains(
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-2 · cites <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · item INV-2 · cites <==\n'
             '- **INV-2** Second.\n'
             '  - Checked by [the fr]($toFr).\n',
           ),
@@ -3043,7 +3083,7 @@ void main() {
         expect(a.text, isNot(contains('INV-1')));
         expect(
           listOf(a.text),
-          contains('- shop (rulebook) · cites invariants [INV-2]'),
+          contains('- rulebook:shop · cites invariants [INV-2]'),
         );
         final entry = a.entries.singleWhere(
           (e) => e.kind == BundleEntryKind.cites,
@@ -3064,11 +3104,11 @@ void main() {
         expect(
           a.text,
           contains(
-            '==> shop (rulebook) · $shopDomain · cites <==\n'
+            '==> rulebook:shop · $shopDomain · cites <==\n'
             'This doc backs [the fr]($toFr).\n',
           ),
         );
-        expect(listOf(a.text), contains('- shop (rulebook) · cites'));
+        expect(listOf(a.text), contains('- rulebook:shop · cites'));
         expect(a.text, isNot(contains('INV-1')));
         final entry = a.entries.singleWhere(
           (e) => e.kind == BundleEntryKind.cites,
@@ -3102,10 +3142,10 @@ void main() {
         });
 
         String item(String id, String text) =>
-            '==> shop (rulebook) · $shopDomain#invariants · item $id · cited <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · item $id · cited <==\n'
             '- **$id** $text\n';
         const section =
-            '==> shop (rulebook) · $shopDomain#entities · cited <==\n'
+            '==> rulebook:shop · $shopDomain#entities · cited <==\n'
             '## Entities\n- Order\n';
         final printed = [
           section,
@@ -3124,7 +3164,7 @@ void main() {
         );
         expect(
           a.text.indexOf(
-            '==> shop (architecture) · $shopArchitecture#interaction',
+            '==> architecture:shop · $shopArchitecture#interaction',
           ),
           inInclusiveRange(0, a.text.indexOf(section)),
         );
@@ -3132,10 +3172,10 @@ void main() {
         expect(
           listOf(a.text),
           containsAllInOrder([
-            '- shop (rulebook) · cited entities',
-            '- shop (rulebook) · cited invariants [INV-1]',
-            '- shop (rulebook) · cited invariants [INV-2]',
-            '- shop (rulebook) · cited invariants [INV-3]',
+            '- rulebook:shop · cited entities',
+            '- rulebook:shop · cited invariants [INV-1]',
+            '- rulebook:shop · cited invariants [INV-2]',
+            '- rulebook:shop · cited invariants [INV-3]',
           ]),
         );
       });
@@ -3158,29 +3198,27 @@ void main() {
             ]),
           });
 
-          const part = '==> auth (feature pattern) · shop <==\n';
+          const part = '==> auth (feature pattern) · feature:shop <==\n';
           expect(a.text, contains(part));
           expect(a.refs!.text, isNot(contains('feature pattern')));
           expect(
             a.text.indexOf(part),
             inInclusiveRange(
-              a.text.indexOf('==> shop (feature) · '),
-              a.text.indexOf('==> shop/cart (feature) · '),
+              a.text.indexOf('==> feature:shop · '),
+              a.text.indexOf('==> feature:shop/cart · '),
             ),
           );
           expect(
             a.text,
-            contains(
-              '==> shop (rulebook) · $shopDomain#invariants · item INV-1',
-            ),
+            contains('==> rulebook:shop · $shopDomain#invariants · item INV-1'),
           );
           expect(
             listOf(a.text),
             containsAllInOrder([
-              '- shop (feature)',
+              '- feature:shop',
               '- auth (feature pattern)',
-              '- shop/cart (feature)',
-              '- shop (rulebook) · cited invariants [INV-1]',
+              '- feature:shop/cart',
+              '- rulebook:shop · cited invariants [INV-1]',
             ]),
           );
         },
@@ -3208,20 +3246,20 @@ void main() {
         expect(
           a.text,
           contains(
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-2 · cited <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · item INV-2 · cited <==\n'
             '- **INV-2** An order has an owner.\n',
           ),
         );
         expect(a.text, isNot(contains('- **INV-1** An order holds a line.')));
-        expect(a.text, contains('==> shop/cart (rulebook) · $cartDomain <=='));
+        expect(a.text, contains('==> rulebook:shop/cart · $cartDomain <=='));
         expect(a.refs!.text, contains('- **INV-1** An order holds a line.'));
         expect(
           listOf(a.refs!.text),
-          contains('- shop/cart/drop_item (user_story) · summary'),
+          contains('- user_story:shop/cart/drop_item · summary'),
         );
         expect(
           listOf(a.text),
-          contains('- shop (rulebook) · cited invariants [INV-2]'),
+          contains('- rulebook:shop · cited invariants [INV-2]'),
         );
       });
 
@@ -3249,7 +3287,7 @@ void main() {
         for (final doc in ['api', 'architecture', 'rulebook']) {
           expect(
             a.text,
-            contains('==> shop ($doc) · specs/f02_shop/'),
+            contains('==> $doc:shop · specs/f02_shop/'),
             reason: doc,
           );
         }
@@ -3259,13 +3297,10 @@ void main() {
         expect(
           a.text,
           isNot(
-            contains('shop (architecture) · specs/f02_shop/ARCHITECTURE.md#'),
+            contains('architecture:shop · specs/f02_shop/ARCHITECTURE.md#'),
           ),
         );
-        expect(
-          a.text,
-          contains('  · cited by shop (architecture) — #interaction'),
-        );
+        expect(a.text, contains('  · cited by architecture:shop#interaction'));
         expect(a.refs, isNull);
         expect([
           for (final e in a.entries) e.kind,
@@ -3318,9 +3353,9 @@ void main() {
         });
 
         const rule =
-            '==> ordering (charter) · specs/topics/ordering.md#rules · item RULE-1 · cited <==\n';
+            '==> charter:ordering · specs/topics/ordering.md#rules · item RULE-1 · cited <==\n';
         const piece =
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited <==\n';
+            '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited <==\n';
         expect(a.refs!.text, contains(rule));
         expect(a.text, isNot(contains(rule)));
         expect(piece.allMatches(a.text), hasLength(1));
@@ -3332,11 +3367,11 @@ void main() {
         );
         expect(
           listOf(a.refs!.text),
-          contains('- ordering (charter) · cited rules [RULE-1]'),
+          contains('- charter:ordering · cited rules [RULE-1]'),
         );
         expect(
           listOf(a.text),
-          contains('- shop (rulebook) · cited invariants [INV-1]'),
+          contains('- rulebook:shop · cited invariants [INV-1]'),
         );
       });
 
@@ -3380,7 +3415,7 @@ void main() {
           ..join(i, noProject: false);
         final a = answerContext(i, bundle, targets: [target], split: true);
 
-        const whole = '==> shop (rulebook) · $shopDomain <==\n';
+        const whole = '==> rulebook:shop · $shopDomain <==\n';
         expect(a.text, contains(whole));
         expect(a.refs!.text, isNot(contains(whole)));
         expect(a.text, isNot(contains('· cites <==')));
@@ -3400,20 +3435,20 @@ void main() {
       test('a sub-feature target keeps its own spec doc whole in the read-first text and sends the parent spec docs whole to the refs text', () async {
         final a = await splitNested({}, name: 'shop/cart');
 
-        const own = '==> shop/cart (rulebook) · $cartDomain <==\n';
+        const own = '==> rulebook:shop/cart · $cartDomain <==\n';
         expect(a.text, contains(own));
         expect(a.refs!.text, isNot(contains(own)));
         for (final (name, path) in [
-          ('shop (api)', shopApi),
-          ('shop (architecture)', shopArchitecture),
-          ('shop (rulebook)', shopDomain),
+          ('api:shop', shopApi),
+          ('architecture:shop', shopArchitecture),
+          ('rulebook:shop', shopDomain),
         ]) {
           final head = '==> $name · $path <==\n';
           expect(head.allMatches(a.refs!.text), hasLength(1), reason: name);
           expect(a.text, isNot(contains(head)), reason: name);
         }
-        expect(listOf(a.text), contains('- shop/cart (rulebook)'));
-        expect(listOf(a.refs!.text), isNot(contains('- shop/cart (rulebook)')));
+        expect(listOf(a.text), contains('- rulebook:shop/cart'));
+        expect(listOf(a.refs!.text), isNot(contains('- rulebook:shop/cart')));
       });
 
       test('a summary bundle of a sub-feature prints the parent pieces linked to or from any doc of its subtree, a summary story included', () async {
@@ -3446,14 +3481,14 @@ void main() {
         expect(
           a.text,
           contains(
-            '==> shop (architecture) · $shopArchitecture#interaction · cites <==\n'
+            '==> architecture:shop · $shopArchitecture#interaction · cites <==\n'
             'A paragraph that cites [the drop story]($toDropStory).\n',
           ),
         );
         expect(
           a.text,
           contains(
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-2 · cited <==',
+            '==> rulebook:shop · $shopDomain#invariants · item INV-2 · cited <==',
           ),
         );
         expect(a.text, isNot(contains('Other paragraph.')));
@@ -3476,7 +3511,7 @@ void main() {
         expect(
           a.text,
           contains(
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited <==\n'
             '- **INV-1** An order holds a line.\n'
             '  - A line holds one item.\n',
           ),
@@ -3485,7 +3520,7 @@ void main() {
         expect(
           a.refs!.text,
           contains(
-            '==> shop (rulebook) · $shopDomain <==\n# Shop domain\n\n## Invariants {#invariants}\n'
+            '==> rulebook:shop · $shopDomain <==\n# Shop domain\n\n## Invariants {#invariants}\n'
             '- **INV-1** An order holds a line.\n'
             '  - A line holds one item.\n'
             '- **INV-2** An order has an owner.',
@@ -3504,7 +3539,7 @@ void main() {
         });
 
         const outbound =
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited <==\n';
+            '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited <==\n';
         expect(outbound.allMatches(a.text), hasLength(1));
         expect(a.text, isNot(contains('item INV-1 · cites <==')));
         expect(
@@ -3528,12 +3563,12 @@ void main() {
           ]),
         });
 
-        expect(a.text, isNot(contains('==> shop (architecture)')));
+        expect(a.text, isNot(contains('==> architecture:shop')));
         expect(a.text, isNot(contains('Nothing here links the story.')));
         expect(
           a.refs!.text,
           contains(
-            '==> shop (architecture) · $shopArchitecture <==\n'
+            '==> architecture:shop · $shopArchitecture <==\n'
             '# Shop architecture\n\n## Interaction {#interaction}\nNothing here links the story.',
           ),
         );
@@ -3555,11 +3590,11 @@ void main() {
           ]),
         });
 
-        expect(a.text, isNot(contains('==> shop (architecture)')));
+        expect(a.text, isNot(contains('==> architecture:shop')));
         expect(a.text, isNot(contains('The whole doc is read here.')));
         expect(
           a.refs!.text,
-          contains('==> shop (architecture) · $shopArchitecture <==\n'),
+          contains('==> architecture:shop · $shopArchitecture <==\n'),
         );
         expect(a.refs!.text, contains('The whole doc is read here.'));
       });
@@ -3589,13 +3624,13 @@ void main() {
         });
 
         const block =
-            '==> shop (architecture) · $shopArchitecture#component_details · block cart-service · cites <==\n'
+            '==> architecture:shop · $shopArchitecture#component_details · block cart-service · cites <==\n'
             '### Cart service\nThe service asks [the fr]($toFr).\nIt then stores.\n';
         const bullet =
-            '==> shop (architecture) · $shopArchitecture#concerns · cites <==\n'
+            '==> architecture:shop · $shopArchitecture#concerns · cites <==\n'
             '- Errors: see [the fr]($toFr),\n  wrapped here.\n  - Nested bullet.\n';
         const paragraph =
-            '==> shop (architecture) · $shopArchitecture#interaction · cites <==\n'
+            '==> architecture:shop · $shopArchitecture#interaction · cites <==\n'
             'A paragraph that cites [the fr]($toFr)\nand wraps.\n';
         for (final piece in [block, bullet, paragraph]) {
           expect(a.text, contains(piece));
@@ -3636,14 +3671,14 @@ void main() {
         });
 
         const block =
-            '==> shop (architecture) · $shopArchitecture#component_details · block cart-service · cited <==\n'
+            '==> architecture:shop · $shopArchitecture#component_details · block cart-service · cited <==\n'
             '### Cart service\nIt stores.\nIt pays.\n';
         const entities =
-            '==> shop (rulebook) · $shopDomain#entities · cited <==\n## Entities\n- Order\n';
+            '==> rulebook:shop · $shopDomain#entities · cited <==\n## Entities\n- Order\n';
         const inv1 =
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited <==\n- **INV-1** First.\n';
+            '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited <==\n- **INV-1** First.\n';
         const inv2 =
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-2 · cited <==\n- **INV-2** Second.\n';
+            '==> rulebook:shop · $shopDomain#invariants · item INV-2 · cited <==\n- **INV-2** Second.\n';
         for (final piece in [block, entities, inv1, inv2]) {
           expect(a.text, contains(piece));
         }
@@ -3665,7 +3700,7 @@ void main() {
         expect(
           a.text,
           contains(
-            '==> shop (rulebook) · $shopDomain#invariants · item INV-2 · cites <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · item INV-2 · cites <==\n'
             '- **INV-2** Second, backs [the fr]($toFr).\n'
             '  - Nested one.\n'
             '  - Nested two.\n',
@@ -3690,7 +3725,7 @@ void main() {
         expect(
           section.text,
           contains(
-            '==> shop (rulebook) · $shopDomain#invariants · cited <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · cited <==\n'
             '## Invariants\n- **INV-1** First, see [the fr]($toFr).\n- **INV-2** Second.\n',
           ),
         );
@@ -3712,7 +3747,7 @@ void main() {
         expect(
           block.text,
           contains(
-            '==> shop (rulebook) · $shopDomain#invariants · block order-rules · cites <==\n'
+            '==> rulebook:shop · $shopDomain#invariants · block order-rules · cites <==\n'
             '### Order rules\nOrders obey [the fr]($toFr).\n'
             '- **INV-1** An order holds a line.\n- **INV-2** Another.\n',
           ),
@@ -3748,7 +3783,7 @@ void main() {
           expect(a.text, isNot(contains('cited by')));
           expect(
             listOf(a.refs!.text),
-            isNot(contains('- shop (rulebook) · cited by [INV-1]')),
+            isNot(contains('- rulebook:shop · cited by [INV-1]')),
           );
           expect([
             for (final e in a.refs!.entries) e.kind,
@@ -3765,8 +3800,8 @@ void main() {
           expect(
             a.refs!.text,
             contains(
-              '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited by <==\n'
-              '  · cited by shop/pay/card (user_story) — #use_case\n',
+              '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited by <==\n'
+              '  · cited by user_story:shop/pay/card#use_case\n',
             ),
           );
           expect(
@@ -3776,7 +3811,7 @@ void main() {
           expect(
             a.text,
             contains(
-              '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited <==',
+              '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited <==',
             ),
           );
           expect(a.text, isNot(contains('cited by')));
@@ -3801,14 +3836,14 @@ void main() {
 
           expect(
             a.refs!.text,
-            isNot(contains('shop/cart/add_item (user_story)')),
+            isNot(contains('user_story:shop/cart/add_item')),
           );
           expect(a.text, isNot(contains('cited by')));
           expect(
             a.refs!.text,
             contains(
-              '==> shop (rulebook) · $shopDomain#invariants · cited by <==\n'
-              '  · cited by shop/pay/card (user_story) — #use_case\n',
+              '==> rulebook:shop · $shopDomain#invariants · cited by <==\n'
+              '  · cited by user_story:shop/pay/card#use_case\n',
             ),
           );
           expect(
@@ -3835,22 +3870,22 @@ void main() {
           });
 
           const piece =
-              '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited <==\n'
+              '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited <==\n'
               '- **INV-1** An order holds a line, by [RULE-1](../topics/ordering.md#rules).\n';
           expect(a.text, isNot(contains(piece)));
           expect(piece.allMatches(a.refs!.text), hasLength(1));
           expect(
             a.refs!.text,
             contains(
-              '==> ordering (charter) · specs/topics/ordering.md#rules · item RULE-1 · cited <==\n'
+              '==> charter:ordering · specs/topics/ordering.md#rules · item RULE-1 · cited <==\n'
               '- **RULE-1** Orders ship in order.\n',
             ),
           );
           expect(
             a.refs!.text,
             contains(
-              '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited by <==\n'
-              '  · cited by shop/pay/card (user_story) — #use_case\n',
+              '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited by <==\n'
+              '  · cited by user_story:shop/pay/card#use_case\n',
             ),
           );
           expect('  · cited by '.allMatches(a.refs!.text), hasLength(1));
@@ -3881,8 +3916,8 @@ void main() {
             a.text,
             contains(
               '- **INV-1** An order holds a line.\n'
-              '  · cited by shop/cart/add_item/check_stock (fr) — #statement\n'
-              '  · cited by shop/pay/card (user_story) — #use_case\n',
+              '  · cited by fr:shop/cart/add_item/check_stock#statement\n'
+              '  · cited by user_story:shop/pay/card#use_case\n',
             ),
           );
         });
@@ -3944,7 +3979,7 @@ void main() {
         targets: ['login/email_login'],
       );
 
-      expect(a.text, contains('login/email_login/validate_credentials (fr)'));
+      expect(a.text, contains('fr:login/email_login/validate_credentials'));
       expect(a.text, isNot(contains('validate_credentials E01')));
       expect(a.text, contains(lockRow.trimRight()));
     });
@@ -4194,7 +4229,7 @@ void main() {
       expect(
         text,
         contains(
-          '==> rules (charter) · specs/topics/rules.md#purpose · cited <==\n'
+          '==> charter:rules · specs/topics/rules.md#purpose · cited <==\n'
           '## Purpose\nHold the rules.\n',
         ),
       );
@@ -4402,7 +4437,7 @@ void main() {
           'specs/kits/k/g2/GROUP.md',
         });
         for (final path in summaries) {
-          final line = namingLine(i.at(path)!, summary: true);
+          final line = namingLine(i, i.at(path)!, summary: true);
           expect(line, endsWith(' · summary <=='));
           expect(answer.text, contains(line));
         }
@@ -4415,6 +4450,7 @@ void main() {
       final text = answerFor(i, ['shop/cart/add_item'], BundleMode.query).text;
       for (final group in ['g1', 'g2']) {
         final naming = namingLine(
+          i,
           i.at('specs/kits/k/$group/GROUP.md')!,
           summary: true,
         );
@@ -4636,9 +4672,9 @@ void main() {
     const resetPath =
         'prds/features/f01_login/us02_reset_password/USER_STORY.md';
     const projectStub =
-        '==> project (project) · $projectPath · loaded by CLAUDE.md <==';
+        '==> project:project · $projectPath · loaded by CLAUDE.md <==';
     const resetStub =
-        '==> login/reset_password (user_story) · $resetPath · loaded by CLAUDE.md <==';
+        '==> user_story:login/reset_password · $resetPath · loaded by CLAUDE.md <==';
 
     ContextAnswer answerIn(
       DocIndex i,
@@ -4666,14 +4702,14 @@ void main() {
       expect(projectStub.allMatches(marked.text), hasLength(1));
       expect(
         marked.text,
-        isNot(contains('==> project (project) · $projectPath <==')),
+        isNot(contains('==> project:project · $projectPath <==')),
       );
       expect(marked.text, isNot(contains('# Project context')));
       expect(
         marked.text,
-        contains('\n- project (project) · loaded by CLAUDE.md\n'),
+        contains('\n- project:project · loaded by CLAUDE.md\n'),
       );
-      expect(marked.text, isNot(contains('\n- project (project)\n')));
+      expect(marked.text, isNot(contains('\n- project:project\n')));
       final entry = marked.entries.singleWhere(
         (e) => e.doc.docPath == projectPath,
       );
@@ -4705,7 +4741,7 @@ void main() {
         expect(
           marked.refs!.text,
           contains(
-            '\n- login/reset_password (user_story) · loaded by CLAUDE.md\n',
+            '\n- user_story:login/reset_password · loaded by CLAUDE.md\n',
           ),
         );
         expect(
@@ -4727,13 +4763,11 @@ void main() {
       expect(marked.text, isNot(contains('# Agent resets a password')));
       expect(
         marked.text,
-        contains(
-          '\n- login/reset_password (user_story) · loaded by CLAUDE.md\n',
-        ),
+        contains('\n- user_story:login/reset_password · loaded by CLAUDE.md\n'),
       );
       expect(
         marked.text,
-        isNot(contains('- login/reset_password (user_story) · summary')),
+        isNot(contains('- user_story:login/reset_password · summary')),
       );
       final entry = marked.entries.singleWhere(
         (e) => e.doc.docPath == resetPath,
@@ -4761,7 +4795,7 @@ void main() {
 
         final marked = split({shopDomainPath});
         const stub =
-            '==> shop (rulebook) · $shopDomainPath · loaded by CLAUDE.md <==';
+            '==> rulebook:shop · $shopDomainPath · loaded by CLAUDE.md <==';
         for (final text in [marked.text, marked.refs!.text]) {
           expect(text, isNot(contains(piece)));
           expect(text, isNot(contains('An order holds a line')));
@@ -4770,7 +4804,7 @@ void main() {
         expect(stub.allMatches(marked.text + marked.refs!.text), hasLength(1));
         expect(
           marked.refs!.text,
-          contains('\n- shop (rulebook) · loaded by CLAUDE.md\n'),
+          contains('\n- rulebook:shop · loaded by CLAUDE.md\n'),
         );
         expect(
           [
@@ -4849,7 +4883,7 @@ void main() {
       expect(
         over.text,
         contains(
-          '- project (project) · loaded by CLAUDE.md · ${tokenSizeOf(projectStub)} tokens\n',
+          '- project:project · loaded by CLAUDE.md · ${tokenSizeOf(projectStub)} tokens\n',
         ),
       );
       final docs = (over.json['docs']! as List).cast<Map<String, Object?>>();

@@ -133,9 +133,10 @@ ReadSession openSession(
   Directory project, {
   Duration busyTimeout = indexBusyTimeout,
   bool fillSearchRows = false,
+  Directory? workingDirectory,
 }) => ReadSession.open(
   templates: TemplateResolver(),
-  workingDirectory: project,
+  workingDirectory: workingDirectory ?? project,
   homeDirectory: null,
   busyTimeout: busyTimeout,
   fillSearchRows: fillSearchRows,

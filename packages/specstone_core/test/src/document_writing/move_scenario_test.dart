@@ -211,8 +211,8 @@ Future<Directory> _citedProject() => _project(
         '---\n'
         '${_list('confirmed', ['shop/cart/add_item#S1 $_fp1', 'shop/cart/add_item#S2 $_fp2'])}'
         '---\n\n# Buy\n\n## Goal\nBuy.\n\n## Flow\n\n## Steps\n'
-        '### 1. Add\nstep: shop/cart/add_item S1\n\n'
-        '### 2. Again\nstep: shop/cart/add_item S2\nafter: 1\n',
+        '### 1. Add\nstep: shop/cart/add_item#S1\n\n'
+        '### 2. Again\nstep: shop/cart/add_item#S2\nafter: 1\n',
     'docs/$cartDomain':
         '# Cart domain\n\n## Entities\n'
         '| Entity | Kind | Identity | Owns | Notes |\n'
@@ -374,17 +374,17 @@ void main() {
             '    header: Acceptance Criteria\n',
       },
     );
-    for (final (under, docPath) in [
-      ('feature:shop/cart', cartFeature),
-      ('rulebook:shop/cart', cartDomain),
-      ('fr:shop/cart/add_item/check_stock', cartAddFr),
+    for (final under in [
+      'feature:shop/cart',
+      'rulebook:shop/cart',
+      'fr:shop/cart/add_item/check_stock',
     ]) {
       final fault = _refusal(root, ['$_addItem#S2'], under: under);
       expect((fault as IndexFault).code, IndexFaultCode.argumentInvalid);
       expect(fault.exitStatus, 64);
       expect(
         fault.message,
-        '$docPath has no acceptance_criteria section for S items',
+        '$under has no acceptance_criteria section for S items',
       );
     }
   });
@@ -398,7 +398,7 @@ void main() {
       final fault = _refusal(root, addresses);
       expect((fault as WriteFault).code, WriteFaultCode.itemNotFound);
       expect(fault.exitStatus, 64);
-      expect(fault.message, '$cartAdd holds no S9');
+      expect(fault.message, '$_addItem holds no S9');
     }
   });
 
@@ -777,7 +777,7 @@ void main() {
               '---\n'
               '${_list('confirmed', ['shop/cart/add_item#S3 $fp3'])}'
               '---\n\n# Buy\n\n## Goal\nBuy.\n\n## Flow\n\n## Steps\n'
-              '### 1. Add\nstep: shop/cart/add_item S3\n',
+              '### 1. Add\nstep: shop/cart/add_item#S3\n',
         },
       );
       _move(root, ['$_addItem#S2']);
@@ -798,7 +798,7 @@ void main() {
         journey,
         contains(_list('confirmed', ['shop/cart/add_item#S2 $fp3Renumbered'])),
       );
-      expect(journey, contains('step: shop/cart/add_item S2\n'));
+      expect(journey, contains('step: shop/cart/add_item#S2\n'));
       for (final docPath in [cartAddFr, _payFr, _journey]) {
         expect(await _suspects(root, docPath), isEmpty, reason: docPath);
       }
@@ -814,9 +814,9 @@ void main() {
         'docs/$_journey':
             '# Buy\n\n## Goal\nBuy.\n\n## Flow\n\n## Steps\n'
             '### 1. Add\n'
-            'step: [shop/cart/add_item S2]($add#scenario-2--edge-case-2)\n\n'
+            'step: [shop/cart/add_item#S2]($add#scenario-2--edge-case-2)\n\n'
             '### 2. Again\n'
-            'step: [shop/cart/add_item S3]($add#scenario-3--edge-case-3)\n',
+            'step: [shop/cart/add_item#S3]($add#scenario-3--edge-case-3)\n',
       },
     );
 
@@ -826,12 +826,12 @@ void main() {
     expect(
       journey,
       contains(
-        'step: [shop/cart/drop_item S3]($drop#scenario-3--edge-case-2)\n',
+        'step: [shop/cart/drop_item#S3]($drop#scenario-3--edge-case-2)\n',
       ),
     );
     expect(
       journey,
-      contains('step: [shop/cart/add_item S2]($add#scenario-2--edge-case-3)\n'),
+      contains('step: [shop/cart/add_item#S2]($add#scenario-2--edge-case-3)\n'),
     );
   });
 
@@ -1085,8 +1085,8 @@ void main() {
             ]),
           ),
         );
-        expect(text, contains('step: shop/cart/add_item S1\n'));
-        expect(text, contains('step: shop/cart/drop_item S3\nafter: 1\n'));
+        expect(text, contains('step: shop/cart/add_item#S1\n'));
+        expect(text, contains('step: shop/cart/drop_item#S3\nafter: 1\n'));
       },
     );
 
@@ -1108,6 +1108,97 @@ void main() {
       ]) {
         expect(text, contains(line));
       }
+    });
+
+    test('a heading-anchor link to a landed scenario takes the anchor its target story gives, repeat suffix included', () async {
+      final root = await _project(
+        dropRules: ['### Scenario 3 — [edge] Case 2'],
+        extra: {
+          'docs/$cartDomain': _domainOf([
+            'As [Scenario 2]($_toAddItem/USER_STORY.md#scenario-2--edge-case-2) gives.',
+          ]),
+        },
+      );
+      _move(root, ['$_addItem#S2']);
+      expect(
+        readDoc(root, cartDomain),
+        contains(
+          'As [Scenario 2]($_toDropItem/USER_STORY.md#scenario-3--edge-case-2-1) gives.',
+        ),
+      );
+      final findings = (await checkOf(root, docPath: cartDomain)).findings;
+      expect([
+        for (final finding in findings) finding.kind,
+      ], isNot(contains(FindingKind.linkAnchorMissing)));
+    });
+
+    test("a heading-anchor link to a scenario renumbered in place takes its story's anchor, repeat suffix included", () async {
+      final root = await _project(
+        addRules: ['### Scenario 2 — [edge] Case 3'],
+        extra: {
+          'docs/$cartDomain': _domainOf([
+            'As [Scenario 3]($_toAddItem/USER_STORY.md#scenario-3--edge-case-3) gives.',
+          ]),
+        },
+      );
+      _move(root, ['$_addItem#S2']);
+      expect(
+        readDoc(root, cartDomain),
+        contains(
+          'As [Scenario 3]($_toAddItem/USER_STORY.md#scenario-2--edge-case-3-1) gives.',
+        ),
+      );
+      final findings = (await checkOf(root, docPath: cartDomain)).findings;
+      expect([
+        for (final finding in findings) finding.kind,
+      ], isNot(contains(FindingKind.linkAnchorMissing)));
+    });
+
+    test('a heading-anchor link to a landed scenario takes its anchor in a target story whose heading lines do not pair', () async {
+      final root = await _project(
+        dropRules: ['Notes\n-----'],
+        extra: {
+          'docs/$cartDomain': _domainOf([
+            'As [Scenario 2]($_toAddItem/USER_STORY.md#scenario-2--edge-case-2) gives.',
+          ]),
+        },
+      );
+      _move(root, ['$_addItem#S2']);
+      expect(
+        readDoc(root, cartDomain),
+        contains(
+          'As [Scenario 2]($_toDropItem/USER_STORY.md#scenario-3--edge-case-2) gives.',
+        ),
+      );
+    });
+
+    test('a heading-anchor link to a scenario landing in a story a new line creates takes the anchor its created content gives', () async {
+      final root = await _project(
+        extra: {
+          'docs/$cartDomain': _domainOf([
+            'As [Scenario 2]($_toAddItem/USER_STORY.md#scenario-2--edge-case-2) gives.',
+          ]),
+        },
+      );
+      writeIn(
+        root,
+        (session) => answerPlanMove(
+          session,
+          parseMovePlan(
+            'new user_story --parent shop/cart --slug extras\n'
+            '$_addItem#S2 -> user_story:shop/cart/extras\n',
+            path: 'plan.txt',
+          ),
+          dryRun: false,
+          generators: noGenerators,
+        ),
+      );
+      expect(
+        readDoc(root, cartDomain),
+        contains(
+          'As [Scenario 2](../../../prds/features/f02_shop/f01_cart/us03_extras/USER_STORY.md#scenario-3--edge-case-2) gives.',
+        ),
+      );
     });
 
     test('a definition a staying link and a moved link share reaches the landed heading from both', () async {

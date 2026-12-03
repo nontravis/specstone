@@ -214,12 +214,13 @@ final class _MatrixWalk {
       FindingKind.matrixRowMalformed,
       line: row.line,
       message: readsFr
-          ? 'per-edge-case row; run specstone migrate to fold it into one '
-                'row per FR'
+          ? "per-edge-case row; the Owner's migrate folds it into one row "
+                'per FR'
           : 'per-FR row under verification_coverage edge_case; write one row '
                 'per edge case',
       waitsFor: refusedFormRowWait(modeReadsFr: readsFr),
       keys: {'row': _lineOf(row)},
+      run: [if (readsFr) 'specstone migrate'],
     );
   }
 

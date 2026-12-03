@@ -204,7 +204,7 @@ void main() {
           root,
           (s) => answerSet(
             s,
-            SetRequest.parse(rules, base: base, replace: true),
+            SetRequest.parse('$rules@$base', replace: true),
             '==> old <==\n- BR-02 Emails are lowercase.\n==> new <==\n'
             '- BR-03 Emails are trimmed.\n',
             generators: noGenerators,

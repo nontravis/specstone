@@ -1118,7 +1118,7 @@ void main() {
                 startsWith('cannot write $_feature: the docs folder '),
                 endsWith(
                   'lies outside the project; '
-                  'run specstone trust at a terminal to allow it',
+                  'the Owner allows it at a terminal',
                 ),
               ),
             )

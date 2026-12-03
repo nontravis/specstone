@@ -6,7 +6,7 @@ import 'package:specstone_core/src/doc_model/doc.dart' show fencedLines;
 import 'package:specstone_core/src/index_query/bundle.dart';
 import 'package:specstone_core/src/index_query/bundle_render.dart';
 import 'package:specstone_core/src/index_query/feature_pattern_parts.dart'
-    show featurePatternDocAddress, featurePatternListName;
+    show featurePatternListName;
 import 'package:specstone_core/src/index_query/folder_prune.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart'
     show runesPerToken, tokenSizeOf;
@@ -15,7 +15,7 @@ import 'package:specstone_core/src/index_query/models/bundle_text.dart';
 import 'package:specstone_core/src/index_query/models/read_plan.dart';
 import 'package:specstone_core/src/index_query/out_file.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart'
-    show ReadAnswer, nameWithType, stubLine, stubLoadedBy;
+    show ReadAnswer, stubLineOf, stubLoadedBy;
 import 'package:specstone_core/src/rendering/build_output.dart';
 import 'package:specstone_core/src/rendering/docs_project.dart';
 import 'package:specstone_core/src/rendering/render_fault.dart';
@@ -325,6 +325,7 @@ BundleText _withRefsHead(BundleText refs) {
 
 BundleEntry _shifted(BundleEntry entry, int lines) => BundleEntry(
   doc: entry.doc,
+  name: entry.name,
   kind: entry.kind,
   summary: entry.summary,
   sectionKey: entry.sectionKey,
@@ -646,7 +647,7 @@ Map<String, Object> bundleIndexJson(
           if (entry.featurePattern case final id?)
             {
               'id': id,
-              'doc': featurePatternDocAddress(entry.doc),
+              'doc': entry.name,
               'lines': [entry.first, entry.last],
             },
       ],
@@ -774,7 +775,7 @@ Map<String, Object> _stubJson(BundleEntry entry) => {
   'docType': ?entry.doc.docTypeId,
   'path': entry.doc.docPath,
   'lines': [entry.first, entry.last],
-  'tokens': tokenSizeOf(stubLine(entry.doc)),
+  'tokens': tokenSizeOf(stubLineOf(entry.name, entry.doc.docPath)),
   'loadedBy': stubLoadedBy,
   'sections': const <Object>[],
 };
@@ -802,7 +803,7 @@ String _reviewKindWord(BundleEntryKind kind) => switch (kind) {
   BundleEntryKind.citedBy => 'whole',
 };
 
-/// Returns `- <name> (<doc type>) · <first>-<last>`, then ` · summary`, the
+/// Returns `- <doc type>:<name> · <first>-<last>`, then ` · summary`, the
 /// kind's mark, and ` · <key> <first>, …` for [entry]'s sections when
 /// [withSections].
 ///
@@ -812,7 +813,7 @@ String _reviewKindWord(BundleEntryKind kind) => switch (kind) {
 /// cited-by part, and `names` for a names block. A review part's kind mark is
 /// [reviewMarkOf]'s. A moved part ends with ` · moved`. A feature pattern
 /// part's line is its list name, then ` · <first>-<last>`. A stub's line is
-/// `- <name> (<doc type>) · <first>-<last> · loaded by CLAUDE.md`, with no
+/// `- <doc type>:<name> · <first>-<last> · loaded by CLAUDE.md`, with no
 /// section and never a moved mark.
 String _indexLine(BundleEntry entry, {required bool withSections}) {
   if (entry.featurePattern case final id?) {
@@ -820,14 +821,14 @@ String _indexLine(BundleEntry entry, {required bool withSections}) {
   }
   if (entry.loaded) {
     final stubFields = [
-      nameWithType(entry.doc),
+      entry.name,
       '${entry.first}-${entry.last}',
       'loaded by $stubLoadedBy',
     ];
     return '- ${stubFields.join(' · ')}\n';
   }
   final fields = [
-    nameWithType(entry.doc),
+    entry.name,
     '${entry.first}-${entry.last}',
     if (entry.summary) 'summary',
     ?_kindMark(entry),

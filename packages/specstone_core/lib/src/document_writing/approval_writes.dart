@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_splice.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/document_writing/approval.dart';
 import 'package:specstone_core/src/document_writing/approved_copy_store.dart';
 import 'package:specstone_core/src/document_writing/audited_copy_store.dart';
@@ -80,18 +81,26 @@ String? docHashOf(List<int>? bytes) =>
 /// Returns the whole-doc `base` hash of [bytes].
 String bytesHashOf(List<int> bytes) => baseHashOf(toLf(utf8.decode(bytes)));
 
-/// Returns the `<doc type>:<name>` of the typed [doc].
-String addressOf(IndexedDoc doc) => '${doc.docTypeId}:${doc.name}';
-
 /// Returns the refusal for [changed], drafts whose file changed or is gone
 /// since their hash was taken.
-WriteFault changedSinceHashed(List<IndexedDoc> changed) => WriteFault(
+///
+/// The refusal runs `get` for each of [readable], the drafts whose file is
+/// still there, so the new hash shows.
+WriteFault changedSinceHashed(
+  DocIndex index,
+  List<IndexedDoc> changed, {
+  List<IndexedDoc> readable = const [],
+}) => WriteFault(
   WriteFaultCode.baseMismatch,
-  'changed since their hash was taken: ${changed.map(addressOf).join(', ')}; '
-  'read each again and approve it with its new hash',
+  'changed since their hash was taken: '
+  '${changed.map(index.addressOf).join(', ')}; approve each with its new hash',
   file: changed.first.docPath,
   key: 'doc',
   relatedFiles: [for (final doc in changed.skip(1)) doc.docPath],
+  run: [
+    for (final doc in readable)
+      specstoneCommand(['get', index.addressOf(doc), '--json']),
+  ],
 );
 
 /// One draft an approval writes: the doc and its bytes as read under the lock.

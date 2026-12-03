@@ -158,7 +158,7 @@ String renderApprovalView(
     ..writeln()
     ..writeln(_row('field', 'value'))
     ..writeln('|---------|-------|')
-    ..writeln(_row('doc', '${_codeSpan(draft.name)} (${draft.docType})'));
+    ..writeln(_row('doc', _codeSpan(draft.address)));
   if (draft.heldStatusByTarget case final byTarget when byTarget.isNotEmpty) {
     out.writeln(_row('status', _codeSpan(_statusSpan(byTarget))));
   } else if (draft.status case final status?) {

@@ -122,7 +122,7 @@ bool _isRecord(IndexedDoc doc) => isRecordsDocPath(doc.docPath);
 
 /// Returns [doc]'s line with each code target's status [index] computes.
 String _docLine(DocIndex index, IndexedDoc doc, String? codeTarget) =>
-    docLineWithStatus(doc, statusPartOf(index, doc, codeTarget));
+    docLineWithStatus(index, doc, statusPartOf(index, doc, codeTarget));
 
 /// Returns the docs every target of [targets] resolves to, each doc once.
 ///
@@ -137,7 +137,13 @@ List<IndexedDoc> _resolveAll(
   final faults = <SpecstoneFault>[];
   for (final target in targets) {
     try {
-      resolved.addAll(index.resolve(target, codeTarget: codeTarget));
+      resolved.addAll(
+        index.resolve(
+          target,
+          codeTarget: codeTarget,
+          suffix: SuffixUse.wholeDoc,
+        ),
+      );
     } on IndexFault catch (fault) {
       faults.add(fault);
     } on TemplateFault catch (fault) {

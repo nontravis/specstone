@@ -102,9 +102,9 @@ final Matcher _refusesAsNoWorkTree = throwsA(
         (f) => f.message,
         'message',
         'the project is not in a git work tree with a first commit; put the '
-            'project under git, git init and a first commit, then run the '
-            'command again',
-      ),
+            'project under git, git init and a first commit',
+      )
+      .having((f) => f.rerun, 'rerun', isTrue),
 );
 
 void main() {

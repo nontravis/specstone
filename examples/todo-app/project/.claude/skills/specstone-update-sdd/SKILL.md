@@ -55,7 +55,7 @@ specstone get <type>:<name>#<section key>
 specstone get <type>:<name> --json
 ```
 
-- **A section:** the first prints its text, with the base hash on the naming line (`· base <hash>`). Key unknown? The
+- **A section:** the first prints its text, with the base hash on the naming line's name (`@<hash>`). Key unknown? The
   second lists each section key under `docs[0].bases.sections`.
 - **A field:** the second; the base is `docs[0].bases.fields.<id>`.
 
@@ -72,8 +72,8 @@ exit: report the CLI's error and stop.
 Pipe the new body (no `## ` heading line) or the new YAML value to the matching call:
 
 ```
-specstone set <type>:<name>#<section key> --base <hash>
-specstone set <type>:<name> --field <id> --base <hash>
+specstone set <type>:<name>#<section key>@<hash>
+specstone set <type>:<name>@<hash> --field <id>
 ```
 
 - **0:** the write marked the doc `draft: true`. Leave that flag.

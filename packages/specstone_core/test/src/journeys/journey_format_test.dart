@@ -26,7 +26,7 @@ const _story = 'login/email_login';
 const _journeyKey = 'docs/prds/journeys/sign_in/JOURNEY.md';
 
 String _step(String number, String heading, String scenario, {String? after}) =>
-    '### $number. $heading\nstep: $_story $scenario\n'
+    '### $number. $heading\nstep: $_story#$scenario\n'
     '${after == null ? '' : 'after: $after\n'}';
 
 String _journey(List<String> steps, {String frontMatter = ''}) =>
@@ -97,8 +97,8 @@ void main() {
     _format(root);
 
     final text = _read(root);
-    expect(text, contains('step: [$_story S1]('));
-    expect(text, contains('step: [$_story S2]('));
+    expect(text, contains('step: [$_story#S1]('));
+    expect(text, contains('step: [$_story#S2]('));
     final findings = (await checkOf(
       root,
       docPath: 'prds/journeys/sign_in/JOURNEY.md',
@@ -204,11 +204,11 @@ void main() {
     _format(root);
     final file = File.fromUri(root.uri.resolve(_journeyKey));
     final text = _read(root);
-    final second = text.lastIndexOf('step: [$_story S1](');
+    final second = text.lastIndexOf('step: [$_story#S1](');
     final edited = text.replaceRange(
       second,
       text.indexOf('\n', second),
-      'step: $_story S9',
+      'step: $_story#S9',
     );
     file.writeAsStringSync(edited);
     expect(_count(edited, generatedOpenMarker(scenarioCopyKind)), 2);
@@ -255,7 +255,7 @@ void main() {
     final root = await _project(
       _journey([
         _step('1', 'Open', 'S1'),
-        '### 2. Two\n\n$pair\n\nstep: $_story S1\n',
+        '### 2. Two\n\n$pair\n\nstep: $_story#S1\n',
       ]),
     );
 
@@ -276,7 +276,7 @@ void main() {
         '- a note line\n  with a wrapped line and a `code span`\n';
     final root = await _project(
       _journey([
-        '### 1. Open\nstep: $_story S1\n\n$prose',
+        '### 1. Open\nstep: $_story#S1\n\n$prose',
         _step('2', 'Type', 'S1'),
       ]),
     );

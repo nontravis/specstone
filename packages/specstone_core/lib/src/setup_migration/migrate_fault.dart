@@ -40,8 +40,9 @@ final class MigrateUsageError implements Exception {
 /// The one fault `specstone migrate` and `specstone setup` raise for a refused
 /// run.
 ///
-/// [message] is plain text with no location prefix.
-final class MigrateFault implements SpecstoneFault {
+/// [message] is plain text with no location prefix; the commands it asks the
+/// reader to run ride in [run] and [rerun], never in the message.
+final class MigrateFault implements SpecstoneFault, RunsCommands {
   new(
     this.code,
     this.message, {
@@ -50,6 +51,8 @@ final class MigrateFault implements SpecstoneFault {
     this.key,
     this.relatedFiles = const [],
     this.more = const [],
+    this.run = const [],
+    this.rerun = false,
   });
 
   /// The catalog code of this fault.
@@ -72,6 +75,29 @@ final class MigrateFault implements SpecstoneFault {
 
   /// The further entries of the same fault, such as every dangling override.
   final List<MigrateFault> more;
+
+  /// The commands the reader runs after the fix, none by default.
+  @override
+  final List<String> run;
+
+  /// Whether the reader runs the refused command again once the fix is done.
+  @override
+  final bool rerun;
+
+  /// Returns this fault with [message] and [more] replaced when given, every
+  /// other field kept.
+  MigrateFault copyWith({String? message, List<MigrateFault>? more}) =>
+      MigrateFault(
+        code,
+        message ?? this.message,
+        file: file,
+        line: line,
+        key: key,
+        relatedFiles: relatedFiles,
+        more: more ?? this.more,
+        run: run,
+        rerun: rerun,
+      );
 
   @override
   int get exitStatus => code.exitStatus;

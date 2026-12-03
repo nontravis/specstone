@@ -6,8 +6,10 @@ import 'package:specstone_core/src/doc_model/models/code_span.dart';
 import 'package:specstone_core/src/doc_model/models/id_read.dart';
 import 'package:specstone_core/src/doc_model/models/section_item.dart';
 import 'package:specstone_core/src/doc_model/reference_grammar.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/doc_model/task_ref.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
+import 'package:specstone_core/src/index_query/get_docs.dart' show basesOf;
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/templates/models/merged_field.dart'
     show FieldType;
@@ -83,7 +85,9 @@ Iterable<Finding> checkLeftoverTaskRefs(
   if (feature == null) return;
   final entries = taskRefEntriesOf(context, doc).toList();
   if (entries.isEmpty || !_isDone(context.index, doc, feature)) return;
-  final target = doc.target == null ? '' : ' --target ${doc.target}';
+  final target = doc.target;
+  final address = context.index.addressOf(doc);
+  final fieldBases = _fieldBasesOf(context, doc);
   for (final TaskRefEntry(:field, :ref, :line) in entries) {
     yield context.finding(
       doc,
@@ -91,14 +95,27 @@ Iterable<Finding> checkLeftoverTaskRefs(
       line: line,
       message:
           'task ${ref.task} is left on the done feature ${feature.name}; '
-          'drop the entry with specstone set ${doc.docTypeId}:${doc.name} '
-          '--field $field$target --base <bases.fields.$field of get '
-          '--json$target>, '
-          'the list less the entry on stdin',
+          'the command takes the list less the entry on stdin',
       keys: {'task': ref.task, 'item': ref.item ?? '', 'feature': feature.name},
+      run: [
+        specstoneCommand([
+          'set',
+          '$address@${fieldBases[field]}',
+          '--field',
+          field,
+          if (target != null) ...['--target', target],
+        ]),
+      ],
     );
   }
 }
+
+// The base of each field, as `get --json` gives it under `bases.fields`.
+Map<String, String> _fieldBasesOf(CheckContext context, IndexedDoc doc) =>
+    switch (basesOf(context.contentOf(doc), context.typeOf(doc))['fields']) {
+      final Map<String, String> fields => fields,
+      _ => const {},
+    };
 
 /// Returns the feature [doc] nests under when its doc type has the `feature`
 /// type as parent, else null.

@@ -32,7 +32,8 @@ final _layoutPaths = Expando<Set<String>>();
 ///
 /// Each stored cite candidate resolves against the index as the check runs,
 /// so no doc text is read. One that names no doc is plain text, and a
-/// Concerns `see` target or a singular type's layout path is no cite.
+/// Concerns `see` target, an api FR trace cell, or a singular type's layout
+/// path is no cite.
 Iterable<Finding> checkOldCites(CheckContext context, IndexedDoc doc) sync* {
   final candidates = context.contentOf(doc).lineFacts.citeCandidates;
   if (candidates.isEmpty) return;
@@ -46,11 +47,14 @@ Iterable<Finding> checkOldCites(CheckContext context, IndexedDoc doc) sync* {
   );
   final seeTargets = seeTargetsIn(context.contentOf(doc), context.typeOf(doc));
   final skips = skipLinesOf(context, doc);
+  final frCells = _frCellsOf(context, doc);
   for (final candidate in candidates) {
     if (isSeeTargetCite(seeTargets[candidate.line], candidate)) continue;
+    if (frCells[candidate.line] == candidate.written) continue;
     if (isSkipSpan(skips, candidate.line, candidate.written)) continue;
     if (isSingularLayoutPath(candidate.written, layoutPaths)) continue;
     final report = _reportOf(
+      context,
       resolveCite(tree, doc.docPath, candidate),
       doc,
       candidate,
@@ -66,6 +70,15 @@ Iterable<Finding> checkOldCites(CheckContext context, IndexedDoc doc) sync* {
   }
 }
 
+/// Returns the FR cell of each FR trace row of [doc], by file line.
+///
+/// The cell names an FR by its path below the api's feature, which the
+/// `fr_trace_unresolved` rule reads, so it is no cite even where `get` reads
+/// the same text as a name suffix.
+Map<int, String> _frCellsOf(CheckContext context, IndexedDoc doc) => {
+  for (final row in context.frTraceRowsOf(doc)) row.line: row.cell,
+};
+
 /// The message of a `cite_unlinked` finding and the keys beyond its value.
 final class _CiteReport {
   const new(this.message, [this.keys = const {}]);
@@ -77,6 +90,7 @@ final class _CiteReport {
 /// Returns the report of [resolved], the cite [candidate] of [doc], or null
 /// when it names no doc.
 _CiteReport? _reportOf(
+  CheckContext context,
   CiteResolution resolved,
   IndexedDoc doc,
   CiteCandidate candidate,
@@ -85,6 +99,7 @@ _CiteReport? _reportOf(
   return switch (resolved) {
     CiteNoDoc() => null,
     final CiteLink link => _linkReport(
+      context,
       cite,
       link,
       citeLinkMarkdown(doc.docPath, link),
@@ -94,6 +109,7 @@ _CiteReport? _reportOf(
       'the one it means, $_linkForm',
     ),
     CiteMissingPart(:final docPath) => _missingPartReport(
+      context,
       cite,
       docPath,
       candidate,
@@ -101,27 +117,34 @@ _CiteReport? _reportOf(
   };
 }
 
-_CiteReport _linkReport(String cite, CiteLink link, List<String> links) {
+_CiteReport _linkReport(
+  CheckContext context,
+  String cite,
+  CiteLink link,
+  List<String> links,
+) {
   final fix = links.join(', ');
   final message = links.length == 1
       ? '$cite; write it as $fix'
       : '$cite; write each item as its link: $fix';
   return _CiteReport(message, {
+    'doc': context.addressOfDocPath(link.docPath),
     'targetPath': projectPathOfDocPath(link.docPath),
     'fix': fix,
   });
 }
 
 _CiteReport _missingPartReport(
+  CheckContext context,
   String cite,
   String docPath,
   CiteCandidate candidate,
 ) {
-  final path = projectPathOfDocPath(docPath);
+  final target = context.addressOfDocPath(docPath);
   return _CiteReport(
-    '$cite, and $path lacks ${_partOf(candidate)}; write a link to '
+    '$cite, and $target lacks ${_partOf(candidate)}; write a link to '
     'the part it means, $_linkForm',
-    {'targetPath': path},
+    {'doc': target, 'targetPath': projectPathOfDocPath(docPath)},
   );
 }
 

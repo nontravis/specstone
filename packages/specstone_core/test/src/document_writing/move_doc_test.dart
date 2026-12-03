@@ -332,7 +332,7 @@ void main() {
     expect(
       warnings,
       contains(
-        '$persona: the markdown parser failed; its links are not indexed',
+        'persona:buyer: the markdown parser failed; its links are not indexed',
       ),
     );
     expect(readDoc(root, persona), broken);
@@ -1234,16 +1234,21 @@ void main() {
         docFile(root, docPath).writeAsStringSync(text, mode: FileMode.append);
 
     test('argv story move runs as a one-line plan', () async {
-      final plan = planOfArgv([cartAddAddress], under: 'shop/pay', top: false);
+      final root = await writeNestedProject();
+      final (plan, top) = writeIn(
+        root,
+        (s) => (
+          planOfArgv(s.index, [cartAddAddress], under: 'shop/pay', top: false),
+          planOfArgv(s.index, ['feature:shop/cart'], under: null, top: true),
+        ),
+      );
       expect(plan.lines, hasLength(1));
       final line = plan.lines.single as MoveLine;
       expect(line.lineNumber, 1);
       expect(line.unit.typeId, 'user_story');
       expect(line.unit.body, 'shop/cart/add_item');
       expect(line.destination?.body, 'shop/pay');
-      final top = planOfArgv(['feature:shop/cart'], under: null, top: true);
       expect((top.lines.single as MoveLine).destination, isNull);
-      final root = await writeNestedProject();
       final answer = writeIn(
         root,
         (s) => answerPlanMove(s, plan, dryRun: false, generators: noGenerators),
@@ -1255,24 +1260,52 @@ void main() {
       expect(hasDoc(root, '$movedFolder/USER_STORY.md'), isTrue);
     });
 
-    test('argv --under with a # suffix is refused before a plan is built', () {
-      expect(
-        () => planOfArgv(
+    test('argv --under naming a doc path that holds # is read whole', () async {
+      final root = await writeNestedProject();
+      File('${root.path}/docs/notes/c#_tips.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('# Note\n');
+      final plan = writeIn(
+        root,
+        (s) => planOfArgv(
+          s.index,
           [cartAddAddress],
-          under: 'feature:shop/pay#x',
+          under: 'notes/c#_tips.md',
           top: false,
         ),
-        throwsA(
-          isA<IndexFault>()
-              .having((f) => f.code, 'code', IndexFaultCode.argumentInvalid)
-              .having(
-                (f) => f.message,
-                'message',
-                'feature:shop/pay#x: this command takes no #<section key> or @<hash>',
-              ),
-        ),
       );
+      final destination = (plan.lines.single as MoveLine).destination;
+      expect(destination?.body, 'notes/c#_tips.md');
+      expect(destination?.sectionKey, isNull);
     });
+
+    test(
+      'argv --under with a # suffix is refused before a plan is built',
+      () async {
+        final root = await writeNestedProject();
+        expect(
+          () => writeIn(
+            root,
+            (s) => planOfArgv(
+              s.index,
+              [cartAddAddress],
+              under: 'feature:shop/pay#x',
+              top: false,
+            ),
+          ),
+          throwsA(
+            isA<IndexFault>()
+                .having((f) => f.code, 'code', IndexFaultCode.argumentInvalid)
+                .having(
+                  (f) => f.message,
+                  'message',
+                  'feature:shop/pay#x: this command takes no #<section key> or @<hash>',
+                )
+                .having((f) => f.refusedSuffix, 'refusedSuffix', '#x'),
+          ),
+        );
+      },
+    );
 
     test('a story moves to the last place of another feature with its FR, and the old siblings keep their numbers', () async {
       final root = await writeNestedProject();
@@ -1313,7 +1346,7 @@ void main() {
         extra: {
           'docs/$journeyPath':
               '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n'
-              '### 1. Add\nstep: shop/cart/add_item S1\n',
+              '### 1. Add\nstep: shop/cart/add_item#S1\n',
           'docs/$notesPath':
               '# Ideas\n\nSee `../$addItemFolder/USER_STORY.md` first.\n',
         },
@@ -1330,7 +1363,7 @@ void main() {
       expect(api, isNot(contains('cart/add_item')));
       expect(
         readDoc(root, journeyPath),
-        contains('step: shop/pay/add_item S1\n'),
+        contains('step: shop/pay/add_item#S1\n'),
       );
       expect(
         readDoc(root, projectDoc),
@@ -1538,7 +1571,7 @@ void main() {
                 .having(
                   (f) => f.message,
                   'message',
-                  'shop (feature) holds sub-features, so it takes no story',
+                  'feature:shop holds sub-features, so it takes no story',
                 ),
           ),
         );
@@ -1834,8 +1867,8 @@ void main() {
         extra: {
           'docs/$journeyPath':
               '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n'
-              '### 1. Add\nstep: shop/cart/add_item S1\n'
-              '### 2. Drop\nstep: shop/cart/drop_item S1\n',
+              '### 1. Add\nstep: shop/cart/add_item#S1\n'
+              '### 2. Drop\nstep: shop/cart/drop_item#S1\n',
         },
       );
       expect(
@@ -1966,6 +1999,28 @@ void main() {
           expect(hasDoc(root, checkStockFile), isTrue);
         },
       );
+
+      test('an --under typed with another doc type never offers that doc back '
+          'as a close doc', () async {
+        final root = await frProject();
+        expect(
+          () => move(root, checkStock, 'feature:shop/pay'),
+          throwsA(
+            isA<IndexFault>()
+                .having((f) => f.code, 'code', IndexFaultCode.docNotFound)
+                .having(
+                  (f) => f.misses.single.closeAddresses,
+                  'closeAddresses',
+                  isNot(contains('feature:shop/pay')),
+                )
+                .having(
+                  (f) => f.misses.single.fallback,
+                  'fallback',
+                  'specstone list user_story',
+                ),
+          ),
+        );
+      });
 
       test(
         'an --under naming two stories is argument_invalid listing both',
@@ -2617,8 +2672,8 @@ void main() {
           extra: {
             'docs/$journeyPath':
                 '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n'
-                '### 1. Add\nstep: shop/cart/drop_item S1\n'
-                '### 2. Drop\nstep: shop/cart/add_item S1\n',
+                '### 1. Add\nstep: shop/cart/drop_item#S1\n'
+                '### 2. Drop\nstep: shop/cart/add_item#S1\n',
           },
         );
         final answer = moveAll(root, [dropItem, addItem], 'shop/pay');
@@ -2631,8 +2686,8 @@ void main() {
         expect(hasDoc(root, cartAdd), isFalse);
         expect(hasDoc(root, cartDrop), isFalse);
         final journey = readDoc(root, journeyPath);
-        expect(journey, contains('step: shop/pay/drop_item S1'));
-        expect(journey, contains('step: shop/pay/add_item S1'));
+        expect(journey, contains('step: shop/pay/drop_item#S1'));
+        expect(journey, contains('step: shop/pay/add_item#S1'));
         final rewritten = answer.json['rewritten']! as List<Object?>;
         expect(rewritten.where((p) => p == journeyPath), hasLength(1));
         expect(spots(await checkOf(root), FindingKind.linkUnresolved), isEmpty);
@@ -3914,7 +3969,7 @@ void main() {
           session.index,
           type,
           ListFilters(codeTarget: target),
-        ).text.split('\n').firstWhere((l) => l.startsWith('$name ($type)'));
+        ).text.split('\n').firstWhere((l) => l.startsWith('$type:$name'));
         return line.split(' · ')[1];
       } finally {
         session.close();

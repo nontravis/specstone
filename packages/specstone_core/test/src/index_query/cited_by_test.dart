@@ -8,6 +8,7 @@ import 'package:specstone_core/src/index_query/bundle_render.dart';
 import 'package:specstone_core/src/index_query/bundle_trim.dart';
 import 'package:specstone_core/src/index_query/cited_by.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
+import 'package:specstone_core/src/index_query/get_docs.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart' show leadKey;
 import 'package:specstone_core/src/index_query/item_links.dart'
     show citedSectionsOf;
@@ -19,8 +20,10 @@ import 'package:specstone_core/src/index_query/models/indexed_link.dart';
 import 'package:specstone_core/src/index_query/models/line_range.dart';
 import 'package:test/test.dart';
 
+import '../../helpers/check_fixture.dart';
 import '../../helpers/index_fixture.dart';
 import '../../helpers/shipped_pins.dart';
+import '../../helpers/target_fixture.dart';
 
 const _fr =
     'docs/prds/features/f01_login/us01_email_login/fr01_validate_credentials.md';
@@ -70,7 +73,16 @@ List<CitedBy> _ofDoc(CitedByIndex cited, String docPath) =>
     const [];
 
 void main() {
-  test('a cited-by line names the citer, its item, and its section, with no link text', () async {
+  test(
+    'a printed part is the item ID, S<N> for a scenario, else the section key',
+    () {
+      expect(printedPartOf('E01', 'edge_cases'), 'E01');
+      expect(printedPartOf('Scenario 2', 'acceptance_criteria'), 'S2');
+      expect(printedPartOf(null, 'edge_cases'), 'edge_cases');
+    },
+  );
+
+  test('a cited-by line names its citer as <type>:<name>#<item ID>', () async {
     const line = '1. E01 — A wrong password → refused, by $_inv14.';
     final cited = _citedBy(await _index('Check it.', edge: line));
     expect(_of(cited, _domain, 'INV-14'), [
@@ -78,15 +90,69 @@ void main() {
         docPath: _frPath,
         name: _frName,
         docType: 'fr',
+        address: 'fr:$_frName',
         byItem: 'E01',
         bySection: 'edge_cases',
       ),
     ]);
     expect(
       citedByLineOf(_of(cited, _domain, 'INV-14').single),
-      '  · cited by $_frName (fr) E01 #edge_cases',
+      '  · cited by fr:$_frName#E01',
     );
   });
+
+  test('a citer inside a scenario prints #S<N>, which get reads back', () async {
+    const story =
+        '---\ngoals:\n  - PG-01\n---\n\n# Agent signs in\n\n## Use Case\nSign in.\n\n'
+        '## Acceptance Criteria\n\n### Scenario 1 — [happy] Sign in\n- **Given** an account\n\n'
+        '### Scenario 2 — [failure] Wrong password\n- **Given** an account locked by $_inv14\n';
+    final index = await _index(
+      'Check it.',
+      extra: {'docs/prds/features/f01_login/us02_sign_in/USER_STORY.md': story},
+    );
+    final by = _of(_citedBy(index), _domain, 'INV-14').single;
+    final printed = citedByLineOf(by).substring('  · cited by '.length);
+    expect(printed, endsWith('#S2'));
+    expect(
+      answerGet(index, [printed]).text,
+      contains('### Scenario 2 — [failure] Wrong password'),
+    );
+  });
+
+  test(
+    'a cited-by line for a twin doc names its DocPath, as addressOf does',
+    () async {
+      const link = '\nSee [the API](../../f01_login/API.md).\n';
+      final twin = checkProjectFiles()['docs/$loginArchitecture']! + link;
+      final session = openSession(
+        await writeTwinProject(
+          extra: {
+            'docs/$flutterArchitecture': twin,
+            'docs/$jasprArchitecture': twin,
+          },
+        ),
+      );
+      addTearDown(session.close);
+      final index = session.index;
+      final cited = _citedBy(index);
+      final twins = [
+        index.at(flutterArchitecture)!,
+        index.at(jasprArchitecture)!,
+      ];
+      final lines = {
+        for (final by in _ofDoc(cited, 'specs/f01_login/API.md'))
+          citedByLineOf(by),
+      };
+      expect(index.addressOf(twins.first), flutterArchitecture);
+      expect(lines, hasLength(2));
+      for (final doc in twins) {
+        expect(
+          lines.where((l) => l.startsWith('  · cited by ${doc.docPath}#')),
+          hasLength(1),
+        );
+      }
+    },
+  );
 
   test('a link on a line that belongs to no item reads no item', () async {
     const line = 'The system shall lock, by $_inv13.';
@@ -96,13 +162,19 @@ void main() {
         docPath: _frPath,
         name: _frName,
         docType: 'fr',
+        address: 'fr:$_frName',
         byItem: null,
         bySection: 'statement',
       ),
     ]);
+  });
+
+  test('a citer with no item ID names its section in the # part', () async {
+    const line = 'The system shall lock, by $_inv13.';
+    final cited = _citedBy(await _index(line));
     expect(
       citedByLineOf(_of(cited, _domain, 'INV-13').single),
-      '  · cited by $_frName (fr) — #statement',
+      '  · cited by fr:$_frName#statement',
     );
   });
 
@@ -155,6 +227,7 @@ void main() {
         docPath: guide.docPath,
         name: guide.name,
         docType: 'charter',
+        address: 'charter:guide',
         byItem: null,
         bySection: 'purpose',
       ),
@@ -185,6 +258,7 @@ void main() {
           docPath: guide.docPath,
           name: guide.name,
           docType: 'charter',
+          address: 'charter:guide',
           byItem: null,
           bySection: 'purpose',
         ),
@@ -257,14 +331,14 @@ void main() {
         targets: [_frName],
       );
 
-      const head = '==> glossary (glossary) · prds/GLOSSARY.md <==\n';
+      const head = '==> glossary:glossary · prds/GLOSSARY.md <==\n';
       final afterHead = a.text.split(head).last;
       expect(a.text, contains(head));
       expect(
         afterHead.substring(0, afterHead.indexOf('==> ')),
         isNot(contains('cited by')),
       );
-      expect(a.text, contains('  · cited by guide (charter) — #purpose'));
+      expect(a.text, contains('  · cited by charter:guide#purpose'));
     });
   });
 
@@ -382,6 +456,7 @@ void main() {
           docPath: 'a.md',
           name: 'a',
           docType: 'fr',
+          address: 'fr:a',
           byItem: null,
           bySection: 'statement',
         ),
@@ -397,16 +472,14 @@ void main() {
           docPath: 'b.md',
           name: 'b',
           docType: 'fr',
+          address: 'fr:b',
           byItem: 'E01',
           bySection: 'edge_cases',
         ),
       ],
     );
     expect(citedLinesAfter(null, [inner, outer]), {
-      7: [
-        '  · cited by b (fr) E01 #edge_cases',
-        '  · cited by a (fr) — #statement',
-      ],
+      7: ['  · cited by fr:b#E01', '  · cited by fr:a#statement'],
     });
   });
 
@@ -445,7 +518,7 @@ void main() {
       'Check it.',
       extra: {
         'docs/prds/features/f01_login/us02_reset_password/fr02_trace.md': '---\nverify_method: test\ntraced_from:\n  - S1\n  - email_login#S2\n---\n\n# Trace\n\n## Statement\nThe system shall trace.\n',
-        'docs/prds/journeys/sign_in/JOURNEY.md': '---\npersona:\n  - buyer\n---\n\n# Sign in\n\n## Steps\n### 1. Enter\nstep: login/email_login S1\n',
+        'docs/prds/journeys/sign_in/JOURNEY.md': '---\npersona:\n  - buyer\n---\n\n# Sign in\n\n## Steps\n### 1. Enter\nstep: login/email_login#S1\n',
         'docs/specs/topics/guide.md':
             '# Guide\n\n## Purpose\nSee [the story]($toStory) and [the buyer]($toPersona).\n',
       },
@@ -557,10 +630,10 @@ void main() {
       expect(
         text,
         contains(
-          '## Edge cases {#edge_cases}\n  · cited by guide (charter) — #purpose\n',
+          '## Edge cases {#edge_cases}\n  · cited by charter:guide#purpose\n',
         ),
       );
-      expect('cited by guide'.allMatches(text), hasLength(1));
+      expect('cited by charter:guide'.allMatches(text), hasLength(1));
     });
 
     test('a whole-doc link into an appended summary doc prints no line', () async {
@@ -571,7 +644,7 @@ void main() {
       expect(
         text,
         contains(
-          '==> signup/create_account (user_story) · prds/features/f02_signup/us01_create_account/USER_STORY.md · summary · cited <==\n'
+          '==> user_story:signup/create_account · prds/features/f02_signup/us01_create_account/USER_STORY.md · summary · cited <==\n'
           '# Agent creates an account',
         ),
       );
@@ -585,7 +658,7 @@ void main() {
       expect(
         text,
         contains(
-          '==> signup (rulebook) · specs/f02_signup/DOMAIN.md · cited <==\n'
+          '==> rulebook:signup · specs/f02_signup/DOMAIN.md · cited <==\n'
           '# Sign-up domain',
         ),
       );
@@ -610,8 +683,8 @@ void main() {
         expect(
           text,
           contains(
-            '==> $_frName (fr) · prds/features/f01_login/us01_email_login/fr01_validate_credentials.md <==\n'
-            '  · cited by guide (charter) — #purpose\n'
+            '==> fr:$_frName · prds/features/f01_login/us01_email_login/fr01_validate_credentials.md <==\n'
+            '  · cited by charter:guide#purpose\n'
             '---\nverify_method: test',
           ),
           reason: reason,
@@ -715,6 +788,7 @@ void main() {
           docPath: 'specs/topics/guide.md',
           name: 'guide',
           docType: 'charter',
+          address: 'charter:guide',
           byItem: null,
           bySection: 'purpose',
         ),
@@ -783,8 +857,8 @@ void main() {
 
   group('a split design bundle', () {
     const edge = '1. E01 — A wrong password → refused.';
-    const citedLine = '  · cited by guide (charter) — #purpose';
-    const frHead = '==> $_frName (fr) · $_frPath#edge_cases · item E01';
+    const citedLine = '  · cited by charter:guide#purpose';
+    const frHead = '==> fr:$_frName · $_frPath#edge_cases · item E01';
     const guide =
         '# Guide\n\n## Purpose\nSee [E01](../../prds/features/f01_login/us01_email_login/fr01_validate_credentials.md#edge-cases).\n';
 
@@ -813,7 +887,7 @@ void main() {
     test('lists each cited-by part in the refs list', () async {
       final a = await splitDesign();
 
-      expect(a.refs!.text, contains('- $_frName (fr) · cited by [E01]\n'));
+      expect(a.refs!.text, contains('- fr:$_frName · cited by [E01]\n'));
     });
     test('marks each cited-by part as one in its entry', () async {
       final a = await splitDesign();
@@ -859,7 +933,7 @@ void main() {
         targets: [_frName],
         split: true,
       );
-      const place = '==> $_frName (fr) · $_frPath#edge_cases';
+      const place = '==> fr:$_frName · $_frPath#edge_cases';
 
       expect(a.refs!.text, contains('$place · block case · cited by <=='));
       expect(a.refs!.text, contains('$place · item E01 · cited by <=='));
@@ -881,6 +955,7 @@ void main() {
           docPath: 'specs/topics/guide.md',
           name: 'guide',
           docType: 'charter',
+          address: 'charter:guide',
           byItem: null,
           bySection: 'purpose',
         ),
@@ -891,7 +966,7 @@ void main() {
 
     expect(citedLinesAfter(parts, [item]), isEmpty);
     expect(citedLinesAfter(inline, [item]), {
-      3: ['  · cited by guide (charter) — #purpose'],
+      3: ['  · cited by charter:guide#purpose'],
     });
   });
 

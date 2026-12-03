@@ -1,13 +1,13 @@
 Your batch's findings are in the `check:` file, else in your gate's file.
 As `specstone-sdd-engineer`, ask the Owner nothing: each Owner step goes in your report.
 
-Other findings under `specs/` and a PRD doc leftover whose every `to` type lies outside
+Other findings on docs under `specs/` and a PRD doc leftover whose every `to` type lies outside
 `prd-core` go to `specstone-bootstrap-spec`. Follow
 `specstone-expert-sdd` for every write; before the first, run `specstone guide <type> …` once, naming every type you
 write; a later type gets its call before its first write.
 
-**Code target** (two or more `targets:`): each `new`, `get`, and `set` of a per-target
-doc carries `--target <name>`, the finding DocPath's code target, else the first listed.
+**Code target** (two or more `targets:`): a per-target doc's `new`, `get`, and `set` carry `--target <name>`: the
+DocPath of `specstone get <name>` gives it, a missing doc's finding `run:` line too; a shared doc or an old file naming none, the first listed.
 
 ## 1. One finding at a time
 
@@ -42,7 +42,7 @@ whole section.
 
 Give each `implements:` entry of a `FEATURE.md` to the record entry of the story or FR whose behavior it codes,
 unless it holds it; drop an entry no one doc takes as a proposal named in step 5. Pipe that record's whole new list,
-as `- item` lines, to `specstone set <record address> --field implements --base <hash>`, per `../../specstone-expert-sdd/references/write.md`,
+as `- item` lines, to `specstone set <record address>@<hash> --field implements`, per `../../specstone-expert-sdd/references/write.md`,
 then drop the feature's `implements` key.
 
 ## 3. Merge an old file, or split a full one

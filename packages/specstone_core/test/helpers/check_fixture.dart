@@ -450,8 +450,9 @@ Future<CheckReport> checkOf(
   String? target,
   String? docPath,
   GeneratorRegistry<DocIndex>? generators,
+  Directory? workingDirectory,
 }) async {
-  final session = openSession(project);
+  final session = openSession(project, workingDirectory: workingDirectory);
   try {
     return await runCheck(
       session,

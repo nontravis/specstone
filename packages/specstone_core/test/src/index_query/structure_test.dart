@@ -80,20 +80,20 @@ void main() {
   test('the whole tree, tops in tree order, children two spaces deeper', () async {
     final lines = answerStructure(index).text.split('\n');
     expect(lines.take(4), [
-      'features (features) — Feature index · ${tokensOf('docs/prds/FEATURES.md')} tokens',
-      'gnfr (gnfr) — Global non-functional requirements · ${tokensOf('docs/prds/GNFR.md')} tokens',
-      'project (project) — Project context · ${tokensOf('docs/prds/PROJECT.md')} tokens',
-      'login (feature) — Login · planned · ${tokensOf('docs/prds/features/f01_login/FEATURE.md')} tokens',
+      'features:features — Feature index · ${tokensOf('docs/prds/FEATURES.md')} tokens',
+      'gnfr:gnfr — Global non-functional requirements · ${tokensOf('docs/prds/GNFR.md')} tokens',
+      'project:project — Project context · ${tokensOf('docs/prds/PROJECT.md')} tokens',
+      'feature:login — Login · planned · ${tokensOf('docs/prds/features/f01_login/FEATURE.md')} tokens',
     ]);
     expect(
       lines[4],
-      '  login/email_login (user_story) — Agent signs in with email · planned · draft · '
+      '  user_story:login/email_login — Agent signs in with email · planned · draft · '
       '${tokensOf('docs/prds/features/f01_login/us01_email_login/USER_STORY.md')} tokens',
     );
     expect(lines.sublist(5, 8).map((l) => l.trim().split(' ').first), [
-      'login/email_login/validate_credentials',
-      'login/email_login/login_latency',
-      'login/email_login/lock_after_failures',
+      'fr:login/email_login/validate_credentials',
+      'nf:login/email_login/login_latency',
+      'fr:login/email_login/lock_after_failures',
     ]);
   });
   test('untyped docs follow under their folder line', () async {
@@ -106,18 +106,27 @@ void main() {
       ),
     );
   });
+  test('a tree line names its doc as <type>:<name>', () async {
+    final lines = answerStructure(index, targets: ['login']).text.split('\n');
+    expect(lines.first, startsWith('feature:login — '));
+    expect(
+      lines.where((line) => line.startsWith('  user_story:login/email_login')),
+      hasLength(1),
+    );
+    expect(lines.where((line) => line.contains(' (feature)')), isEmpty);
+  });
   test('login prints the feature subtree once, spec docs inside it', () async {
     final lines = answerStructure(
       index,
       targets: ['login'],
     ).text.trim().split('\n');
     expect(lines, hasLength(10));
-    expect(lines.first, startsWith('login (feature)'));
+    expect(lines.first, startsWith('feature:login'));
   });
   test('a feature line shows the computed status', () async {
     expect(
       answerStructure(index, targets: ['signup']).text,
-      startsWith('signup (feature) — Sign up · implemented · '),
+      startsWith('feature:signup — Sign up · implemented · '),
     );
   });
   test('a target no doc carries is doc_not_found', () async {
@@ -195,24 +204,26 @@ void main() {
     expect(
       [
         for (final line in lines)
-          if (line.contains('(feature)') || line.contains('(user_story)'))
+          if (line.trimLeft().startsWith('feature:') ||
+              line.trimLeft().startsWith('user_story:'))
             line.split(' — ').first,
       ],
       [
-        'shop (feature)',
-        '  shop/cart (feature)',
-        '    shop/cart/add_item (user_story)',
-        '    shop/cart/drop_item (user_story)',
-        '  shop/pay (feature)',
-        '    shop/pay/card (user_story)',
-        '    shop/pay/refund (user_story)',
+        'feature:shop',
+        '  feature:shop/cart',
+        '    user_story:shop/cart/add_item',
+        '    user_story:shop/cart/drop_item',
+        '  feature:shop/pay',
+        '    user_story:shop/pay/card',
+        '    user_story:shop/pay/refund',
       ],
     );
   });
 
   group('several targets', () {
     List<String> namesOf(String text) => [
-      for (final line in text.trim().split('\n')) line.split(' (').first.trim(),
+      for (final line in text.trim().split('\n'))
+        line.split(' — ').first.trim().replaceFirst(RegExp(r'^\w+:'), ''),
     ];
 
     test('two stories of one feature as targets print one tree', () {
@@ -280,7 +291,10 @@ void main() {
         codeTarget: 'jaspr',
       );
 
-      expect(RegExp(r'\(architecture\)').allMatches(answer.text), hasLength(2));
+      expect(
+        RegExp(r'ARCHITECTURE\.md —').allMatches(answer.text),
+        hasLength(2),
+      );
     });
 
     test('--json with two targets matches the whole-tree shape and has no sections key', () {
@@ -307,7 +321,7 @@ void main() {
     test('a typed doc target prints each section and item with its characters', () async {
       expect(
         answerStructure(e09, targets: [_frTarget]).text,
-        'login/email_login/validate_credentials (fr) — Validate credentials · implemented · ${tokenSizeOf(_e09Fr)} tokens\n'
+        'fr:login/email_login/validate_credentials — Validate credentials · implemented · ${tokenSizeOf(_e09Fr)} tokens\n'
         '  statement · 166 chars\n'
         '    line 11 · 165 chars\n'
         '  edge_cases · 229 chars\n'
@@ -387,7 +401,7 @@ void main() {
       final index = await indexWith({...loginRecords, _frKey: _leadFr});
       expect(
         answerStructure(index, targets: [_frTarget]).text,
-        'login/email_login/validate_credentials (fr) — Validate credentials · implemented · ${tokenSizeOf(_leadFr)} tokens\n'
+        'fr:login/email_login/validate_credentials — Validate credentials · implemented · ${tokenSizeOf(_leadFr)} tokens\n'
         '  _lead · 681 chars\n'
         '    line 9 · 681 chars\n'
         '  statement · 166 chars\n'
@@ -570,12 +584,14 @@ void main() {
           targets: ['feature:login'],
         ).text.trim().split('\n');
 
-        expect(lines.first, startsWith('login (feature)'));
+        expect(lines.first, startsWith('feature:login'));
         expect(lines[1], matches(RegExp(r'^  problem · \d+ chars$')));
         expect(lines[2], matches(RegExp(r'^    line \d+ · \d+ chars$')));
-        expect(lines.where((l) => l.contains('(user_story)')), hasLength(2));
+        expect(lines.where((l) => l.startsWith('  user_story:')), hasLength(2));
         expect(
-          lines.where((l) => l.contains(' (') && l.contains(' tokens')),
+          lines.where(
+            (l) => RegExp(r'^\s*\w+:\S+ ').hasMatch(l) && l.contains(' tokens'),
+          ),
           hasLength(10),
         );
       },
@@ -810,16 +826,17 @@ void main() {
 
       expect(
         answerStructure(index, targets: ['feedback/toast']).text,
-        'feedback/toast (feature) — Toast · flutter: implemented, jaspr: '
+        'feature:feedback/toast — Toast · flutter: implemented, jaspr: '
         'planned · ${tokenSizeOf(featureText)} tokens\n'
-        '  feedback/toast/show (user_story) — Agent sees a toast · flutter: '
+        '  user_story:feedback/toast/show — Agent sees a toast · flutter: '
         'implemented, jaspr: planned · ${tokenSizeOf(showText)} tokens\n'
-        '  feedback/toast/swipe (user_story) — Agent swipes a toast away · '
+        '  user_story:feedback/toast/swipe — Agent swipes a toast away · '
         'flutter: implemented, jaspr: skipped · '
         '${tokenSizeOf(swipeText)} tokens\n'
-        '  feedback/toast (architecture) — Toast architecture · '
-        '${tokenSizeOf(archText)} tokens\n'
-        '  feedback/toast (architecture) — Toast architecture · '
+        '  specs/flutter/f02_feedback/f03_toast/ARCHITECTURE.md — Toast '
+        'architecture · ${tokenSizeOf(archText)} tokens\n'
+        '  specs/jaspr/f02_feedback/f03_toast/ARCHITECTURE.md — Toast '
+        'architecture · '
         '${tokenSizeOf(archText)} tokens\n',
       );
     });
@@ -840,7 +857,7 @@ void main() {
       expect(
         answerStructure(index, targets: ['feedback/toast']).text.split('\n'),
         contains(
-          '    feedback/toast/show/render (fr) — Render it · flutter: '
+          '    fr:feedback/toast/show/render — Render it · flutter: '
           'implemented, jaspr: skipped · ${tokenSizeOf(frText)} tokens',
         ),
       );
@@ -900,7 +917,7 @@ void main() {
         );
         expect(lines.first, contains(' · planned · '));
         expect(
-          lines.where((l) => l.contains('(user_story)')).last,
+          lines.where((l) => l.startsWith('  user_story:')).last,
           contains(' · skipped · '),
         );
       },
@@ -920,11 +937,11 @@ void main() {
             targets: ['feedback/toast'],
             codeTarget: 'flutter',
           ).text.split('\n').first,
-          startsWith('feedback/toast (feature) — Toast · implemented · '),
+          startsWith('feature:feedback/toast — Toast · implemented · '),
         );
         expect(
           answerStructure(plain, targets: ['login']).text.split('\n').first,
-          startsWith('login (feature) — Login · planned · '),
+          startsWith('feature:login — Login · planned · '),
         );
       },
     );
@@ -961,10 +978,10 @@ void main() {
       expect(index.targetNames, ['flutter']);
 
       final featureLine =
-          'feedback/toast (feature) — Toast · implemented · '
+          'feature:feedback/toast — Toast · implemented · '
           '${tokenSizeOf(featureText)} tokens';
       final storyLine =
-          '  feedback/toast/show (user_story) — Agent sees a toast · '
+          '  user_story:feedback/toast/show — Agent sees a toast · '
           'implemented · ${tokenSizeOf(showText)} tokens';
       expect(
         answerStructure(index, targets: ['feature:feedback/toast']).text,
@@ -1023,7 +1040,7 @@ void main() {
 
       expect(
         answerStructure(session.index, codeTarget: 'jaspr').text,
-        'feedback (feature) — Toast · planned · '
+        'feature:feedback — Toast · planned · '
         '${tokenSizeOf(featureText)} tokens\n',
       );
     });
@@ -1044,16 +1061,16 @@ void main() {
 
     List<String> withoutRecordLines(String text) => [
       for (final line in text.split('\n'))
-        if (!line.contains(' (implementation) ')) line,
+        if (!line.contains('implementation:')) line,
     ];
 
     test('the whole tree prints no record line and the statuses it printed with the records beside the feature', () {
       final text = answerStructure(underRoot).text;
 
-      expect(text, isNot(contains('(implementation)')));
+      expect(text, isNot(contains('implementation:')));
       expect(text.split('\n'), withoutRecordLines(answerStructure(index).text));
-      expect(text, contains('login (feature) — Login · planned · '));
-      expect(text, contains('signup (feature) — Sign up · implemented · '));
+      expect(text, contains('feature:login — Login · planned · '));
+      expect(text, contains('feature:signup — Sign up · implemented · '));
     });
 
     test(
@@ -1061,7 +1078,7 @@ void main() {
       () {
         final text = answerStructure(underRoot, targets: ['login']).text;
 
-        expect(text, isNot(contains('(implementation)')));
+        expect(text, isNot(contains('implementation:')));
         expect(
           text.split('\n'),
           withoutRecordLines(answerStructure(index, targets: ['login']).text),
@@ -1082,8 +1099,8 @@ void main() {
         targets: ['implementation:login', 'signup'],
       ).text;
 
-      expect(text, isNot(contains('(implementation)')));
-      expect(text, startsWith('signup (feature) — Sign up'));
+      expect(text, isNot(contains('implementation:')));
+      expect(text, startsWith('feature:signup — Sign up'));
     });
 
     test('the record target prints the record lines', () {
@@ -1094,7 +1111,7 @@ void main() {
 
       expect(
         answer.text.split('\n').first,
-        startsWith('login (implementation) — Login implementation · '),
+        startsWith('implementation:login — Login implementation · '),
       );
       expect(answer.json['docs'], hasLength(1));
     });

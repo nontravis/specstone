@@ -271,7 +271,8 @@ void main() {
     expect(
       err.toString(),
       '$signupFeature: doc: changed since their hash was taken: '
-      'feature:signup; read each again and approve it with its new hash\n',
+      'feature:signup; approve each with its new hash\n'
+      'run: specstone get feature:signup --json\n',
     );
     expect(file.readAsStringSync(), changed);
     expect(
@@ -690,6 +691,46 @@ void main() {
       expect(exported.exitCode, 0, reason: '${exported.stderr}');
       expect(exported.stdout, plain.stdout);
     }, skip: hasGit ? null : 'git is not available');
+
+    test(
+      'a git dir refusal under approve names approve as given in its run line',
+      () async {
+        final root = await writeWriteProject();
+        final realGit = (Process.runSync('which', ['git']).stdout as String)
+            .trim();
+        final stub = await writeTree({
+          'git': [
+            '#!/bin/sh',
+            r'case "$*" in',
+            "  *--version*) echo 'git version 2.37.0'; exit 0 ;;",
+            r'''  *--absolute-git-dir*) printf '/elsewhere/git-dir\n%s\n' "$PWD"; exit 0 ;;''',
+            'esac',
+            'exec "$realGit" "\$@"',
+            '',
+          ].join('\n'),
+        });
+        expect(
+          Process.runSync('chmod', ['755', '${stub.path}/git']).exitCode,
+          0,
+        );
+
+        final refused = await runSpecstone(
+          binary,
+          ['approve', 'feature:signup', '--auto', '--no-audit'],
+          workingDirectory: root.path,
+          environment: {'PATH': '${stub.path}:${Platform.environment['PATH']}'},
+        );
+
+        expect(refused.exitCode, 78, reason: '${refused.stderr}');
+        expect(
+          refused.stderr,
+          'the project is not in a git work tree with a first commit; put the '
+          'project under git, git init and a first commit\n'
+          'run: specstone approve feature:signup --auto --no-audit\n',
+        );
+      },
+      skip: Platform.isWindows ? 'the stub git is a POSIX shell script' : null,
+    );
   });
 
   group('with two code targets', () {
@@ -740,7 +781,7 @@ void main() {
         0,
         reason: err.toString(),
       );
-      expect(out.toString(), 'approved architecture:login\n');
+      expect(out.toString(), 'approved $flutterArchitecture\n');
       expect(
         readDoc(root, flutterArchitecture),
         isNot(contains('draft: true')),
@@ -819,7 +860,7 @@ void main() {
     const terminal = (stdin: true, stdout: true);
     const trustMessage =
         'lies outside the project; '
-        'run specstone trust at a terminal to allow it\n';
+        'the Owner allows it at a terminal\nrun: specstone trust\n';
 
     FakeConsole walkConsole({List<String?> answers = const []}) => FakeConsole(
       stdinIsTerminal: terminal.stdin,
@@ -896,7 +937,8 @@ void main() {
         expect(out.toString(), isEmpty);
         expect(
           err.toString(),
-          "approve runs only at an interactive terminal, or with --yes after the Owner's ok in the chat\n",
+          "approve runs only at an interactive terminal, or with --yes after the Owner's ok in the chat\n"
+          'run: specstone approve\n',
         );
         expect(treeBytes(docs), before);
       }
@@ -1126,7 +1168,7 @@ void main() {
             root,
             (session) => answerSet(
               session,
-              SetRequest.parse('feature:signup#problem', base: base),
+              SetRequest.parse('feature:signup#problem@$base'),
               'Users sign up.\n',
               generators: noGenerators,
             ),

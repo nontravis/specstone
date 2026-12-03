@@ -57,7 +57,7 @@ LocatedItem locateScenario(DocIndex index, ItemTarget target) {
       return LocatedItem(target, at, section.key, _refPrefix, isScenario: true);
     }
   }
-  throw itemNotFoundOf(target);
+  throw itemNotFoundOf(index, target);
 }
 
 /// Returns the scenario numbers [story]'s acceptance criteria holds, as `S`

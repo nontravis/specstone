@@ -136,12 +136,12 @@ void main() {
     expect(
       [for (final line in lines.skip(2).take(7)) _unranged(line)],
       [
-        '- $_checkName (fr) · N-M · changed edge_cases [E01]',
-        '- $_sendName (fr) · N-M · citer statement of $_checkName (fr) E01',
-        '- signup (feature) · N-M · summary benefit_hypothesis',
-        '- signup (feature) · N-M · summary flow',
-        '- signup (feature) · N-M · summary out_of_scope',
-        '- signup (architecture) · N-M · summary components',
+        '- fr:$_checkName · N-M · changed edge_cases [E01]',
+        '- fr:$_sendName · N-M · citer statement of fr:$_checkName#E01',
+        '- feature:signup · N-M · summary benefit_hypothesis',
+        '- feature:signup · N-M · summary flow',
+        '- feature:signup · N-M · summary out_of_scope',
+        '- architecture:signup · N-M · summary components',
         '- crud (feature pattern) · N-M',
       ],
     );
@@ -186,18 +186,18 @@ void main() {
     final text = _bundleFile(root, _readFirstName).readAsStringSync();
     expect(
       text,
-      contains('==> $_checkName (fr) · $_checkEmail#behavior · changed <==\n'),
+      contains('==> fr:$_checkName · $_checkEmail#behavior · changed <==\n'),
     );
     expect(
       text,
       contains(
-        '==> signup (feature) · $_featurePath#benefit_hypothesis · summary <==\n',
+        '==> feature:signup · $_featurePath#benefit_hypothesis · summary <==\n',
       ),
     );
     expect(
       text,
       contains(
-        '==> signup (feature) · $_featurePath#out_of_scope · summary <==\n',
+        '==> feature:signup · $_featurePath#out_of_scope · summary <==\n',
       ),
     );
   }, skip: skipGit);
@@ -218,7 +218,7 @@ void main() {
     final refs = _bundleFile(root, _refsName).readAsStringSync();
 
     expect(refs, designOut.toString());
-    expect(refs, contains('==> crud (feature pattern) · signup <==\n'));
+    expect(refs, contains('==> crud (feature pattern) · feature:signup <==\n'));
   }, skip: skipGit);
 
   test("the read-first file prints the target feature's pattern part after the summary sections, naming its listing doc by typed address", () async {
@@ -242,7 +242,7 @@ void main() {
       text.indexOf(naming),
       greaterThan(
         text.indexOf(
-          '==> signup (feature) · $_featurePath#out_of_scope · summary <==\n',
+          '==> feature:signup · $_featurePath#out_of_scope · summary <==\n',
         ),
       ),
     );
@@ -322,7 +322,7 @@ void main() {
         'signup pattern',
       ],
     );
-    expect(docs[1]['citesUnits'], ['$_checkName (fr) E01']);
+    expect(docs[1]['citesUnits'], ['fr:$_checkName#E01']);
     expect(docs[0].containsKey('citesUnits'), isFalse);
     expect(docs[1].containsKey('cites'), isFalse);
     expect(docs.last['docType'], 'feature');
@@ -418,7 +418,7 @@ void main() {
       'fr-signup-register-check_email.review-no-project.refs.txt',
     ).readAsStringSync();
     expect(without, withProject);
-    const joined = '==> glossary (glossary) · prds/GLOSSARY.md <==\n';
+    const joined = '==> glossary:glossary · prds/GLOSSARY.md <==\n';
     expect(refsWithProject, contains(joined));
     expect(refsWithout, isNot(contains(joined)));
   }, skip: skipGit);
@@ -426,7 +426,7 @@ void main() {
   test('a review refs file under Claude Code prints each imported doc as a stub', () async {
     const domainText = 'The words every signup doc uses.';
     const domainStub =
-        '==> project_rulebook (project_rulebook) · specs/DOMAIN.md · loaded by CLAUDE.md <==\n';
+        '==> project_rulebook:project_rulebook · specs/DOMAIN.md · loaded by CLAUDE.md <==\n';
     final root = await _repo(
       extraFiles: {
         'docs/specs/DOMAIN.md': '# Project domain\n\n$domainText\n',
@@ -512,7 +512,7 @@ void main() {
     expect(
       text,
       startsWith(
-        '==> login (feature) · prds/features/f01_login/FEATURE.md <==\n',
+        '==> feature:login · prds/features/f01_login/FEATURE.md <==\n',
       ),
     );
     expect(text, contains('\n## Problem {#problem}\n'));
@@ -521,7 +521,7 @@ void main() {
         1;
     expect(
       _unranged(_linesOf(out)[2]),
-      '- login (feature) · N-M · problem $headingLine',
+      '- feature:login · N-M · problem $headingLine',
     );
     // The target prints whole; only its spec docs print summary parts.
     expect(text, isNot(matches(RegExp(r'FEATURE\.md#\w+ · summary <=='))));
@@ -542,7 +542,7 @@ void main() {
     expect(
       text,
       contains(
-        '==> $_checkName (fr) · $_checkEmail#edge_cases · item E02 · removed <==\n'
+        '==> fr:$_checkName · $_checkEmail#edge_cases · item E02 · removed <==\n'
         'Dropped sentences:\n'
         '- E02 — A long email is cut.\n',
       ),
@@ -552,7 +552,7 @@ void main() {
       contains(
         matches(
           RegExp(
-            r'^- signup/register/check_email \(fr\) · \d+-\d+ · removed edge_cases \[E02\]$',
+            r'^- fr:signup/register/check_email · \d+-\d+ · removed edge_cases \[E02\]$',
           ),
         ),
       ),
@@ -588,7 +588,7 @@ void main() {
     expect(
       text,
       contains(
-        '==> signup (architecture) · specs/f02_signup/ARCHITECTURE.md#data · block signup-form · removed <==\n',
+        '==> architecture:signup · specs/f02_signup/ARCHITECTURE.md#data · block signup-form · removed <==\n',
       ),
     );
   }, skip: skipGit);
@@ -648,7 +648,8 @@ void main() {
       expect(
         err.toString(),
         endsWith(
-          'lies outside the project; run specstone trust at a terminal to allow it\n',
+          'lies outside the project; the Owner allows it at a terminal\n'
+          'run: specstone trust\n',
         ),
       );
       expect(_hasBundlesFolder(clone), isFalse);

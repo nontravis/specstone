@@ -18,7 +18,7 @@ import 'package:specstone_core/src/index_query/models/cited_place.dart';
 import 'package:specstone_core/src/index_query/models/cited_section.dart';
 import 'package:specstone_core/src/index_query/models/line_range.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart'
-    show nameWithType;
+    show printedName;
 import 'package:specstone_core/src/rendering/line_ending.dart' show toLf;
 import 'package:specstone_core/src/templates/feature_pattern.dart'
     show FeaturePatternBody;
@@ -80,7 +80,7 @@ final class ReviewPart {
   /// Whether [itemId] is the anchor of a `###` block rather than an item ID.
   final bool isBlock;
 
-  /// The units a [ReviewPartKind.citer] cites, each as `<name> (<doc type>)`
+  /// The units a [ReviewPartKind.citer] cites, each as `<doc type>:<name>`
   /// then the unit's item ID or block anchor, else `#<section key>`; empty for
   /// any other kind.
   final List<String> cites;
@@ -168,7 +168,11 @@ List<IndexedDoc> _targetDocsOf(
   final seen = <String>{};
   return [
     for (final target in targets)
-      for (final doc in index.resolve(target, codeTarget: codeTarget))
+      for (final doc in index.resolve(
+        target,
+        codeTarget: codeTarget,
+        suffix: SuffixUse.wholeDoc,
+      ))
         if (seen.add(doc.docPath)) doc,
   ];
 }
@@ -399,9 +403,10 @@ final class _CitedUnit {
   final IndexedDoc doc;
   final _Unit unit;
 
-  /// The unit as a citer's naming line gives it.
-  String get label =>
-      '${nameWithType(doc)} ${unit.itemId ?? '#${unit.sectionKey}'}';
+  /// The unit as a command reads it: its doc's printed name and `#` part.
+  String labelIn(DocIndex index) =>
+      '${printedName(index, doc)}#'
+      '${printedPartOf(unit.itemId, unit.sectionKey)}';
 
   /// The places a link names this unit by: itself, its section, its doc.
   List<CitedPlace> get places => [
@@ -449,7 +454,8 @@ List<ReviewPart> _citersOf(
         if (wholePaths.contains(by.docPath)) continue;
         final key = '${by.docPath}\u0000${by.bySection}\u0000${by.byItem}';
         final citer = citers.putIfAbsent(key, () => _Citer(by));
-        if (!citer.cites.contains(unit.label)) citer.cites.add(unit.label);
+        final label = unit.labelIn(index);
+        if (!citer.cites.contains(label)) citer.cites.add(label);
       }
     }
   }

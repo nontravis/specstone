@@ -121,6 +121,21 @@ final class BulletLines extends MigrationStep {
   String get kind => 'bullet_lines';
 }
 
+/// A `journey_step_refs` step: each `step:` value of a doc of [docType] that
+/// reads `<story identity> S<N>` becomes `<story identity>#S<N>`.
+final class JourneyStepRefs extends MigrationStep {
+  const new({required this.docType});
+
+  /// The id of the doc type this step touches.
+  final String docType;
+
+  @override
+  bool touches(String docTypeId) => docTypeId == docType;
+
+  @override
+  String get kind => 'journey_step_refs';
+}
+
 /// A `drop_shared_lines` step: the shared line [ids] this pack version no
 /// longer defines.
 ///

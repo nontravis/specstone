@@ -1,5 +1,4 @@
 // Test names stay one literal so `specstone check` finds them by exact text.
-// ignore_for_file: lines_longer_than_80_chars
 
 import 'dart:convert';
 import 'dart:io';
@@ -39,23 +38,49 @@ void main() {
     expect(err.toString(), isEmpty);
     expect(
       out.toString(),
-      '==> login/recover_account (user_story) · $newStory <==\n',
+      '==> user_story:login/recover_account · $newStory <==\n',
     );
     final text = File('${root.path}/docs/$newStory').readAsStringSync();
     expect(text, startsWith('---\ndraft: true\n---\n\n# recover_account\n'));
     expect(text, contains('## Use Case'));
   });
-  test('new feature with a group slug prints the grouped naming line', () async {
-    final root = await writeGroupedProject();
-    final (:runner, :out, :err) = writeRunner(root, console: FakeConsole());
-    expect(await runner.run(['new', 'feature', '--slug', 'garden/herbs']), 0);
-    expect(err.toString(), isEmpty);
-    expect(
-      out.toString(),
-      '==> garden/herbs (feature) · prds/features/garden/f01_herbs/FEATURE.md '
-      '<==\n',
+  test("new's reply names the new doc as <type>:<name>", () async {
+    final root = await writeWriteProject();
+    final (:runner, :out, :err) = writeRunner(
+      root,
+      console: FakeConsole(stdinIsTerminal: true),
     );
+    expect(
+      await runner.run([
+        'new',
+        'user_story',
+        '--parent',
+        'login',
+        '--slug',
+        'recover_account',
+      ]),
+      0,
+    );
+    expect(
+      out.toString().split('\n').first,
+      startsWith('==> user_story:login/recover_account · '),
+    );
+    expect(out.toString(), isNot(contains(' (user_story)')));
   });
+  test(
+    'new feature with a group slug prints the grouped naming line',
+    () async {
+      final root = await writeGroupedProject();
+      final (:runner, :out, :err) = writeRunner(root, console: FakeConsole());
+      expect(await runner.run(['new', 'feature', '--slug', 'garden/herbs']), 0);
+      expect(err.toString(), isEmpty);
+      expect(
+        out.toString(),
+        '==> feature:garden/herbs · prds/features/garden/f01_herbs/FEATURE.md '
+        '<==\n',
+      );
+    },
+  );
   test(
     'new feature with a one-part slug in a grouped project exits 64',
     () async {
@@ -201,7 +226,13 @@ void main() {
       ]),
       75,
     );
-    expect(err.toString(), contains('run specstone migrate'));
+    expect(err.toString(), contains('run: specstone migrate\n'));
+    expect(
+      err.toString(),
+      endsWith(
+        'run: specstone new user_story --parent login --slug recover_account\n',
+      ),
+    );
     expect(out.toString(), isEmpty);
   });
   test(
@@ -277,7 +308,7 @@ void main() {
     expect(err.toString(), isEmpty);
     expect(
       out.toString(),
-      '==> login/recover_account (user_story) · $newStory <==\n',
+      '==> user_story:login/recover_account · $newStory <==\n',
     );
     final text = File('${root.path}/docs/$newStory').readAsStringSync();
     expect(text, contains('Recover an account.'));
@@ -302,7 +333,85 @@ void main() {
       64,
     );
     expect(out.toString(), isEmpty);
-    expect(err.toString(), 'no feature doc carries the name nobody\n');
+    expect(
+      err.toString(),
+      'no feature doc carries the name nobody\n'
+      'run: specstone list feature\n',
+    );
+  });
+  test('a parent typo prints the command again with each close parent, the '
+      'typed value swapped and no type added', () async {
+    final root = await writeWriteProject();
+    final (:runner, :out, :err) = writeRunner(root);
+    expect(
+      await runner.run([
+        'new',
+        'user_story',
+        '--parent=lgin',
+        '--slug',
+        'recover_account',
+      ]),
+      64,
+    );
+    expect(
+      err.toString(),
+      'no feature doc carries the name lgin\n'
+      'run: specstone new user_story --parent=feature:login --slug '
+      'recover_account\n',
+    );
+  });
+  test('new --parent <doc>#<key> prints the command again with the whole-doc '
+      'parent', () async {
+    for (final parent in [
+      'feature:login#problem',
+      'feature:login@0123456789ab',
+    ]) {
+      final root = await writeWriteProject();
+      final (:runner, :out, :err) = writeRunner(root);
+      expect(
+        await runner.run([
+          'new',
+          'user_story',
+          '--parent',
+          parent,
+          '--slug',
+          'recover_account',
+        ]),
+        64,
+        reason: parent,
+      );
+      expect(out.toString(), isEmpty);
+      expect(err.toString(), contains('takes no #<section key> or @<hash>'));
+      expect(
+        err.toString(),
+        endsWith(
+          'run: specstone new user_story --parent feature:login --slug '
+          'recover_account\n',
+        ),
+        reason: parent,
+      );
+    }
+  });
+  test('new --parent=<doc>#<key> cuts the suffix in the run line and keeps '
+      'the spelling', () async {
+    final (:runner, :out, :err) = writeRunner(await writeWriteProject());
+    expect(
+      await runner.run([
+        'new',
+        'user_story',
+        '--parent=feature:login#problem',
+        '--slug',
+        'recover_account',
+      ]),
+      64,
+    );
+    expect(
+      err.toString(),
+      endsWith(
+        'run: specstone new user_story --parent=feature:login --slug '
+        'recover_account\n',
+      ),
+    );
   });
   test('new --help names the three forms of --parent', () async {
     final (:runner, :out, :err) = writeRunner(await writeWriteProject());
@@ -465,8 +574,8 @@ void main() {
         console: FakeConsole(
           input:
               '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n'
-              '## Steps\n### 1. Open\nstep: login/email_login S1\n'
-              '### 2. Lost\nstep: login/email_login S9\n',
+              '## Steps\n### 1. Open\nstep: login/email_login#S1\n'
+              '### 2. Lost\nstep: login/email_login#S9\n',
         ),
       );
 
@@ -479,8 +588,8 @@ void main() {
       final text = readDoc(root, journeyDoc);
       const destination =
           '../../features/f01_login/us01_email_login/USER_STORY.md#scenario-1--happy-sign-in';
-      expect(text, contains('\nstep: [login/email_login S1]($destination)\n'));
-      expect(text, contains('\nstep: login/email_login S9\n'));
+      expect(text, contains('\nstep: [login/email_login#S1]($destination)\n'));
+      expect(text, contains('\nstep: login/email_login#S9\n'));
       expect(text, contains('confirmed:\n  - login/email_login#S1 '));
     });
 
@@ -493,7 +602,7 @@ void main() {
           console: FakeConsole(
             input:
                 '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n'
-                '## Steps\n### 1. Open\nstep: login/email_login S1\n',
+                '## Steps\n### 1. Open\nstep: login/email_login#S1\n',
           ),
         );
 
@@ -542,7 +651,7 @@ void main() {
 
       expect(
         out.toString(),
-        '==> grounding_cost_per_feature (measurement) · $measurementDoc <==\n',
+        '==> measurement:grounding_cost_per_feature · $measurementDoc <==\n',
       );
       expect(
         readDoc(root, measurementDoc),
@@ -577,7 +686,7 @@ void main() {
       );
       expect(
         out.toString(),
-        '==> login (architecture) · $jasprArchitecture <==\n',
+        '==> architecture:login · $jasprArchitecture <==\n',
       );
       expect(hasDoc(root, jasprArchitecture), isTrue);
       expect(hasDoc(root, flutterArchitecture), isFalse);

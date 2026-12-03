@@ -1,4 +1,5 @@
 // The expected texts are plan literals kept as written.
+// ignore_for_file: lines_longer_than_80_chars
 
 @Tags(['integration'])
 library;
@@ -131,7 +132,7 @@ void main() {
     final finding = _found(report).single;
     expect(
       finding.textLine,
-      '$_recordPath:${_codeLine(1, 0)}: implements_symbol_unresolved: checkPassword occurs nowhere in app/lib/login.dart',
+      'implementation:login: implements_symbol_unresolved: checkPassword occurs nowhere in app/lib/login.dart',
     );
     expect(
       finding.toJson(),
@@ -165,6 +166,30 @@ void main() {
       );
     },
   );
+
+  test('an unresolved implements path prints from the project root under a code root', () async {
+    final report = await _run(
+      await _project(
+        _record(code: ['$_fr:app/lib/b.dart', point]),
+        extra: {
+          '.specstone/config.yaml': '${shippedPinsConfig()}code_root: code\n',
+          'code/$login': 'class SignInPage {}\n\nbool checkCredentials(String p) => true;\n',
+        },
+        without: {login},
+      ),
+    );
+
+    final [missing, symbol] = _found(report).toList();
+    expect(missing.message, 'code/app/lib/b.dart is no file');
+    expect(missing.keys['entry'], 'app/lib/b.dart');
+    expect(missing.keys['codePath'], 'code/app/lib/b.dart');
+    expect(
+      symbol.message,
+      'checkPassword occurs nowhere in code/app/lib/login.dart',
+    );
+    expect(symbol.keys['entry'], entry);
+    expect(symbol.keys['codePath'], 'code/app/lib/login.dart');
+  });
 
   test('a code folder outside the project root holds the code', () async {
     final files = withApprovalHashes(checkProjectFiles());
@@ -244,8 +269,8 @@ void main() {
       }
 
       expect((await _run(twin)).warnings.where((w) => w.endsWith(text)), [
-        'flutter: $login: $text',
-        'jaspr: $login: $text',
+        'flutter: flutter_ws/$login: $text',
+        'jaspr: jaspr_ws/$login: $text',
       ]);
     },
   );

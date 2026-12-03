@@ -84,7 +84,7 @@ adds `--target <code target>`, and the plan holds that target's tasks alone. Wit
 ## Workflow
 
 1. **Sort the names**: take as a target each story, FR, NFR, or spec doc among `targets`, its type the name's
-   `<type>:` prefix, else the `(<type>)` its bundle header prints. Every other doc, such as a project, feature,
+   `<type>:` prefix, else the type its bundle header prints before `:`, or, for a per-target twin whose header prints a DocPath, the type whose guide path pattern the DocPath matches. Every other doc, such as a project, feature,
    persona, or journey doc, gets a row with no task that names why no task builds its type; a project or
    feature doc's row reads that its stories carry the change.
 2. **Ground**: follow `## Ground` in order. Run source 1's one call in the host's shell, with `--out` bare,
@@ -114,8 +114,8 @@ adds `--target <code target>`, and the plan holds that target's tasks alone. Wit
    exists. Read its exit status, and search that file for `approval_stale` lines alone. Exit 0 or 1 is a finished
    check: no `approval_stale` line means no doc is stale, and no finding is a stop. Any other exit is an error, not
    findings: stop, name that exit under `Findings:`, and plan no target on a check you could not read.
-   Match each `approval_stale` line to a doc by the file path a `==> ` header of a Ground saved bundle holds
-   (`==> <name> (<type>) · <path> <==`). A group planner runs no `check`: it searches its `check:` file, the grouping
+   Match each `approval_stale` line to a doc by the `<type>:<name>` that opens it and a `==> ` header of a Ground saved
+   bundle holds (`==> <type>:<name> · <path> <==`). A group planner runs no `check`: it searches its `check:` file, the grouping
    pass's finished check, for `approval_stale` lines the same way.
 4. **Change note**: when given, read it whole for what changed and why; the docs, never the note, say what each
    change now is. Carry each decision its Decisions section marks `D<n> (plan): <text>` into the plan, either format,

@@ -1,13 +1,13 @@
 Your batch's findings are in the `check:` file, else in your gate's file.
 As `specstone-sdd-engineer`, ask the Owner nothing: each Owner step goes in your report.
 
-Findings under `prds/` or `measurements/`, or on an old file whose content goes into such a doc, go to
+Findings on docs under `prds/` or `measurements/`, or on an old file whose content goes into such a doc, go to
 `specstone-bootstrap-prd`, except a leftover on a PRD doc whose every `to` type lies outside `prd-core`.
 Follow `specstone-expert-sdd` for every write; before the first, run `specstone guide <type> …` once,
 naming every type you write; a later type gets its call before its first write.
 
 **Code target** (two or more `targets:`): each `new`, `get`, and `set` of a per-target
-doc carries `--target <name>`, the finding DocPath's code target, else the first listed.
+doc carries `--target <name>`, the code target in the DocPath that `specstone get <name>` with no `--target` prints on its naming line, or for a missing doc the `--target` on its finding's `run:` line; a shared doc or an old file naming none takes the first listed.
 
 ## 1. One finding at a time
 
@@ -38,7 +38,7 @@ the Owner only when no text bears on a whole section.
 ## 2. Point and cover code
 
 - **`implements` on a spec doc:** move each entry to the record entry of the story or FR it serves
-  with `specstone set <record address> --field implements --base <hash>`, per
+  with `specstone set <record address>@<hash> --field implements`, per
   `../../specstone-expert-sdd/references/write.md`, then drop the key.
 
 ## 3. Merge an old file

@@ -29,7 +29,7 @@ const _stockTestText =
     "void main() {\n  test('refuses an empty cart', () {});\n"
     "  test('$_stockName', () {});\n}\n";
 const _staleStamp = '0123456789ab';
-const _docLine = r'^==> doc · (\S+) \(\w+\) · (\S+) <==$';
+const _docLine = r'^==> doc · \w+:(\S+) · (\S+) <==$';
 
 void _append(String project, String file, int lines) {
   File('$project/$file').writeAsStringSync(
@@ -177,6 +177,22 @@ void main() {
       expect(part, contains('fingerprint '));
       expect(part, contains('refuses a sold-out item'));
       expect(part, contains('$_stockTest:3'));
+    },
+  );
+
+  test(
+    'a suspect matrix row names its record place, never a file line',
+    () async {
+      final project = await _stockProject(_stockTestText);
+
+      final part = await _partOf(project, 'feature:shop');
+
+      final naming = part
+          .split('\n')
+          .singleWhere((line) => line.startsWith('==> matrix row'));
+      expect(naming, contains('implementation:'));
+      expect(naming, contains('#verification_matrix'));
+      expect(naming, isNot(contains('IMPLEMENTATION.md')));
     },
   );
 

@@ -2,6 +2,7 @@
 // ignore_for_file: lines_longer_than_80_chars
 
 import 'package:specstone_core/src/document_writing/sync_lines.dart';
+import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:test/test.dart';
 
 const _path = 'edits/sync.txt';
@@ -413,5 +414,38 @@ void main() {
     ]);
 
     expect(fault.exitStatus, 75);
+  });
+
+  test('a refused name no doc carries asks for a get of each close doc, or the command that finds one, each once', () {
+    final fault = SyncFault(_path, [
+      SyncRefusal(
+        line: 1,
+        code: 'doc_not_found',
+        exitStatus: 64,
+        message: 'no doc carries the name logn',
+        misses: [
+          NameMiss(
+            given: 'logn',
+            fallback: 'specstone search logn',
+            closeAddresses: () => ['feature:login'],
+          ),
+        ],
+      ),
+      SyncRefusal(
+        line: 2,
+        code: 'doc_not_found',
+        exitStatus: 64,
+        message: 'no doc carries the name zzzz',
+        misses: [
+          NameMiss(
+            given: 'zzzz',
+            fallback: 'specstone search zzzz',
+            closeAddresses: () => const [],
+          ),
+        ],
+      ),
+    ]);
+
+    expect(fault.run, ['specstone get feature:login', 'specstone search zzzz']);
   });
 }

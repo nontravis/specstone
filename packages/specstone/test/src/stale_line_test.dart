@@ -19,10 +19,10 @@ import '../helpers/write_runner.dart';
 
 const _lead = "specstone: this project's agent files";
 const _older =
-    '$_lead are older than specstone $specstoneVersion; run specstone migrate';
+    '$_lead are older than specstone $specstoneVersion\nrun: specstone migrate';
 const _differ =
-    '$_lead differ from what specstone $specstoneVersion writes; run '
-    'specstone migrate';
+    '$_lead differ from what specstone $specstoneVersion writes\n'
+    'run: specstone migrate';
 const _staleAgentMd = {'.specstone/AGENT.md': 'old\n'};
 
 final _rootName = RegExp(r'specstone_test_\w+');

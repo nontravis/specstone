@@ -251,11 +251,32 @@ final class ReadSession {
   /// the refresh's own.
   final List<String> indexWarnings;
 
-  /// [indexWarnings], then each doc's in tree order.
-  late final List<String> warnings = [
-    ...indexWarnings,
-    for (final doc in docs) ...doc.warnings,
+  /// [indexWarnings], then each doc's in tree order, each doc warning naming
+  /// its doc as [DocIndex.addressOf] gives it.
+  late final List<String> warnings = warningsNotIn(const {});
+
+  /// [warnings] but each doc warning whose stored text is in [stated].
+  ///
+  /// A doc warning is stored with its DocPath ahead of its text, so [stated]
+  /// holds that stored form; the result names the doc by address.
+  List<String> warningsNotIn(Set<String> stated) => [
+    for (final warning in indexWarnings)
+      if (!stated.contains(warning)) warning,
+    for (final doc in docs)
+      for (final warning in doc.warnings)
+        if (!stated.contains(warning)) _namedBy(doc, warning),
   ];
+
+  String _namedBy(IndexedDoc doc, String warning) {
+    final lead = [
+      '${doc.docPath}: ',
+      '${doc.docPath} has ',
+    ].where(warning.startsWith).firstOrNull;
+    if (lead == null) return warning;
+    final address = index.addressOf(doc);
+    return '$address${lead.substring(doc.docPath.length)}'
+        '${warning.substring(lead.length)}';
+  }
 
   /// The merged doc types of the project.
   MergedSet get set => project.set;

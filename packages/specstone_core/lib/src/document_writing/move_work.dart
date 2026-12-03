@@ -368,8 +368,9 @@ void _requireSameCreated(_Placed judged, _Placed now) {
     if (created.docPath == planned) continue;
     throw WriteFault(
       WriteFaultCode.docExists,
-      'a doc took $planned while the move was planned; run it again',
+      'a doc took $planned while the move was planned',
       file: planned,
+      rerun: true,
     );
   }
 }
@@ -636,8 +637,8 @@ void _checkTakesStory(WriteSession session, IndexedDoc parent) {
   if (!holdsSubFeature) return;
   throw IndexFault(
     IndexFaultCode.argumentInvalid,
-    '${nameWithType(parent)} holds sub-${parent.docTypeId}s, so it takes no '
-    'story',
+    '${printedName(session.index, parent)} holds '
+    'sub-${parent.docTypeId}s, so it takes no story',
   );
 }
 

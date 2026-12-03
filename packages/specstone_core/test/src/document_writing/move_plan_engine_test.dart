@@ -184,7 +184,7 @@ void main() {
       fault,
       isA<WriteFault>()
           .having((f) => f.code, 'code', WriteFaultCode.itemNotFound)
-          .having((f) => f.message, 'message', '$shopDomain holds no INV-9'),
+          .having((f) => f.message, 'message', 'rulebook:shop holds no INV-9'),
     );
   });
 
@@ -229,9 +229,12 @@ void main() {
           .having(
             (f) => f.message,
             'message',
-            '$shopDomain changed since the plan was written; write it again '
-                'with move --plan-out',
-          ),
+            'rulebook:shop changed since the plan was written; write the plan '
+                'again',
+          )
+          .having((f) => f.run, 'run', [
+            'specstone move --plan-out rulebook:shop',
+          ]),
     );
     final hash = sourceHashOf(docFile(root, shopDomain).readAsBytesSync());
     _apply(
@@ -450,6 +453,26 @@ void main() {
     expect(_invariantsOf(root, shopDomain), ['INV-1']);
   });
 
+  test(
+    'an item the created story cannot take names the story by its address',
+    () async {
+      final root = await _project();
+      final fault = _refusal(
+        root,
+        'new user_story --parent shop/pay --slug gift_card\n'
+        'rulebook:shop#INV-2 -> user_story:shop/pay/gift_card\n',
+      );
+      expect(
+        fault,
+        isA<IndexFault>().having(
+          (f) => f.message,
+          'message',
+          startsWith('user_story:shop/pay/gift_card has no '),
+        ),
+      );
+    },
+  );
+
   test('keep lines in the current order change nothing', () async {
     final root = await _project();
     final before = _written(root);
@@ -514,7 +537,7 @@ void main() {
             .having(
               (f) => f.message,
               'message',
-              'plan.txt:3: shop/gift (feature) holds sub-features, so it takes '
+              'plan.txt:3: feature:shop/gift holds sub-features, so it takes '
                   'no story',
             ),
       );
@@ -654,7 +677,7 @@ void main() {
           .having(
             (f) => f.message,
             'message',
-            'specs/f02_shop/f03_gift/DOMAIN.md holds no INV-1',
+            'rulebook:shop/gift holds no INV-1',
           ),
     );
   });
@@ -946,8 +969,8 @@ void main() {
             .having(
               (f) => f.message,
               'message',
-              '$cartDomain already holds or retired INV-2, nested in '
-                  '$shopDomain#INV-1',
+              'rulebook:shop/cart already holds or retired INV-2, nested in '
+                  'rulebook:shop#INV-1',
             ),
       );
     });

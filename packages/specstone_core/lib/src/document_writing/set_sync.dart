@@ -86,7 +86,7 @@ ReadAnswer answerSetSync(
       }
     }
     final written = writeChangedDocs(session, texts, steps: refresh.steps);
-    final answer = _answerOf(written, run, removals.noRefs);
+    final answer = _answerOf(session.index, written, run, removals.noRefs);
     return ReadAnswer(
       text: '${answer.text}${refresh.linesOf()}',
       json: {...answer.json, ...refresh.json},
@@ -700,6 +700,10 @@ SyncRefusal _refusal(SyncLine line, WriteFaultCode code, String message) =>
       code: code.wire,
       exitStatus: code.exitStatus,
       message: message,
+      checkDoc: switch (line) {
+        VerdictLine(:final doc) when code == WriteFaultCode.stampStale => doc,
+        _ => null,
+      },
     );
 
 SyncRefusal _faultRefusal(SyncLine line, IndexFault fault) => SyncRefusal(
@@ -707,6 +711,7 @@ SyncRefusal _faultRefusal(SyncLine line, IndexFault fault) => SyncRefusal(
   code: fault.code.wire,
   exitStatus: fault.code.exitStatus,
   message: fault.message,
+  misses: fault.misses,
 );
 
 SyncRefusal _stampRefusal(SyncLine line, StampRefusal refusal) =>
@@ -750,6 +755,7 @@ String _asWritten(SyncLine line) => switch (line) {
 /// Returns the answer of a sync that [run] applied and [written] wrote, with
 /// the `no refs` line of each task in [noRefs].
 ReadAnswer _answerOf(
+  DocIndex index,
   List<WrittenDoc> written,
   _SyncRun run,
   List<String> noRefs,
@@ -757,7 +763,7 @@ ReadAnswer _answerOf(
   final text = StringBuffer();
   final docs = <Map<String, Object>>[];
   for (final WrittenDoc(:doc, :base) in written) {
-    text.writeln(namingLine(doc, base: base));
+    text.writeln(namingLine(index, doc, base: base));
     docs.add({
       'path': doc.docPath,
       'name': doc.name,

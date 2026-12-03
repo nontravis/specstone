@@ -1,11 +1,11 @@
 ---
 name: specstone-bootstrap-spec
-description: Use when the spec docs of a Specstone project lag behind its format after `specstone migrate`, a new pack version, or an edited template, such as `specstone check` findings under `specs/`, a leftover, an empty spec draft, or another Specstone skill naming `specstone-bootstrap-spec`.
+description: Use when the spec docs of a Specstone project lag behind its format after `specstone migrate`, a new pack version, or an edited template, such as `specstone check` findings on docs under `specs/`, a leftover, an empty spec draft, or another Specstone skill naming `specstone-bootstrap-spec`.
 ---
 
 # Bring the spec docs up to the new format
 
-This skill takes `check` findings under `specs/`. A leftover goes by the doc that holds it.
+This skill takes `check` findings on docs under `specs/` (a text line names a typed doc `<type>:<name>`, its type telling the folder, or its DocPath when a same-named twin exists). A leftover goes by the doc that holds it.
 `specstone-bootstrap-spec` takes one on a PRD doc whose every `to` type lies outside `prd-core`, and an old file whose
 finding's `to` lists such a type. `specstone-bootstrap-prd` takes the rest, and an old file whose content goes into a
 `prds/` or `measurements/` doc. Follow `specstone-expert-sdd` for every write.
@@ -28,17 +28,17 @@ specstone check --out "<folder>/reports/check.gate.<XXXXXX>.txt"
 
 Dispatch only once no `specstone-bootstrap-prd` batch runs: this skill takes the PRD sections it leaves.
 
-With a subagent, split this skill's gate findings by doc path: one batch per feature folder, and one for the rest. A
+With a subagent, split this skill's gate findings by the doc each place names: one batch per feature (`login` in `<type>:login/…`), and one for the rest. A
 `retrim_due` or `code_blocks_over_limit` finding makes its feature folder batch, or the rest batch, a trim batch. In the
 first round the rest batch always runs and names each spec draft the migration left empty, which only it fills, by the procedure's step 5. Later it
 runs only when findings it owns remain. Dispatch one `specstone-sdd-engineer` per batch as
 `../specstone-expert-sdd/references/dispatch.md` gives, with `mode: bootstrap`, `procedure: bootstrap-spec`, `batch:`
-the batch's paths and each line handed to it, by either skill, `check:` the latest check file, never a `--repeats` one,
+the batch's finding lines and each line handed to it, by either skill, `check:` the latest check file, never a `--repeats` one,
 with no doc write since, and `report:`
 `<folder>/reports/sdd-engineer.bootstrap.<XXXXXX>.md`, a new name per batch; batches run at once. Work no procedure step yourself while a dispatch can run.
 
-**Code target** (two or more `targets:`): a batch's DocPaths give its code targets, the first listed for an old file
-naming none; never ask the Owner.
+**Code target** (two or more `targets:`): a doc's code target is in the DocPath its naming line prints on `specstone get <name>` with no `--target`, or for a missing doc the `--target` on its finding's `run:` line, the first listed only for a shared doc
+or an old file naming none; never ask the Owner.
 
 An `item_over_limit`, or an FR's `item_count_out_of_range` on edge cases or `chars_over_limit` with no `retrim_due`,
 joins its doc's batch, named in its `batch:`, only if the Owner named its kind for the run; else it waits for the

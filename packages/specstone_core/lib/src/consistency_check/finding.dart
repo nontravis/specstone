@@ -1,4 +1,5 @@
 import 'package:specstone_core/src/consistency_check/message_key_guard.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 
 /// Who clears a finding (`print_findings`): the Owner by an act of theirs, or
 /// the Agent by editing.
@@ -236,8 +237,10 @@ final class Finding {
     required this.line,
     required this.message,
     this.name,
+    this.place,
     WaitsFor? waitsFor,
     this.keys = const {},
+    this.run = const [],
   }) : _waitsFor = waitsFor,
        assert(
          _unheld(message, path, name, keys).isEmpty,
@@ -254,6 +257,10 @@ final class Finding {
 
   /// The doc's name; null for an untyped doc and for a template file.
   final String? name;
+
+  /// The `<type>:<name>[#<section key>]` of the place in a doc the finding
+  /// sits at, a record's included; null for a file that is no doc.
+  final String? place;
 
   /// The 1-based line in the file.
   final int line;
@@ -277,8 +284,12 @@ final class Finding {
   /// Extra JSON members after `waitsFor`.
   final Map<String, Object> keys;
 
-  /// The `path:line: kind: message` text line, with no tag.
-  String get textLine => '$path:$line: ${kind.wire}: $message';
+  /// The commands that clear the finding, each with its real values.
+  final List<String> run;
+
+  /// The `place: kind: message` text line, with no tag; `path:line` stands
+  /// for a [place] a file with no doc type lacks.
+  String get textLine => '${place ?? '$path:$line'}: ${kind.wire}: $message';
 
   /// The lines the text output prints: [textLine], ended with the tag when
   /// [waitsFor] is `owner`.
@@ -287,11 +298,13 @@ final class Finding {
   /// line of the upstream block and then `fingerprint <hash>`, each indented
   /// 4 spaces, so a reader cut short of the block's end never reaches the
   /// fingerprint. A `code_suspect` or `code_unconfirmed` finding goes on with
-  /// that line alone.
+  /// that line alone. Each of [run] ends the lines as a `run:` line indented
+  /// the same.
   List<String> get textLines => [
     if (waitsFor == WaitsFor.owner) '$textLine$_ownerTag' else textLine,
     ..._upstreamBlockLines,
     ..._codeFingerprintLines,
+    for (final command in run) '$_blockIndent${runLine(command)}',
   ];
 
   // `reference_malformed` and `item_id_*` findings hold an unrelated `text`.
@@ -317,7 +330,8 @@ final class Finding {
   }
 
   /// The JSON object: `kind`, `path` (the finding's own file), `name` when
-  /// set, `line`, `message` with no tag, `waitsFor`, then [keys].
+  /// set, `line`, `message` with no tag, `waitsFor`, `run` when [run] is not
+  /// empty, then [keys].
   ///
   /// [keys] never hold `path`, which would replace the finding's own file;
   /// a kind naming another file uses `codePath` or `targetPath`.
@@ -330,6 +344,7 @@ final class Finding {
       'line': line,
       'message': message,
       'waitsFor': waitsFor.wire,
+      if (run.isNotEmpty) 'run': run,
       ...keys,
     };
   }

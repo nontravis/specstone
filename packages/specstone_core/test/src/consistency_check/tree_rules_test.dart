@@ -444,9 +444,27 @@ void main() {
       ]);
       expect(missing.single.name, isNull);
       expect(missing.single.keys, {'type': 'goal'});
+      expect(missing.single.message, 'the project holds no goal doc');
+    });
+
+    test('singular_doc_missing ends with run: specstone new <type>', () async {
+      final report = await checkOf(
+        await writeCheckProject(without: {'docs/$_goalDoc'}),
+      );
+      final finding = _missingOf(report).single;
+      expect(finding.run, ['specstone new goal']);
+      expect(finding.textLines.last, '    run: specstone new goal');
+    });
+
+    test('singular_doc_missing prints its place from the project root', () async {
+      final report = await checkOf(
+        await writeCheckProject(without: {'docs/$_goalDoc'}),
+      );
+      final finding = _missingOf(report).single;
+      expect(finding.path, _goalDoc);
       expect(
-        missing.single.message,
-        'the project holds no goal doc; run `specstone new goal`',
+        finding.textLine,
+        'docs/$_goalDoc:1: singular_doc_missing: the project holds no goal doc',
       );
     });
 
@@ -571,7 +589,7 @@ void main() {
     });
 
     test('flutter and jaspr with no jaspr tech stack is '
-        'one finding for jaspr, its message ending --target jaspr', () async {
+        'one finding for jaspr, its run line ending --target jaspr', () async {
       final report = await checkOf(
         await writeTwinProject(without: {'docs/specs/jaspr/TECH_STACK.md'}),
       );
@@ -582,7 +600,7 @@ void main() {
       expect(missing.single.name, isNull);
       expect(missing.single.keys, {'type': 'tech_stack', 'target': 'jaspr'});
       expect(missing.single.message, startsWith(_missingMessage));
-      expect(missing.single.message, endsWith(' --target jaspr'));
+      expect(missing.single.run, ['specstone new tech_stack --target jaspr']);
     });
 
     test('a project spec doc type with no doc is no '
@@ -649,7 +667,7 @@ void main() {
           ],
         );
         expect(
-          [for (final f in missing) f.message.split(' ').last],
+          [for (final f in missing) f.run.single.split(' ').last],
           ['jaspr', 'flutter'],
         );
       },

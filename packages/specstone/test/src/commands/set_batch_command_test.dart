@@ -101,13 +101,34 @@ void main() {
       lines[0],
       matches(
         RegExp(
-          '^==> login/sign_out \\(user_story\\) · ${RegExp.escape(story2)} · base [0-9a-f]{12} <==\$',
+          '^==> user_story:login/sign_out@[0-9a-f]{12} · ${RegExp.escape(story2)} <==\$',
         ),
       ),
     );
     expect(lines[1], endsWith(' <=='));
     expect(lines[1], isNot(contains('unchanged')));
     expect(lines[2], endsWith(' · unchanged <=='));
+    expect(File(journalOf(root)).existsSync(), isFalse);
+  });
+
+  test('get output fed back through set --batch writes nothing', () async {
+    final root = await writeWriteProject();
+    final text = await getText(root, [story2, fr11]);
+    final file = await batchFile(text);
+    final before = docBytes(root);
+
+    final result = await specstone(root, ['set', '--batch', file]);
+
+    expect(result.code, 0, reason: result.err);
+    expect(docBytes(root), before);
+    final lines = result.out.trimRight().split('\n');
+    expect(lines, hasLength(2));
+    for (final line in lines) {
+      expect(
+        line,
+        matches(RegExp(r'^==> .*@[0-9a-f]{12} · .* · unchanged <==$')),
+      );
+    }
     expect(File(journalOf(root)).existsSync(), isFalse);
   });
 
@@ -137,7 +158,7 @@ void main() {
       ),
     );
     final heading = RegExp(
-      '^==> login/email_login/validate_credentials \\(fr\\) · ${RegExp.escape(fr11)} · base [0-9a-f]{12} <==\n',
+      '^==> fr:login/email_login/validate_credentials@[0-9a-f]{12} · ${RegExp.escape(fr11)} <==\n',
     );
     expect(result.out, matches(heading));
     expect(result.out.replaceFirst(heading, ''), changed);
@@ -246,12 +267,11 @@ void main() {
       final outside = await Directory.systemTemp.createTemp('specstone_batch_');
       addTearDown(() => outside.delete(recursive: true));
       const message =
-          '--batch takes no doc address, --base, --field, --title, or --target';
+          '--batch takes no doc address, --field, --title, or --target';
 
       for (final dir in [root, outside]) {
         for (final beside in [
           ['user_story:login/sign_out'],
-          ['--base', '7e11fc4a24d2'],
           ['--field', 'size'],
           ['--title'],
           ['--target', 'flutter'],
@@ -272,7 +292,6 @@ void main() {
 
       for (final beside in [
         ['user_story:login/sign_out'],
-        ['--base', '7e11fc4a24d2'],
         ['--field', 'size'],
         ['--title'],
       ]) {
@@ -375,10 +394,8 @@ void main() {
     final error = decode(result.err)['error']! as Map;
     expect(error['code'], 'output_not_writable');
     expect(error['file'], MoveJournal.journalPath);
-    expect(
-      error['message'],
-      endsWith('run specstone trust at a terminal to allow it'),
-    );
+    expect(error['message'], endsWith('the Owner allows it at a terminal'));
+    expect(error['run'], ['specstone trust']);
     expect(treeBytes(Directory('${base.path}/ext')), before);
   }, skip: Platform.isWindows ? 'a link needs a privilege on Windows' : false);
 }

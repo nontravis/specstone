@@ -56,11 +56,13 @@ import '../../helpers/target_fixture.dart'
     show flutterArchitecture, jasprArchitecture, writeTwinProject;
 import '../../helpers/write_fixture.dart';
 
-SetRequest req(String target, String base) =>
-    SetRequest.parse(target, base: base);
+/// A well-formed base no doc holds, for a request that is not written.
+const placeholderBase = '0123456789ab';
+
+SetRequest req(String target, String base) => SetRequest.parse('$target@$base');
 
 SetRequest fieldReq(String target, String id, String base) =>
-    SetRequest.parse(target, field: id, base: base);
+    SetRequest.parse('$target@$base', field: id);
 
 String sectionBase(Directory root, String target) =>
     getDoc(root, target)['base']! as String;
@@ -80,6 +82,7 @@ SplicedDoc spliceIn(Directory root, SetRequest request, String text) =>
         match: MatchedDocType(docType),
       );
       return splicePart(
+        index: s.index,
         doc: doc,
         docType: docType,
         lfText: toLf(read.content.text),
@@ -128,10 +131,10 @@ Matcher throwsWriteFault(WriteFaultCode code) =>
 
 void main() {
   test('set reads the address through the reference grammar and keeps gnfr# as no section key', () {
-    final request = fieldReq('gnfr#', 'status', 'abc');
+    final request = fieldReq('gnfr#', 'status', placeholderBase);
     expect(request.address, 'gnfr');
     expect(request.target, isA<FieldTarget>());
-    final typed = req('feature:login#problem', 'abc');
+    final typed = req('feature:login#problem', placeholderBase);
     expect(typed.address, 'feature:login');
     expect(typed.target, isA<SectionTarget>());
   });
@@ -142,17 +145,15 @@ void main() {
     );
     writeIn(root, (s) {
       final whole = SetRequest.parse(
-        'prds/notes#draft.md',
+        'prds/notes#draft.md@0123456789ab',
         field: 'status',
-        base: 'abc',
         index: s.index,
       );
       expect(whole.address, 'prds/notes#draft.md');
       expect(whole.target, isA<FieldTarget>());
       expect(
         () => SetRequest.parse(
-          'prds/notes#draft.md',
-          base: 'abc',
+          'prds/notes#draft.md@0123456789ab',
           index: s.index,
         ),
         throwsA(
@@ -174,16 +175,14 @@ void main() {
         ),
       );
       final split = SetRequest.parse(
-        'prds/notes#draft',
-        base: 'abc',
+        'prds/notes#draft@0123456789ab',
         index: s.index,
       );
       expect(split.address, 'prds/notes');
 
       final titled = SetRequest.parse(
-        'prds/notes#draft.md',
+        'prds/notes#draft.md@0123456789ab',
         title: true,
-        base: 'abc',
         index: s.index,
       );
       expect(titled.address, 'prds/notes#draft.md');
@@ -233,8 +232,7 @@ void main() {
     );
     writeIn(root, (s) {
       final request = SetRequest.parse(
-        'prds/notes#draft.md#scope',
-        base: 'abc',
+        'prds/notes#draft.md#scope@0123456789ab',
         index: s.index,
       );
 
@@ -244,9 +242,80 @@ void main() {
     });
   });
 
+  test('set reads <address>#<key>@<hash> as the target and its base', () {
+    final section = SetRequest.parse(
+      'user_story:login/email_login#use_case@3f9a1c0b7e21',
+    );
+    expect(
+      (section.address, section.base),
+      ('user_story:login/email_login', '3f9a1c0b7e21'),
+    );
+    expect(
+      section.target,
+      isA<SectionTarget>().having((t) => t.key, 'key', 'use_case'),
+    );
+    final field = SetRequest.parse('user_story:a/b@3f9a1c0b7e21', field: 'x');
+    expect((field.address, field.base), ('user_story:a/b', '3f9a1c0b7e21'));
+    expect(field.target, isA<FieldTarget>());
+    expect(
+      SetRequest.parse('feature:a@3f9a1c0b7e21', title: true).target,
+      isA<TitleTarget>(),
+    );
+    expect(
+      SetRequest.parse('feature:a#_lead@3f9a1c0b7e21').target,
+      isA<LeadTarget>(),
+    );
+    final bare = SetAddress.parse('user_story:a/b#use_case', null);
+    expect(
+      (bare.docPart, bare.sectionKey, bare.base),
+      ('user_story:a/b', 'use_case', null),
+    );
+  });
+
+  test('a path holding @ still names its doc whole', () async {
+    final root = await writeWriteProject(
+      extra: {'docs/prds/team@work.md': '# Team\n'},
+    );
+    writeIn(root, (s) {
+      final request = SetRequest.parse(
+        'prds/team@work.md@3f9a1c0b7e21',
+        field: 'status',
+        index: s.index,
+      );
+      expect(
+        (request.address, request.base),
+        ('prds/team@work.md', '3f9a1c0b7e21'),
+      );
+      expect(
+        () => SetRequest.parse(
+          'prds/team@work.md',
+          field: 'status',
+          index: s.index,
+        ),
+        throwsIndexFault(IndexFaultCode.argumentMissing),
+      );
+    });
+  });
+
+  test('a write with no @<hash> is argument_missing naming @<hash>', () {
+    for (final target in [
+      'user_story:a/b#use_case',
+      'user_story:a/b#use_case@abc',
+    ]) {
+      expect(
+        () => SetRequest.parse(target),
+        throwsA(
+          isA<IndexFault>()
+              .having((f) => f.code, 'code', IndexFaultCode.argumentMissing)
+              .having((f) => f.message, 'message', contains('@<hash>')),
+        ),
+      );
+    }
+  });
+
   test('set names one target and a base', () {
     expect(
-      () => SetRequest.parse(null, base: 'abc'),
+      () => SetRequest.parse(null),
       throwsA(
         isA<IndexFault>().having(
           (f) => f.code,
@@ -257,9 +326,8 @@ void main() {
     );
     expect(
       () => SetRequest.parse(
-        'user_story:a/b#use_case',
+        'user_story:a/b#use_case@0123456789ab',
         field: 'status',
-        base: 'abc',
       ),
       throwsA(
         isA<IndexFault>()
@@ -273,10 +341,9 @@ void main() {
     );
     expect(
       () => SetRequest.parse(
-        'user_story:a/b',
+        'user_story:a/b@0123456789ab',
         field: 'status',
         title: true,
-        base: 'abc',
       ),
       throwsA(
         isA<IndexFault>().having(
@@ -287,7 +354,7 @@ void main() {
       ),
     );
     expect(
-      () => SetRequest.parse('user_story:a/b', base: 'abc'),
+      () => SetRequest.parse('user_story:a/b@0123456789ab'),
       throwsA(
         isA<IndexFault>()
             .having((f) => f.code, 'code', IndexFaultCode.argumentMissing)
@@ -300,39 +367,26 @@ void main() {
             ),
       ),
     );
-    expect(
-      () => SetRequest.parse('user_story:a/b#use_case'),
-      throwsA(
-        isA<IndexFault>()
-            .having((f) => f.code, 'code', IndexFaultCode.argumentMissing)
-            .having(
-              (f) => f.message,
-              'message',
-              startsWith('set needs --base, such as '),
-            ),
-      ),
-    );
   });
 
   test('set parses the address, the target, and the base', () {
     final section = SetRequest.parse(
-      'user_story:login/email_login#use_case',
-      base: 'abc',
+      'user_story:login/email_login#use_case@0123456789ab',
     );
     expect(
       (section.address, section.base),
-      ('user_story:login/email_login', 'abc'),
+      ('user_story:login/email_login', '0123456789ab'),
     );
     expect(
       section.target,
       isA<SectionTarget>().having((t) => t.key, 'key', 'use_case'),
     );
     expect(
-      SetRequest.parse('user_story:a/b', field: 'status', base: 'x').target,
+      SetRequest.parse('user_story:a/b@0123456789ab', field: 'status').target,
       isA<FieldTarget>(),
     );
     expect(
-      SetRequest.parse('user_story:a/b', title: true, base: 'x').target,
+      SetRequest.parse('user_story:a/b@0123456789ab', title: true).target,
       isA<TitleTarget>(),
     );
   });
@@ -381,7 +435,7 @@ void main() {
     );
     expect(
       answer.text,
-      '==> login/email_login (user_story) · $story1#acceptance_criteria · base $written <==\n',
+      '==> user_story:login/email_login#acceptance_criteria@$written · $story1#acceptance_criteria <==\n',
     );
     expect(docOf(answer), {
       'name': 'login/email_login',
@@ -426,12 +480,12 @@ void main() {
         '../../features/f01_login/us01_email_login/USER_STORY.md';
     const newHeading = 'Scenario 1 — [happy] Sign in again';
     const step2 =
-        'step: [login/email_login S2]($storyFromJourney#scenario-2--error-wrong-password)';
+        'step: [login/email_login#S2]($storyFromJourney#scenario-2--error-wrong-password)';
     final root = await writeCheckProject(
       extra: {
         'docs/$journeyDoc':
             '# Sign in\n\n## Goal\nReach the home page.\n\n## Flow\n\n## Steps\n'
-            '### 1. Open\nstep: [login/email_login S1]($storyFromJourney#scenario-1--happy-sign-in)\n\n'
+            '### 1. Open\nstep: [login/email_login#S1]($storyFromJourney#scenario-1--happy-sign-in)\n\n'
             '### 2. Wrong\n$step2\n',
       },
     );
@@ -449,7 +503,7 @@ void main() {
     expect(
       journey,
       contains(
-        'step: [login/email_login S1]($storyFromJourney#${headingSlugOf(newHeading)})\n',
+        'step: [login/email_login#S1]($storyFromJourney#${headingSlugOf(newHeading)})\n',
       ),
     );
     expect(journey, contains('$step2\n'));
@@ -598,7 +652,7 @@ void main() {
             .having(
               (f) => f.current?.heading,
               'heading',
-              '==> login/email_login (user_story) · $story1#use_case · base $current <==',
+              '==> user_story:login/email_login#use_case@$current · $story1#use_case <==',
             ),
       ),
     );
@@ -837,7 +891,7 @@ void main() {
       root,
       (s) => answerSet(
         s,
-        SetRequest.parse(address, title: true, base: titleBase),
+        SetRequest.parse('$address@$titleBase', title: true),
         'Sign in\n',
         generators: noGenerators,
       ),
@@ -1403,7 +1457,7 @@ void main() {
     );
     expect(
       answer.text,
-      '==> login/email_login (user_story) · $story1 · field vision · base ${baseHashOf('vision:\n  - PV-02\n')} <==\n',
+      '==> user_story:login/email_login@${baseHashOf('vision:\n  - PV-02\n')} · $story1 · field vision <==\n',
     );
   });
   test('an FR declares no implements field under the shipped pack, so set refuses it and writes nothing', () async {
@@ -1518,7 +1572,7 @@ void main() {
       root,
       (s) => answerSet(
         s,
-        SetRequest.parse('feature:login', title: true, base: base),
+        SetRequest.parse('feature:login@$base', title: true),
         'Sign in\n',
         generators: noGenerators,
       ),
@@ -1533,7 +1587,7 @@ void main() {
     );
     expect(
       answer.text,
-      '==> login (feature) · $loginFeature · title · base ${baseHashOf('Sign in')} <==\n',
+      '==> feature:login@${baseHashOf('Sign in')} · $loginFeature · title <==\n',
     );
   });
 
@@ -2046,7 +2100,7 @@ void main() {
             .having(
               (f) => f.current?.heading,
               'heading',
-              '==> login/email_login (user_story) · $story1 · field vision · base ${baseHashOf('vision:\n  - PV-09\n')} <==',
+              '==> user_story:login/email_login@${baseHashOf('vision:\n  - PV-09\n')} · $story1 · field vision <==',
             ),
       ),
     );
@@ -2064,7 +2118,7 @@ void main() {
       root,
       (s) => answerSet(
         s,
-        SetRequest.parse(target, title: true, base: emptyBaseHash),
+        SetRequest.parse('$target@$emptyBaseHash', title: true),
         'Create an account\n',
         generators: noGenerators,
       ),
@@ -2082,7 +2136,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse('feature:login', title: true, base: 'x'),
+          SetRequest.parse('feature:login@0123456789ab', title: true),
           '\n',
           generators: noGenerators,
         ),
@@ -2102,7 +2156,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse('feature:login', title: true, base: 'x'),
+          SetRequest.parse('feature:login@0123456789ab', title: true),
           'One\nTwo\n',
           generators: noGenerators,
         ),
@@ -2123,7 +2177,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse('feature:login', title: true, base: 'x'),
+          SetRequest.parse('feature:login@0123456789ab', title: true),
           '   \n',
           generators: noGenerators,
         ),
@@ -2148,7 +2202,7 @@ void main() {
       root,
       (s) => answerSet(
         s,
-        SetRequest.parse(target, title: true, base: base),
+        SetRequest.parse('$target@$base', title: true),
         'Sign in fast\n',
         generators: noGenerators,
       ),
@@ -2159,7 +2213,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse(target, title: true, base: base),
+          SetRequest.parse('$target@$base', title: true),
           'Sign in slow\n',
           generators: noGenerators,
         ),
@@ -2182,7 +2236,7 @@ void main() {
             .having(
               (f) => f.current?.heading,
               'heading',
-              '==> login (feature) · $loginFeature · title · base ${baseHashOf('Sign in fast')} <==',
+              '==> feature:login@${baseHashOf('Sign in fast')} · $loginFeature · title <==',
             ),
       ),
     );
@@ -2422,8 +2476,11 @@ void main() {
     String leadBase(Directory root) => getDoc(root, target)['base']! as String;
 
     test('#_lead parses to a LeadTarget', () {
-      expect(SetRequest.parse(target, base: 'abc').target, isA<LeadTarget>());
-      expect(SetRequest.parse(target, base: 'abc').address, address);
+      expect(
+        SetRequest.parse('$target@0123456789ab').target,
+        isA<LeadTarget>(),
+      );
+      expect(SetRequest.parse('$target@0123456789ab').address, address);
     });
 
     test('the lead is replaced, the doc turns draft, and the new base prints', () async {
@@ -2445,7 +2502,7 @@ void main() {
       final written = baseHashOf('\nNew lead.\n');
       expect(
         answer.text,
-        '==> login/email_login (user_story) · $story1#_lead · base $written <==\n',
+        '==> user_story:login/email_login#_lead@$written · $story1#_lead <==\n',
       );
       expect(docOf(answer)['base'], written);
       expect(docOf(answer)['draft'], isTrue);
@@ -2566,8 +2623,12 @@ void main() {
       expect(
         () => writeIn(
           root,
-          (s) =>
-              answerSet(s, req(target, 'abc'), 'x\n', generators: noGenerators),
+          (s) => answerSet(
+            s,
+            req(target, placeholderBase),
+            'x\n',
+            generators: noGenerators,
+          ),
         ),
         throwsA(
           isA<WriteFault>()
@@ -2582,7 +2643,7 @@ void main() {
               .having(
                 (f) => f.current?.heading,
                 'heading',
-                '==> login/email_login (user_story) · $story1#_lead · base ${baseHashOf('\nOld lead.\n')} <==',
+                '==> user_story:login/email_login#_lead@${baseHashOf('\nOld lead.\n')} · $story1#_lead <==',
               ),
         ),
       );
@@ -2947,7 +3008,7 @@ void main() {
           root,
           (s) => answerSet(
             s,
-            SetRequest.parse(arch, title: true, base: base),
+            SetRequest.parse('$arch@$base', title: true),
             'Signup architecture\n',
             generators: noGenerators,
           ),
@@ -2965,7 +3026,7 @@ void main() {
           root,
           (s) => answerSet(
             s,
-            SetRequest.parse(arch, title: true, base: base),
+            SetRequest.parse('$arch@$base', title: true),
             'Renamed\n',
             generators: noGenerators,
           ),
@@ -3076,7 +3137,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse(arch, title: true, base: titleBase(root)),
+          SetRequest.parse('$arch@${titleBase(root)}', title: true),
           'Signup architecture\n',
           generators: noGenerators,
         ),
@@ -3146,7 +3207,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse(arch, title: true, base: titleBase(root)),
+          SetRequest.parse('$arch@${titleBase(root)}', title: true),
           'Renamed\n',
           generators: noGenerators,
         ),
@@ -3240,7 +3301,7 @@ void main() {
           ),
           'the title': (
             (root) =>
-                SetRequest.parse(address, title: true, base: titleBase(root)),
+                SetRequest.parse('$address@${titleBase(root)}', title: true),
             'Sign in fast\n',
             true,
             withLead.replaceFirst('# Sign in with email', '# Sign in fast'),
@@ -3376,62 +3437,62 @@ void main() {
     // Each row: the request, its stdin, and the fault it refuses with.
     final refusals = <String, (SetRequest, String, Matcher)>{
       'an open fence in a section body': (
-        req('$address#acceptance_criteria', 'x'),
+        req('$address#acceptance_criteria', placeholderBase),
         '```\ncode\n',
         throwsIndexFault(IndexFaultCode.argumentInvalid),
       ),
       'a ## line in a section body': (
-        req('$address#acceptance_criteria', 'x'),
+        req('$address#acceptance_criteria', placeholderBase),
         'a\n## Sub\nb\n',
         throwsIndexFault(IndexFaultCode.argumentInvalid),
       ),
       'a ## line in the lead': (
-        req('$address#_lead', 'x'),
+        req('$address#_lead', placeholderBase),
         '## Sub\n',
         throwsIndexFault(IndexFaultCode.argumentInvalid),
       ),
       'a # line in the lead': (
-        req('$address#_lead', 'x'),
+        req('$address#_lead', placeholderBase),
         '# Title\n',
         throwsIndexFault(IndexFaultCode.argumentInvalid),
       ),
       'an open fence in the lead': (
-        req('$address#_lead', 'x'),
+        req('$address#_lead', placeholderBase),
         '```\ncode\n',
         throwsIndexFault(IndexFaultCode.argumentInvalid),
       ),
       'a title of two lines': (
-        SetRequest.parse(address, title: true, base: 'x'),
+        SetRequest.parse('$address@0123456789ab', title: true),
         'one\ntwo\n',
         throwsIndexFault(IndexFaultCode.argumentInvalid),
       ),
       'a title of no line': (
-        SetRequest.parse(address, title: true, base: 'x'),
+        SetRequest.parse('$address@0123456789ab', title: true),
         '\n',
         throwsIndexFault(IndexFaultCode.argumentInvalid),
       ),
       'the draft field': (
-        fieldReq(address, 'draft', 'x'),
+        fieldReq(address, 'draft', placeholderBase),
         'true\n',
         throwsWriteFault(WriteFaultCode.fieldNotWritable),
       ),
       'a value for a feature status': (
-        fieldReq('feature:login', 'status', 'x'),
+        fieldReq('feature:login', 'status', placeholderBase),
         'implemented\n',
         throwsWriteFault(WriteFaultCode.fieldNotWritable),
       ),
       'a value its field does not take': (
-        fieldReq(address, 'vision', 'x'),
+        fieldReq(address, 'vision', placeholderBase),
         'PV-01\n',
         throwsWriteFault(WriteFaultCode.fieldValueInvalid),
       ),
       'a required field removed': (
-        fieldReq(fr, 'traced_from', 'x'),
+        fieldReq(fr, 'traced_from', placeholderBase),
         '\n',
         throwsWriteFault(WriteFaultCode.requiredTarget),
       ),
       'an undeclared field given a value': (
-        fieldReq(address, 'size', 'x'),
+        fieldReq(address, 'size', placeholderBase),
         '1\n',
         throwsWriteFault(WriteFaultCode.fieldUnknown),
       ),
@@ -3471,16 +3532,16 @@ void main() {
       final root = await writeWriteProject();
       checkPartIn(
         root,
-        req('$address#use_case', 'x'),
+        req('$address#use_case', placeholderBase),
         '## Use Case\nSign in.\n',
       );
       checkPartIn(
         root,
-        req('$address#use_case', 'x'),
+        req('$address#use_case', placeholderBase),
         '```\n## Sub\n```\nbody\n',
       );
-      checkPartIn(root, fieldReq(address, 'size', 'x'), '\n');
-      checkPartIn(root, req('$address#_lead', 'x'), 'A lead.\n');
+      checkPartIn(root, fieldReq(address, 'size', placeholderBase), '\n');
+      checkPartIn(root, req('$address#_lead', placeholderBase), 'A lead.\n');
     });
 
     test('checkPartText refuses a ## line after the first line, which may be the own header', () async {
@@ -3488,7 +3549,7 @@ void main() {
       expect(
         () => checkPartIn(
           root,
-          req('$address#use_case', 'x'),
+          req('$address#use_case', placeholderBase),
           '## Use Case\nSign in.\n## Sub\n',
         ),
         throwsIndexFault(IndexFaultCode.argumentInvalid),
@@ -3506,7 +3567,7 @@ void main() {
             root,
             (s) => answerSet(
               s,
-              SetRequest.parse('feature:signup', title: true, base: 'x'),
+              SetRequest.parse('feature:signup@0123456789ab', title: true),
               'one\ntwo\n',
               generators: noGenerators,
             ),
@@ -3525,7 +3586,7 @@ void main() {
             root,
             (s) => answerSet(
               s,
-              req('user_story:login/no_such#_lead', 'x'),
+              req('user_story:login/no_such#_lead', placeholderBase),
               '```\nopen\n',
               generators: noGenerators,
             ),
@@ -3538,11 +3599,12 @@ void main() {
     test('removing a required field on a stale base is required_target, and a required section keeps base_mismatch', () async {
       final root = await writeWriteProject();
       expect(
-        () => spliceIn(root, fieldReq(fr, 'traced_from', 'stale'), '\n'),
+        () =>
+            spliceIn(root, fieldReq(fr, 'traced_from', placeholderBase), '\n'),
         throwsWriteFault(WriteFaultCode.requiredTarget),
       );
       expect(
-        () => spliceIn(root, req('$address#use_case', 'stale'), ''),
+        () => spliceIn(root, req('$address#use_case', placeholderBase), ''),
         throwsWriteFault(WriteFaultCode.baseMismatch),
       );
     });
@@ -3569,7 +3631,7 @@ void main() {
 
   group('a naming line in a text is refused,', () {
     const naming =
-        '==> other (feature) · prds/features/f01_other/FEATURE.md#problem · base 55884d229b07 <==';
+        '==> feature:other#problem@55884d229b07 · prds/features/f01_other/FEATURE.md#problem <==';
     const target = 'user_story:login/email_login#use_case';
 
     Matcher refusesNamingLine(String line) => throwsA(
@@ -3626,8 +3688,11 @@ void main() {
       () async {
         final root = await writeWriteProject();
         expect(
-          () =>
-              checkPartIn(root, req('$story1#_lead', 'x'), 'Lead.\n$naming\n'),
+          () => checkPartIn(
+            root,
+            req('$story1#_lead', placeholderBase),
+            'Lead.\n$naming\n',
+          ),
           refusesNamingLine(naming),
         );
       },
@@ -3638,7 +3703,7 @@ void main() {
       try {
         checkPartIn(
           root,
-          fieldReq(story1, 'vision', 'x'),
+          fieldReq(story1, 'vision', placeholderBase),
           '- PV-01\n$naming\n',
         );
       } on IndexFault catch (fault) {
@@ -3736,12 +3801,7 @@ void main() {
         '.specstone/records/jaspr/f01_login/IMPLEMENTATION.md';
 
     SetRequest jaspr(String address, String base, {String? field}) =>
-        SetRequest.parse(
-          address,
-          field: field,
-          base: base,
-          codeTarget: 'jaspr',
-        );
+        SetRequest.parse('$address@$base', field: field, codeTarget: 'jaspr');
 
     test('--target jaspr writes the covers of the jaspr twin only and leaves it approved', () async {
       final root = await writeTwinProject();
@@ -3769,6 +3829,33 @@ void main() {
       expect(readDoc(root, flutterTwinRecord), flutterBefore);
       expect(docOf(answer)['path'], jasprTwinRecord);
       expect(docOf(answer)['draft'], isFalse);
+    });
+
+    test('a missing section of a twin is section_not_found naming the twin by its DocPath', () async {
+      final root = await writeTwinProject();
+      expect(
+        () => writeIn(
+          root,
+          (s) => answerSet(
+            s,
+            SetRequest.parse(
+              'architecture:login#notes@$emptyBaseHash',
+              codeTarget: 'jaspr',
+            ),
+            'x\n',
+            generators: noGenerators,
+          ),
+        ),
+        throwsA(
+          isA<IndexFault>()
+              .having((f) => f.code, 'code', IndexFaultCode.sectionNotFound)
+              .having(
+                (f) => f.message,
+                'message',
+                startsWith('$jasprArchitecture holds no section'),
+              ),
+        ),
+      );
     });
 
     test('a name that two targets share is argument_invalid listing both docs without --target, and --target must name a target', () async {
@@ -3805,9 +3892,8 @@ void main() {
           (s) => answerSet(
             s,
             SetRequest.parse(
-              twinRecord,
+              '$twinRecord@$base',
               field: 'covers',
-              base: base,
               codeTarget: 'dart',
             ),
             '- app/lib/login/\n',
@@ -3905,9 +3991,8 @@ void main() {
             (s) => answerSet(
               s,
               SetRequest.parse(
-                path,
+                '$path@${fieldBase(root, path, 'implements')}',
                 field: 'implements',
-                base: fieldBase(root, path, 'implements'),
               ),
               '- $entry\n',
               generators: noGenerators,
@@ -4003,7 +4088,7 @@ void main() {
         '==> old <==\n$oldText\n==> new <==\n$newText\n';
 
     SetRequest replaceReq(String target, String base) =>
-        SetRequest.parse(target, base: base, replace: true);
+        SetRequest.parse('$target@$base', replace: true);
 
     ReadAnswer replace(Directory root, String target, String text) => writeIn(
       root,
@@ -4036,7 +4121,7 @@ void main() {
       );
       expect(
         answer.text,
-        '==> login/sign_out (user_story) · $story2#use_case · base $written <==\n',
+        '==> user_story:login/sign_out#use_case@$written · $story2#use_case <==\n',
       );
       expect(docOf(answer)['base'], written);
       expect(docOf(answer)['draft'], isTrue);
@@ -4063,7 +4148,7 @@ void main() {
               .having(
                 (f) => f.current?.heading,
                 'heading',
-                '==> login/email_login (user_story) · $story1#use_case · base $current <==',
+                '==> user_story:login/email_login#use_case@$current · $story1#use_case <==',
               ),
         ),
       );
@@ -4308,7 +4393,7 @@ void main() {
   group('set refuses and lays out edge cases of one section or field', () {
     const useCase = 'user_story:login/email_login#use_case';
     const naming =
-        '==> other (feature) · prds/features/f01_other/FEATURE.md#problem · base 55884d229b07 <==';
+        '==> feature:other#problem@55884d229b07 · prds/features/f01_other/FEATURE.md#problem <==';
     const paddedArch =
         '---\ndraft: true\n---\n\n# Signup architecture\n\n## Components\n'
         '| Component   | Responsibility |\n|-------------|----------------|\n'
@@ -4674,7 +4759,7 @@ void main() {
     const matrix = '$address#verification_matrix';
     const notes = '$address#notes';
     SetRequest replaceOf(String target, String base) =>
-        SetRequest.parse(target, base: base, replace: true);
+        SetRequest.parse('$target@$base', replace: true);
 
     for (final isDraft in [false, true]) {
       final state = isDraft ? 'a draft' : 'an approved';
@@ -4942,7 +5027,7 @@ void main() {
                 .having(
                   (f) => f.message,
                   'message',
-                  '$story1: its retired_ids is not a YAML list of IDs; fix it '
+                  'user_story:login/email_login: its retired_ids is not a YAML list of IDs; fix it '
                       'by hand before a write that retires an ID',
                 ),
           ),
@@ -5007,8 +5092,7 @@ void main() {
           (s) => answerSet(
             s,
             SetRequest.parse(
-              target,
-              base: sectionBase(root, target),
+              '$target@${sectionBase(root, target)}',
               replace: replace,
             ),
             text,
@@ -5103,8 +5187,7 @@ void main() {
           (s) => answerSet(
             s,
             SetRequest.parse(
-              useCase,
-              base: sectionBase(root, useCase),
+              '$useCase@${sectionBase(root, useCase)}',
               replace: true,
             ),
             '==> old <==\n[x](user_story:a/b)\n==> new <==\n[x](../p.md)\n',

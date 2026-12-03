@@ -1,5 +1,5 @@
-import 'package:specstone_core/src/doc_model/doc_splice.dart'
-    show isFingerprint;
+import 'package:specstone_core/src/doc_model/reference_grammar.dart'
+    show namesDocPath, readBaseSuffix;
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
@@ -28,11 +28,9 @@ base class ReadAnswer {
   final int exitStatus;
 }
 
-/// Returns `<name> (<doc type>)` for [doc], or its name alone when untyped.
-String nameWithType(IndexedDoc doc) {
-  final typeId = doc.docTypeId;
-  return typeId == null ? doc.name : '${doc.name} ($typeId)';
-}
+/// Returns the name that [doc] prints as: `<doc type>:<name>` when that names
+/// one doc of [index], else its DocPath.
+String printedName(DocIndex index, IndexedDoc doc) => index.addressOf(doc);
 
 const _arrowOpen = '==>';
 const _arrowClose = '<==';
@@ -41,13 +39,11 @@ const _namingClose = ' $_arrowClose';
 const _namingSeparator = ' · ';
 const _namingFieldPart = 'field ';
 const _namingTitlePart = 'title';
-const _namingBasePart = 'base ';
 const _namingUnchangedPart = 'unchanged';
 const _namingSummaryPart = 'summary';
 const _namingRemovedPart = 'removed ';
 const _namingFieldSeparator = '$_namingSeparator$_namingFieldPart';
 const _namingTitleSeparator = '$_namingSeparator$_namingTitlePart';
-const _namingBaseSeparator = '$_namingSeparator$_namingBasePart';
 
 /// The parts that close a naming line, in the order to drop them from its end.
 const _closingParts = [
@@ -55,21 +51,31 @@ const _closingParts = [
   '$_namingSeparator$_namingUnchangedPart',
 ];
 
-final _typedHead = RegExp(r'^\S+ \([^()\s]+\) · (.+)$');
 final _lineEndBlanks = RegExp(r'[ \t]+$');
 
+/// The ` · base <hash>` tail the naming line carried before the base moved
+/// onto the name.
+final _oldBaseTail = RegExp(
+  '${RegExp.escape(_namingSeparator)}base [0-9a-f]{12}\$',
+);
+
 /// Returns the line that heads the text of [doc] in `get`, `set`, `refs`, and
-/// `context`: `==> <name> (<doc type>) · <DocPath> <==`.
+/// `context`: `==> <doc type>:<name>[#<key>]@<base> · <DocPath>[#<key>] <==`.
 ///
 /// The path part names the target a [base] belongs to: `<DocPath>#<sectionKey>`
-/// for a section (`_lead` for the lead), else `<DocPath>`; a [fieldId] adds
+/// for a section (`_lead` for the lead), else `<DocPath>`; a section key also
+/// follows the name, and a [base] follows that as `@<base>`. An [itemId]
+/// follows the name in place of the key, so an item reads
+/// `<name>#<ID> · <DocPath>#<sectionKey>`. A [fieldId] adds
 /// ` · field <id>` and a [title] adds ` · title`, at most one of the three.
-/// A [base] adds ` · base <base>`, [unchanged] adds ` · unchanged`, and
-/// [summary] adds ` · summary`, and a [removed] list adds ` · removed ` and
-/// its entries joined by `, `, in that order before the closing ` <==`.
+/// [unchanged] adds ` · unchanged`, [summary] adds ` · summary`, and a
+/// [removed] list adds ` · removed ` and its entries joined by `, `, in that
+/// order before the closing ` <==`.
 String namingLine(
+  DocIndex index,
   IndexedDoc doc, {
   String? sectionKey,
+  String? itemId,
   String? fieldId,
   bool title = false,
   String? base,
@@ -83,10 +89,15 @@ String namingLine(
     'a naming line names one target: a section, a field, or the title',
   );
   final path = sectionKey == null ? doc.docPath : '${doc.docPath}#$sectionKey';
-  return '$_namingOpen${nameWithType(doc)}$_namingSeparator$path'
+  final key = switch ((itemId, sectionKey)) {
+    (final id?, _) => '#$id',
+    (_, final section?) => '#$section',
+    _ => '',
+  };
+  return '$_namingOpen${printedName(index, doc)}$key'
+      '${base == null ? '' : '@$base'}$_namingSeparator$path'
       '${fieldId == null ? '' : '$_namingSeparator$_namingFieldPart$fieldId'}'
       '${title ? '$_namingSeparator$_namingTitlePart' : ''}'
-      '${base == null ? '' : '$_namingSeparator$_namingBasePart$base'}'
       '${unchanged ? '$_namingSeparator$_namingUnchangedPart' : ''}'
       '${summary ? '$_namingSeparator$_namingSummaryPart' : ''}'
       '${removed == null ? '' : _removedPart(removed)}$_namingClose';
@@ -98,14 +109,19 @@ const stubLoadedBy = 'CLAUDE.md';
 const _stubLoadedByPart = '${_namingSeparator}loaded by $stubLoadedBy';
 
 /// Returns the line that stands for an imported [doc] in a bundle:
-/// `==> <name> (<doc type>) · <DocPath> · loaded by CLAUDE.md <==`.
-String stubLine(IndexedDoc doc) =>
-    '$_namingOpen${nameWithType(doc)}$_namingSeparator${doc.docPath}'
-    '$_stubLoadedByPart$_namingClose';
+/// `==> <doc type>:<name> · <DocPath> · loaded by CLAUDE.md <==`.
+String stubLine(DocIndex index, IndexedDoc doc) =>
+    stubLineOf(printedName(index, doc), doc.docPath);
+
+/// Returns the stub line of the doc at [docPath] that prints as [name].
+String stubLineOf(String name, String docPath) =>
+    '$_namingOpen$name$_namingSeparator$docPath$_stubLoadedByPart'
+    '$_namingClose';
 
 /// Returns the closing-list name of an imported [doc]:
-/// `<name> (<doc type>) · loaded by CLAUDE.md`.
-String stubListName(IndexedDoc doc) => '${nameWithType(doc)}$_stubLoadedByPart';
+/// `<doc type>:<name> · loaded by CLAUDE.md`.
+String stubListName(DocIndex index, IndexedDoc doc) =>
+    '${printedName(index, doc)}$_stubLoadedByPart';
 
 String _removedPart(List<String> removed) =>
     '$_namingSeparator$_namingRemovedPart${removed.join(', ')}';
@@ -122,7 +138,7 @@ final class NamingLine {
   /// The path part as written, with any `#<key>`.
   final String path;
 
-  /// The base hash when the line ends in ` · base <hash>`, else null.
+  /// The base hash when the name ends in `@<hash>`, else null.
   final String? base;
 
   /// The id of a ` · field <id>` part, else null.
@@ -132,16 +148,15 @@ final class NamingLine {
   final bool isTitle;
 }
 
-/// Returns what [line], its trailing spaces and tabs dropped, names, or null
-/// when it is no naming line or its path is empty.
-///
-/// It opens `==> ` at column 0 and closes ` <==`; the known tails come off the
-/// right end first, then `path` is what follows the name part, so a path
-/// holding ` · ` reads whole. A guide's `==> <type> <==` has the text between
-/// the arrows as its path. Everything from the last ` · base ` to the end is
-/// the base tail, and `base` is set only when that tail is 12 lowercase hex
-/// characters, so an ` · unchanged` or ` · summary` tail leaves it null.
-NamingLine? readNamingLine(String line) {
+/// A naming line less its arrows and closing parts.
+final class _NamingHead {
+  const new({required this.text, required this.hasClosingPart});
+
+  final String text;
+  final bool hasClosingPart;
+}
+
+_NamingHead? _headOf(String line) {
   final text = line.replaceFirst(_lineEndBlanks, '');
   if (text.length < _namingOpen.length + _namingClose.length ||
       !text.startsWith(_namingOpen) ||
@@ -152,20 +167,39 @@ NamingLine? readNamingLine(String line) {
     _namingOpen.length,
     text.length - _namingClose.length,
   );
-
   var hasClosingPart = false;
+  final removedAt = head.lastIndexOf('$_namingSeparator$_namingRemovedPart');
+  if (removedAt >= 0) {
+    head = head.substring(0, removedAt);
+    hasClosingPart = true;
+  }
   for (final part in _closingParts) {
     if (head.endsWith(part)) {
       head = head.substring(0, head.length - part.length);
       hasClosingPart = true;
     }
   }
-  String? hash;
-  final baseAt = head.lastIndexOf(_namingBaseSeparator);
-  if (baseAt >= 0) {
-    hash = head.substring(baseAt + _namingBaseSeparator.length);
-    head = head.substring(0, baseAt);
-  }
+  return _NamingHead(text: head, hasClosingPart: hasClosingPart);
+}
+
+/// Returns whether [line] is a naming line in the old form, one that ends in
+/// ` · base <hash>` instead of carrying the hash as `@<hash>` on the name.
+bool hasOldBaseTail(String line) =>
+    _headOf(line)?.text.contains(_oldBaseTail) ?? false;
+
+/// Returns what [line], its trailing spaces and tabs dropped, names, or null
+/// when it is no naming line, holds the old ` · base <hash>` tail, or its path
+/// is empty.
+///
+/// It opens `==> ` at column 0 and closes ` <==`; the known tails come off the
+/// right end first, then `path` is what follows the name part, so a path
+/// holding ` · ` reads whole. A guide's `==> <type> <==` has the text between
+/// the arrows as its path. `base` is the `@<hash>` that ends the name part,
+/// left null by an ` · unchanged`, ` · summary`, or ` · removed …` tail.
+NamingLine? readNamingLine(String line) {
+  final read = _headOf(line);
+  if (read == null || read.text.contains(_oldBaseTail)) return null;
+  var head = read.text;
   final isTitle = head.endsWith(_namingTitleSeparator);
   if (isTitle) {
     head = head.substring(0, head.length - _namingTitleSeparator.length);
@@ -180,11 +214,11 @@ NamingLine? readNamingLine(String line) {
     }
   }
 
-  final path = _pathOf(head);
-  if (path.isEmpty) return null;
+  final named = _splitName(head);
+  if (named.path.isEmpty) return null;
   return NamingLine(
-    path: path,
-    base: !hasClosingPart && hash != null && isFingerprint(hash) ? hash : null,
+    path: named.path,
+    base: read.hasClosingPart ? null : named.base,
     fieldId: fieldId,
     isTitle: isTitle,
   );
@@ -203,35 +237,49 @@ bool hasNamingLineShape(String line) {
       text.endsWith(_arrowClose);
 }
 
-/// Returns the path of a naming line whose tails [head] no longer holds.
-String _pathOf(String head) {
+/// The path and base of a naming line whose tails are gone.
+final class _NameAndPath {
+  const new({required this.path, required this.base});
+
+  final String path;
+  final String? base;
+}
+
+/// Splits [head] where the name part ends: at the ` · ` after which the rest
+/// is the path the name part, less its `@<hash>`, names; else at the first.
+_NameAndPath _splitName(String head) {
   var at = head.indexOf(_namingSeparator);
   while (at > 0) {
-    final name = head.substring(0, at);
+    final name = readBaseSuffix(head.substring(0, at));
     final rest = head.substring(at + _namingSeparator.length);
-    if (rest == name || rest.startsWith('$name#')) return rest;
+    final bare = name?.rest ?? head.substring(0, at);
+    if (namesDocPath(bare, rest)) {
+      return _NameAndPath(path: rest, base: name?.hash);
+    }
     at = head.indexOf(_namingSeparator, at + 1);
   }
-  final typed = _typedHead.firstMatch(head);
-  if (typed != null) return typed.group(1)!;
   at = head.indexOf(_namingSeparator);
-  return at < 0 ? head : head.substring(at + _namingSeparator.length);
+  if (at < 0) return _NameAndPath(path: head, base: null);
+  return _NameAndPath(
+    path: head.substring(at + _namingSeparator.length),
+    base: readBaseSuffix(head.substring(0, at))?.hash,
+  );
 }
 
 /// Returns the one-line description of [doc].
 ///
-/// It is the name with its doc type, ` — <title>` when there is one, then
+/// It is the printed name, ` — <title>` when there is one, then
 /// ` · ` and its status, `draft`, and size in tokens, each when it applies.
 String docLine(DocIndex index, IndexedDoc doc) =>
-    docLineWithStatus(doc, statusPartOf(index, doc, null));
+    docLineWithStatus(index, doc, statusPartOf(index, doc, null));
 
 /// Returns [doc]'s line as [docLine] prints it, with [status] in its status
 /// part: the one status, or each code target's `<target>: <status>` joined
 /// by `, `.
-String docLineWithStatus(IndexedDoc doc, String? status) {
+String docLineWithStatus(DocIndex index, IndexedDoc doc, String? status) {
   final title = doc.title;
   final parts = [?status, if (doc.isDraft) 'draft', '${doc.tokens} tokens'];
-  return '${nameWithType(doc)}${title == null ? '' : ' — $title'}'
+  return '${printedName(index, doc)}${title == null ? '' : ' — $title'}'
       ' · ${parts.join(' · ')}';
 }
 

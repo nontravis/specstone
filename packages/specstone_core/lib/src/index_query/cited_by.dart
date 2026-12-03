@@ -1,5 +1,7 @@
 import 'dart:collection';
 
+import 'package:specstone_core/src/doc_model/reference_grammar.dart'
+    show scenarioIdPrefix;
 import 'package:specstone_core/src/index_query/bundle.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/held_sections.dart';
@@ -19,7 +21,7 @@ import 'package:specstone_core/src/index_query/models/line_range.dart';
 import 'package:specstone_core/src/index_query/models/link_cite.dart';
 import 'package:specstone_core/src/index_query/models/link_text.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart'
-    show nameWithType;
+    show printedName;
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
 import 'package:specstone_core/src/templates/merged_set.dart';
 
@@ -90,6 +92,14 @@ Map<CitedPlace, List<CitedBy>> scanCitedBy(
   required Iterable<IndexedLink> links,
 }) {
   final byPath = {for (final doc in docs) doc.docPath: doc};
+  final sameNamed = <String, int>{};
+  for (final doc in docs) {
+    sameNamed.update(
+      '${doc.docTypeId}:${doc.name}',
+      (n) => n + 1,
+      ifAbsent: () => 1,
+    );
+  }
   final sources = <String>{};
   final targets = <String>{};
   for (final IndexedLink(:source, :target) in links) {
@@ -119,6 +129,10 @@ Map<CitedPlace, List<CitedBy>> scanCitedBy(
         ? targetOf(source)
         : load(source);
     if (reader == null) continue;
+    final address = docAddress(
+      source,
+      sameNamed: sameNamed['${source.docTypeId}:${source.name}']!,
+    );
     for (final line in reader.linkLines) {
       final places = _citesOn(byPath, reader, line, targetOf);
       if (places.isEmpty) continue;
@@ -126,8 +140,9 @@ Map<CitedPlace, List<CitedBy>> scanCitedBy(
         docPath: source.docPath,
         name: source.name,
         docType: reader.docTypeId,
+        address: address,
         byItem: reader.itemHolding(line),
-        bySection: reader.sectionKeyHolding(line),
+        bySection: sectionKeyAt(reader._sections, reader.facts, line),
       );
       for (final place in places) {
         if ((seen[place] ??= {}).add(by)) (cited[place] ??= []).add(by);
@@ -137,11 +152,19 @@ Map<CitedPlace, List<CitedBy>> scanCitedBy(
   return cited;
 }
 
-/// Returns `  · cited by <name> (<doc type>) <item ID> #<section>` for [by],
-/// the item ID `—` when it has none.
+/// Returns the cited-by line of [by]: its address and `#<item ID>`, or
+/// `#<section key>` when it has no item ID; a scenario prints as `S<N>`.
 String citedByLineOf(CitedBy by) =>
-    '  · cited by ${by.name} (${by.docType}) ${by.byItem ?? '—'} '
-    '#${by.bySection}';
+    '  · cited by ${by.address}#${printedPartOf(by.byItem, by.bySection)}';
+
+/// Returns the `#` part a printed address gives a unit: its [item] ID, or its
+/// [section] key when it has none; a scenario prints as `S<N>`.
+String printedPartOf(String? item, String section) {
+  if (item == null) return section;
+  return item.startsWith(scenarioIdPrefix)
+      ? 'S${item.substring(scenarioIdPrefix.length)}'
+      : item;
+}
 
 /// Returns the items and `###` blocks of the section [at] of [doc], whose held
 /// sections [section] reads, that [cited] holds lines for and whose lines lie
@@ -349,7 +372,7 @@ Map<int, List<String>> citedLinesAfter(
 /// `item <ID>` for an item or `block <anchor>` for a block, the
 /// `#<section key>` alone for a section, and the doc alone for a whole doc,
 /// then ends ` · cited by <==`.
-String citedByPartBlock(IndexedDoc doc, CitedItem item) {
+String citedByPartBlock(DocIndex index, IndexedDoc doc, CitedItem item) {
   final place = switch (item.kind) {
     CitedKind.item =>
       '${doc.docPath}#${item.sectionKey} · '
@@ -357,20 +380,20 @@ String citedByPartBlock(IndexedDoc doc, CitedItem item) {
     CitedKind.section => '${doc.docPath}#${item.sectionKey}',
     CitedKind.doc => doc.docPath,
   };
-  return '==> ${nameWithType(doc)} · $place · cited by <==\n'
+  return '==> ${printedName(index, doc)} · $place · cited by <==\n'
       '${[for (final by in item.by) citedByLineOf(by)].join('\n')}';
 }
 
 /// Returns the closing-list name of the part [citedByPartBlock] gives for
-/// [item] of [doc], `<name> (<doc type>) · cited by`, then ` [<ID>]` for an
+/// [item] of [doc], `<doc type>:<name> · cited by`, then ` [<ID>]` for an
 /// item or block and ` [#<section key>]` for a section.
-String citedByListName(IndexedDoc doc, CitedItem item) {
+String citedByListName(DocIndex index, IndexedDoc doc, CitedItem item) {
   final mark = switch (item.kind) {
     CitedKind.item => ' [${item.item}]',
     CitedKind.section => ' [#${item.sectionKey}]',
     CitedKind.doc => '',
   };
-  return '${nameWithType(doc)} · cited by$mark';
+  return '${printedName(index, doc)} · cited by$mark';
 }
 
 /// Returns [items] as the `citedBy` objects of `--json`, one per citer: the
@@ -443,7 +466,7 @@ List<CitedPlace> _citesOn(
         found.add(place(CitedKind.section, sectionKey));
       case HeadingBlockCite():
         found.add(place(CitedKind.item, link.anchor));
-      case DocCite() || OtherAnchorCite():
+      case DocCite():
         found.add(place(CitedKind.doc, null));
       case UnresolvedCite():
         break;
@@ -528,18 +551,7 @@ final class _Doc {
     return holding;
   }
 
-  /// Returns the key of the section that holds file line [line], the lead's
-  /// key for a line before the first section.
-  String sectionKeyHolding(int line) {
-    final at = _sectionHolding(line);
-    if (at < 0) return leadKey;
-    return _sections[at].key;
-  }
-
-  /// Returns the index of the section that holds file line [line], its header
-  /// line included, or -1 for a line before the first section.
-  int _sectionHolding(int line) =>
-      facts.sectionLines.lastIndexWhere((start) => start <= line);
+  int _sectionHolding(int line) => sectionIndexHolding(facts, line);
 
   List<_ItemExtent> _extentsAt(int at) => _extents[at] ??= _extentsOf(at);
 

@@ -155,9 +155,7 @@ void main() {
       binary,
       [
         'set',
-        'user_story:login/sign_out#use_case',
-        '--base',
-        baseHashOf('\nSign out.\n'),
+        'user_story:login/sign_out#use_case@${baseHashOf('\nSign out.\n')}',
       ],
       workingDirectory: root.path,
       environment: environment,

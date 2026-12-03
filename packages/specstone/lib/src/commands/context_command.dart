@@ -201,7 +201,7 @@ class ContextCommand extends SpecstoneCommand {
     }
 
     ReadAnswer answered(ReadSession session, ContextAnswer answer) {
-      if (!writesFile) return answer;
+      if (!writesFile) return _withRun(answer);
       return answerBundleFile(
         answer,
         out == null
@@ -293,6 +293,29 @@ class ContextCommand extends SpecstoneCommand {
       );
       return answered(session, answer);
     }, asJson: asJson);
+  }
+
+  /// Returns [answer] with the run line that reads an over-budget bundle
+  /// whole: the call as given, its `--budget` swapped for `--out`.
+  ContextAnswer _withRun(ContextAnswer answer) {
+    if (answer.json['overBudget'] != true) return answer;
+    final command = commandAsGiven(
+      without: const {'--budget'},
+      added: const ['--out'],
+    );
+    return ContextAnswer(
+      text: '${answer.text}${runLine(command)}\n',
+      json: {
+        ...answer.json,
+        'run': [command],
+      },
+      warnings: answer.warnings,
+      exitStatus: answer.exitStatus,
+      entries: answer.entries,
+      tokens: answer.tokens,
+      codeTarget: answer.codeTarget,
+      refs: answer.refs,
+    );
   }
 
   /// Lists the sync groups of the changed code and writes one file per group;

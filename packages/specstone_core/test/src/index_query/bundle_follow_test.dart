@@ -531,14 +531,16 @@ void main() {
     },
   );
   test(
-    'a link to an anchor that names no section or block appends nothing',
+    'a link to the title anchor appends the doc as no fragment does',
     () async {
-      expect(
-        await followed(
-          'See [the ranges title]($_specs/topics/ranges.md#ranges).',
-        ),
-        isEmpty,
+      final titled = await followed(
+        'See [the ranges title]($_specs/topics/ranges.md#ranges).',
       );
+      final bare = await followed(
+        'See [the ranges title]($_specs/topics/ranges.md).',
+      );
+      expect(titled, isNotEmpty);
+      expect(titled.map(_id), bare.map(_id));
     },
   );
   test('the links of one line append their parts in source order', () async {
@@ -830,11 +832,31 @@ void main() {
         _measurementFile: _measurement,
         _story:
             '# Agent signs in with email\n\n## Use Case\nSee '
-            '[nope]($_measurementFromStory#nope) and [title]($_measurementFromStory#fewer-resets).\n',
+            '[nope]($_measurementFromStory#nope).\n',
       });
 
       expect(_measurementParts(parts), isEmpty);
     });
+    test(
+      'a title anchor prints the doc as a link with no fragment does',
+      () async {
+        final bare = await followedFrom('login/email_login', {
+          _measurementFile: _measurement,
+          _story:
+              '# Agent signs in with email\n\n## Use Case\nSee '
+              '[resets]($_measurementFromStory).\n',
+        });
+        final titled = await followedFrom('login/email_login', {
+          _measurementFile: _measurement,
+          _story:
+              '# Agent signs in with email\n\n## Use Case\nSee '
+              '[title]($_measurementFromStory#fewer-resets).\n',
+        });
+
+        expect(_measurementParts(titled), isNotEmpty);
+        expect(_measurementParts(titled), _measurementParts(bare));
+      },
+    );
     test('one naming line however many links', () async {
       final parts = await followedFrom('login/email_login', {
         ...linkedFromProject,

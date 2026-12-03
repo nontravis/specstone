@@ -509,11 +509,11 @@ void main() {
     expect(
       refs,
       contains(
-        '==> shop (rulebook) · $shopDomain#invariants · item INV-1 · cited by <==\n'
-        '  · cited by shop/pay/card (user_story) — #use_case\n',
+        '==> rulebook:shop · $shopDomain#invariants · item INV-1 · cited by <==\n'
+        '  · cited by user_story:shop/pay/card#use_case\n',
       ),
     );
-    expect(refs, isNot(contains('cited by shop (architecture)')));
+    expect(refs, isNot(contains('cited by architecture:shop')));
   });
 
   test('no piece without ancestor spec docs', () async {

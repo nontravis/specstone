@@ -187,6 +187,7 @@ void main() {
         'section': '[Points]($note#points)',
         'item': '[NOTE-1]($note#points)',
         'item range': '[NOTE-1]($note#points) to [NOTE-2]($note#points)',
+        'title': '[Note one]($note#note-one)',
       };
       for (final MapEntry(:key, :value) in links.entries) {
         test(key, () async {
@@ -235,9 +236,6 @@ void main() {
         ),
         'a missing anchor': noteFiles(
           more: storyLinking('[Gone]($note#no_such_section)'),
-        ),
-        'a title anchor': noteFiles(
-          more: storyLinking('[Note one]($note#note-one)'),
         ),
       };
       for (final MapEntry(:key, :value) in cases.entries) {

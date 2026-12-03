@@ -165,6 +165,12 @@ void main() {
             .name,
         isNull,
       );
+      expect(
+        whole.findings
+            .firstWhere((f) => f.kind == FindingKind.fileUnreadable)
+            .textLine,
+        startsWith('docs/$loginNf:1: file_unreadable'),
+      );
       expect(whole.warnings, isEmpty);
       final targeted = await checkOf(project, target: 'login');
       expect(spots(targeted, FindingKind.fileUnreadable), [
@@ -1355,7 +1361,7 @@ void main() {
         expect(context.codeFilesRead, 2);
         expect(context.codeTextOf(jaspr, 'app/lib/gone.dart'), isNull);
         const warning =
-            'jaspr: app/lib/gone.dart: cannot read the file; '
+            'jaspr: jaspr_ws/app/lib/gone.dart: cannot read the file; '
             'implements Symbols in it are not checked';
         expect(context.unstatedWarnings, [warning]);
       },

@@ -237,7 +237,7 @@ void main() {
     final citer = _ofKind(review, ReviewPartKind.citer).single;
     expect(citer.doc.name, _sendName);
     expect(citer.sectionKey, 'statement');
-    expect(citer.cites, ['$_checkName (fr) E02']);
+    expect(citer.cites, ['fr:$_checkName#E02']);
     expect(citer.text, contains('[E02](fr01_check_email.md#edge-cases)'));
   }, skip: skipGit);
 
@@ -266,7 +266,7 @@ void main() {
     ).single;
 
     expect(citer.doc.name, _sendName);
-    expect(citer.cites, ['$_checkName (fr) E01', '$_checkName (fr) E02']);
+    expect(citer.cites, ['fr:$_checkName#E01', 'fr:$_checkName#E02']);
   }, skip: skipGit);
 
   test(

@@ -150,9 +150,9 @@ Future<int> runInit(InitRequest request) async {
   if (File.fromUri(root.uri.resolve(projectConfigPath)).existsSync()) {
     throw MigrateFault(
       MigrateFaultCode.configExists,
-      'this folder is already a Specstone project; run specstone migrate to '
-      'upgrade its packs',
+      'this folder is already a Specstone project',
       file: projectConfigPath,
+      run: const ['specstone migrate'],
     );
   }
   final pinned = _PinnedPacks.of(

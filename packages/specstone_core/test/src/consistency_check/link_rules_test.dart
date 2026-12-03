@@ -46,7 +46,7 @@ void main() {
     final report = await checkOf(project);
     expect(
       report.findings.single.textLine,
-      '$loginFeature:14: link_unresolved: link target us02_reset_password/USER_STORY.md is no doc',
+      'feature:login#problem: link_unresolved: link target us02_reset_password/USER_STORY.md is no doc',
     );
   });
 
@@ -62,7 +62,7 @@ void main() {
     );
     expect(
       report.findings.single.textLine,
-      '$loginFeature:14: link_unresolved: link target us02_reset_password/USER_STORY.md is no doc',
+      'feature:login#problem: link_unresolved: link target us02_reset_password/USER_STORY.md is no doc',
     );
   });
 
@@ -103,7 +103,11 @@ void main() {
       },
     );
     for (final f in findings) {
-      expect(f.keys.containsKey('target'), isFalse, reason: '${f.kind}');
+      expect(
+        f.keys.containsKey('doc'),
+        f.kind == FindingKind.linkAnchorMissing,
+        reason: '${f.kind}',
+      );
     }
     final targetPaths = {
       for (final f in findings)
@@ -237,8 +241,8 @@ void main() {
         },
       ),
     );
-    // One doc carries USER_STORY.md, so the prose path is an old cite form.
-    expect(spots(report), ['$loginFeature:14: cite_unlinked']);
+    // `get` refuses the file name USER_STORY.md, so the prose path is plain text.
+    expect(spots(report), isEmpty);
   });
 
   group('link_target_missing', () {
@@ -267,7 +271,7 @@ void main() {
         'prds/GNFR.md:16: link_target_missing',
       ]);
       expect(await missingOf(project), [
-        'prds/GNFR.md:16: link_target_missing: link target ../../../docs/prds/d03_non_functional.md is missing at ../docs/prds/d03_non_functional.md',
+        'gnfr:gnfr#security: link_target_missing: link target ../../../docs/prds/d03_non_functional.md is missing at ../docs/prds/d03_non_functional.md',
       ]);
       final finding = (await checkOf(project)).findings
           .firstWhere((f) => f.kind == FindingKind.linkTargetMissing);
@@ -286,7 +290,7 @@ void main() {
         extra: linking('![flow](flow.png)'),
       );
       expect(await missingOf(project), [
-        '$loginFeature:14: link_target_missing: link target flow.png is missing at docs/prds/features/f01_login/flow.png',
+        'feature:login#problem: link_target_missing: link target flow.png is missing at docs/prds/features/f01_login/flow.png',
       ]);
     });
 
@@ -320,25 +324,28 @@ void main() {
       skip: Platform.isWindows ? 'Windows cannot hold such a name' : null,
     );
 
-    test('the target is reported as written while the escape is checked decoded', () async {
-      final missing = await writeCheckProject(
-        extra: linking('![flow](flow%20chart.png#top)'),
-      );
-      expect(await missingOf(missing), [
-        '$loginFeature:14: link_target_missing: link target flow%20chart.png#top is missing at docs/prds/features/f01_login/flow chart.png',
-      ]);
-      final present = await writeCheckProject(
-        extra: {...linking('![flow](flow%20chart.png#top)'), picture: 'png'},
-      );
-      expect(await missingOf(present), isEmpty);
-    });
+    test(
+      'the target is reported as written while the escape is checked decoded',
+      () async {
+        final missing = await writeCheckProject(
+          extra: linking('![flow](flow%20chart.png#top)'),
+        );
+        expect(await missingOf(missing), [
+          'feature:login#problem: link_target_missing: link target flow%20chart.png#top is missing at docs/prds/features/f01_login/flow chart.png',
+        ]);
+        final present = await writeCheckProject(
+          extra: {...linking('![flow](flow%20chart.png#top)'), picture: 'png'},
+        );
+        expect(await missingOf(present), isEmpty);
+      },
+    );
 
     test('a query is left out of the checked path', () async {
       final missing = await writeCheckProject(
         extra: linking('![a](a.png?raw=1)'),
       );
       expect(await missingOf(missing), [
-        '$loginFeature:14: link_target_missing: link target a.png?raw=1 is missing at docs/prds/features/f01_login/a.png',
+        'feature:login#problem: link_target_missing: link target a.png?raw=1 is missing at docs/prds/features/f01_login/a.png',
       ]);
       final present = await writeCheckProject(
         extra: {
@@ -424,7 +431,7 @@ void main() {
     );
     expect(
       report.findings.single.textLine,
-      '$loginFeature:14: link_outside_docs: links docs/notes/gone.md, outside the docs; move the file into the docs or drop the link',
+      'feature:login#problem: link_outside_docs: links docs/notes/gone.md, outside the docs; move the file into the docs or drop the link',
     );
   });
 
@@ -442,7 +449,7 @@ void main() {
       );
       expect(
         report.findings.single.textLine,
-        '$loginFeature:14: link_unresolved: link target gone one.md is no doc',
+        'feature:login#problem: link_unresolved: link target gone one.md is no doc',
       );
     },
   );
@@ -459,7 +466,7 @@ void main() {
     );
     expect(
       report.findings.single.textLine,
-      '$loginFeature:15: link_unresolved: link target ไทย.md is no doc',
+      'feature:login#problem: link_unresolved: link target ไทย.md is no doc',
     );
   });
 
@@ -478,8 +485,8 @@ void main() {
       expect(
         [for (final f in report.findings) f.textLine],
         [
-          '$loginFeature:14: link_unresolved: link target y.md is no doc',
-          '$loginFeature:15: link_unresolved: link target x.md is no doc',
+          'feature:login#problem: link_unresolved: link target y.md is no doc',
+          'feature:login#problem: link_unresolved: link target x.md is no doc',
         ],
       );
     },
@@ -498,33 +505,30 @@ void main() {
     expect(
       [for (final f in report.findings) f.textLine],
       [
-        '$loginFeature:14: link_unresolved: link target gone-a.md is no doc',
-        '$loginFeature:17: link_unresolved: link target gone-b.md is no doc',
+        'feature:login#problem: link_unresolved: link target gone-a.md is no doc',
+        'feature:login#problem: link_unresolved: link target gone-b.md is no doc',
       ],
     );
   });
 
-  test(
-    'a balanced () in a destination and [] in link text are placed',
-    () async {
-      final report = await checkOf(
-        await writeCheckProject(
-          extra: doc(
-            loginFeature,
-            'Users forget passwords.',
-            'See [a](x(1).md).\nAnd [see [x]](gone.md).',
-          ),
+  test('a balanced () in a destination and [] in link text are placed', () async {
+    final report = await checkOf(
+      await writeCheckProject(
+        extra: doc(
+          loginFeature,
+          'Users forget passwords.',
+          'See [a](x(1).md).\nAnd [see [x]](gone.md).',
         ),
-      );
-      expect(
-        [for (final f in report.findings) f.textLine],
-        [
-          '$loginFeature:14: link_unresolved: link target x(1).md is no doc',
-          '$loginFeature:15: link_unresolved: link target gone.md is no doc',
-        ],
-      );
-    },
-  );
+      ),
+    );
+    expect(
+      [for (final f in report.findings) f.textLine],
+      [
+        'feature:login#problem: link_unresolved: link target x(1).md is no doc',
+        'feature:login#problem: link_unresolved: link target gone.md is no doc',
+      ],
+    );
+  });
 
   test('a doc the parser fails on gets markdown_unparsed at line 1', () async {
     final report = await checkOf(
@@ -539,8 +543,8 @@ void main() {
     expect(
       [for (final f in report.findings) f.textLine],
       [
-        "$measurementDoc:1: doc_unreached: no doc a bundle picks links this doc; link it from the feature, story, FR, or spec doc that uses it, or set its doc type's reach to on_demand",
-        '$loginFeature:1: markdown_unparsed: the markdown parser failed on this doc; its links are not checked',
+        "measurement:fewer_resets: doc_unreached: no doc a bundle picks links this doc; link it from the feature, story, FR, or spec doc that uses it, or set its doc type's reach to on_demand",
+        'feature:login: markdown_unparsed: the markdown parser failed on this doc; its links are not checked',
       ],
     );
     expect(report.warnings, isEmpty);
@@ -608,16 +612,37 @@ void main() {
         ),
       );
       expect(textOf(findings), [
-        '$loginFeature:14: link_anchor_missing: link target ../../d03_non_functional.md#performance names anchor performance, which docs/$d03 does not hold',
-        '$loginFeature:14: link_unresolved: link target gone.md#performance is no doc',
+        'feature:login#problem: link_anchor_missing: link target ../../d03_non_functional.md#performance names anchor performance, which $d03 does not hold',
+        'feature:login#problem: link_unresolved: link target gone.md#performance is no doc',
       ]);
       expect(keysOf(findings), [
         {
           'value': '../../d03_non_functional.md#performance',
           'anchor': 'performance',
+          'doc': d03,
           'targetPath': 'docs/$d03',
         },
         {'value': 'gone.md#performance'},
+      ]);
+    });
+
+    test('a missing anchor names the target doc as <type>:<name>', () async {
+      final findings = await pointersOf(
+        await writeCheckProject(
+          extra: featureLinking('[s](us01_email_login/USER_STORY.md#nothing).'),
+        ),
+      );
+
+      expect(textOf(findings), [
+        'feature:login#problem: link_anchor_missing: link target us01_email_login/USER_STORY.md#nothing names anchor nothing, which user_story:login/email_login does not hold',
+      ]);
+      expect(keysOf(findings), [
+        {
+          'value': 'us01_email_login/USER_STORY.md#nothing',
+          'anchor': 'nothing',
+          'doc': 'user_story:login/email_login',
+          'targetPath': 'docs/$loginStory',
+        },
       ]);
     });
 
@@ -637,12 +662,22 @@ void main() {
         ),
       );
       expect(textOf(findings), [
-        '$rules:5: link_anchor_missing: link target #nothing names anchor nothing, which docs/$rules does not hold',
-        '$notes:3: link_anchor_missing: link target #fn-1 names anchor fn-1, which docs/$notes does not hold',
+        '$rules#rules: link_anchor_missing: link target #nothing names anchor nothing, which $rules does not hold',
+        '$notes#_lead: link_anchor_missing: link target #fn-1 names anchor fn-1, which $notes does not hold',
       ]);
       expect(keysOf(findings), [
-        {'value': '#nothing', 'anchor': 'nothing', 'targetPath': 'docs/$rules'},
-        {'value': '#fn-1', 'anchor': 'fn-1', 'targetPath': 'docs/$notes'},
+        {
+          'value': '#nothing',
+          'anchor': 'nothing',
+          'doc': rules,
+          'targetPath': 'docs/$rules',
+        },
+        {
+          'value': '#fn-1',
+          'anchor': 'fn-1',
+          'doc': notes,
+          'targetPath': 'docs/$notes',
+        },
       ]);
     });
 
@@ -659,7 +694,7 @@ void main() {
         ),
       );
       expect(textOf(findings), [
-        '$moves:9: link_anchor_missing: link target #notes-2 names anchor notes-2, which docs/$moves does not hold',
+        '$moves#notes: link_anchor_missing: link target #notes-2 names anchor notes-2, which $moves does not hold',
       ]);
     });
 
@@ -673,7 +708,7 @@ void main() {
         ),
       );
       expect(textOf(findings), [
-        '$gnfrDoc:16: link_self: link target ../../docs/prds/GNFR.md names the doc that holds it',
+        'gnfr:gnfr#security: link_self: link target ../../docs/prds/GNFR.md names the doc that holds it',
       ]);
       expect(keysOf(findings), [
         {'value': '../../docs/prds/GNFR.md'},
@@ -686,7 +721,7 @@ void main() {
         await writeCheckProject(extra: gnfrLinking('[TBD]() here.')),
       );
       expect(textOf(findings), [
-        '$gnfrDoc:16: link_self: link target (empty) names the doc that holds it',
+        'gnfr:gnfr#security: link_self: link target (empty) names the doc that holds it',
       ]);
       expect(keysOf(findings), [
         {'value': ''},
@@ -713,34 +748,37 @@ void main() {
           if (f.kind == FindingKind.docRefDuplicate) f,
       ];
       expect(textOf(repeats), [
-        '$checkout:10: doc_ref_duplicate: depends_on holds login a second time',
+        'feature:checkout: doc_ref_duplicate: depends_on holds login a second time',
       ]);
       expect(keysOf(repeats), [
         {'field': 'depends_on', 'value': 'login'},
       ]);
     });
 
-    test('a doc_ref value naming the doc that holds '
-        'it is doc_ref_self; a value naming a doc of another type is not', () async {
-      final findings = await pointersOf(
-        await writeCheckProject(
-          extra: {
-            ...doc(
-              loginFeature,
-              '  - PG-01\n---',
-              '  - PG-01\ndepends_on:\n  - login\npersona:\n  - login\n---',
-            ),
-            'docs/prds/personas/login/PERSONA.md': '---\nrole: Agent\npriority: primary\nbasis: proto\n---\n\n# Login\n',
-          },
-        ),
-      );
-      expect(textOf(findings), [
-        '$loginFeature:9: doc_ref_self: depends_on value login names the doc that holds it',
-      ]);
-      expect(keysOf(findings), [
-        {'field': 'depends_on', 'value': 'login'},
-      ]);
-    });
+    test(
+      'a doc_ref value naming the doc that holds '
+      'it is doc_ref_self; a value naming a doc of another type is not',
+      () async {
+        final findings = await pointersOf(
+          await writeCheckProject(
+            extra: {
+              ...doc(
+                loginFeature,
+                '  - PG-01\n---',
+                '  - PG-01\ndepends_on:\n  - login\npersona:\n  - login\n---',
+              ),
+              'docs/prds/personas/login/PERSONA.md': '---\nrole: Agent\npriority: primary\nbasis: proto\n---\n\n# Login\n',
+            },
+          ),
+        );
+        expect(textOf(findings), [
+          'feature:login: doc_ref_self: depends_on value login names the doc that holds it',
+        ]);
+        expect(keysOf(findings), [
+          {'field': 'depends_on', 'value': 'login'},
+        ]);
+      },
+    );
 
     test(
       'one name in both depends_on and reference gives no doc_ref_duplicate',
@@ -792,8 +830,8 @@ void main() {
         ),
       );
       expect(textOf(findings), [
-        '$buyer:7: doc_ref_self: persona value buyer names the doc that holds it',
-        '$buyer:9: doc_ref_self: reference value buyer names the doc that holds it',
+        'persona:buyer: doc_ref_self: persona value buyer names the doc that holds it',
+        'persona:buyer: doc_ref_self: reference value buyer names the doc that holds it',
       ]);
       expect(keysOf(findings), [
         {'field': 'persona', 'value': 'buyer'},
@@ -801,22 +839,19 @@ void main() {
       ]);
     });
 
-    test(
-      'a malformed absolute URL gives no finding; a lone % stays in the path',
-      () async {
-        final findings = await pointersOf(
-          await writeCheckProject(
-            extra: featureLinking('[x](http://h:abc/x.md) and [y](a%zz.md).'),
-          ),
-        );
-        expect(textOf(findings), [
-          '$loginFeature:14: link_unresolved: link target a%zz.md is no doc',
-        ]);
-        expect(keysOf(findings), [
-          {'value': 'a%zz.md'},
-        ]);
-      },
-    );
+    test('a malformed absolute URL gives no finding; a lone % stays in the path', () async {
+      final findings = await pointersOf(
+        await writeCheckProject(
+          extra: featureLinking('[x](http://h:abc/x.md) and [y](a%zz.md).'),
+        ),
+      );
+      expect(textOf(findings), [
+        'feature:login#problem: link_unresolved: link target a%zz.md is no doc',
+      ]);
+      expect(keysOf(findings), [
+        {'value': 'a%zz.md'},
+      ]);
+    });
 
     test("an empty fragment names its doc's top, so "
         'it is neither link_self nor link_anchor_missing; a self link with no # is link_self', () async {
@@ -828,7 +863,7 @@ void main() {
         ),
       );
       expect(textOf(findings), [
-        '$gnfrDoc:16: link_self: link target GNFR.md names the doc that holds it',
+        'gnfr:gnfr#security: link_self: link target GNFR.md names the doc that holds it',
       ]);
     });
 
@@ -842,12 +877,13 @@ void main() {
         ),
       );
       expect(textOf(findings), [
-        '$gnfrDoc:16: link_anchor_missing: link target PROJECT.md?x=1#missing names anchor missing, which docs/$projectDoc does not hold',
+        'gnfr:gnfr#security: link_anchor_missing: link target PROJECT.md?x=1#missing names anchor missing, which project:project does not hold',
       ]);
       expect(keysOf(findings), [
         {
           'value': 'PROJECT.md?x=1#missing',
           'anchor': 'missing',
+          'doc': 'project:project',
           'targetPath': 'docs/$projectDoc',
         },
       ]);
@@ -912,7 +948,7 @@ void main() {
       expect(
         [for (final f in findings) f.textLine],
         [
-          '$loginFeature:14: doc_name_unresolved: doc name fr:login/email_login/check_pasword#statement names no doc',
+          'feature:login#problem: doc_name_unresolved: doc name fr:login/email_login/check_pasword#statement names no doc',
         ],
       );
       expect(
@@ -938,7 +974,7 @@ void main() {
       expect(
         [for (final f in findings) f.textLine],
         [
-          '$loginFeature:18: doc_name_unresolved: doc name login/email_login/check_pasword names no doc',
+          'feature:login#problem: doc_name_unresolved: doc name login/email_login/check_pasword names no doc',
         ],
       );
       expect(
@@ -1088,6 +1124,27 @@ void main() {
       );
     });
 
+    test('a name suffix of one doc is no doc_name_unresolved, as get reads it', () async {
+      final project = await writeCheckProject(
+        extra: {
+          'docs/prds/features/f02_billing/FEATURE.md': '# Billing\n',
+          'docs/prds/features/f02_billing/f01_payments/FEATURE.md':
+              '# Payments\n',
+          'docs/prds/features/f02_billing/f01_payments/us01_refund/USER_STORY.md':
+              checkProjectFiles()['docs/$loginStory']!,
+          'docs/prds/features/f03_payments/FEATURE.md': '# Payments\n',
+          ...doc(
+            loginFeature,
+            'Users forget passwords.',
+            'Users forget passwords; see `payments/refund`.',
+          ),
+        },
+      );
+      final report = await checkOf(project);
+      expect(spots(report, FindingKind.docNameUnresolved), isEmpty);
+      expect(spots(report, FindingKind.citeUnlinked), hasLength(1));
+    });
+
     test('an untyped doc is checked and the finding names the doc, the line, and the name', () async {
       const notes = 'prds/d07_notes.md';
       final findings = await mentionsOf(
@@ -1097,7 +1154,7 @@ void main() {
       );
       expect(
         [for (final f in findings) f.textLine],
-        ['$notes:3: doc_name_unresolved: doc name login/email_logn names no doc'],
+        ['$notes#_lead: doc_name_unresolved: doc name login/email_logn names no doc'],
       );
     });
   });
@@ -1253,6 +1310,33 @@ void main() {
         [for (final f in findings) f.keys['value']],
         [path, path, 'docs/$path'],
       );
+    });
+
+    test('a shared doc naming a per-target doc by a name suffix gets per_target_reference at the mention', () async {
+      final project = await writeTwinProject(
+        extra: {
+          'docs/prds/features/f01_login/f01_sso/FEATURE.md':
+              '# Single sign-on\n',
+          'docs/specs/flutter/f01_login/f01_sso/ARCHITECTURE.md':
+              '# SSO architecture\n',
+          ...shared('See `architecture:sso`.'),
+        },
+      );
+
+      final findings = await found(project, FindingKind.perTargetReference);
+
+      expect(findings.single.keys, {
+        'value': 'architecture:sso',
+        'targets': ['flutter'],
+      });
+    });
+
+    test("a shared doc's prose path get refuses, such as flutter/f01_login/ARCHITECTURE.md, is no per_target_reference", () async {
+      final project = await writeTwinProject(
+        extra: shared('See flutter/f01_login/ARCHITECTURE.md.'),
+      );
+
+      expect(await found(project, FindingKind.perTargetReference), isEmpty);
     });
 
     test('a '
@@ -1524,11 +1608,12 @@ void main() {
         'value': gnfrPerformance,
         'item': 'NFR-P09',
         'section': 'performance',
+        'doc': 'gnfr:gnfr',
         'targetPath': 'docs/$gnfrDoc',
       });
       expect(finding.line, 14);
       expect(finding.waitsFor, WaitsFor.agent);
-      expect(finding.message, contains(finding.keys['targetPath']));
+      expect(finding.message, contains(finding.keys['doc']));
       expect(finding.message, contains('performance'));
     });
 
@@ -1747,7 +1832,7 @@ void main() {
         extra: records('See [gone](../../../docs/specs/topics/gone.md).'),
       );
       expect(await linkFindings(project), [
-        '$record:9: link_unresolved: link target ../../../docs/specs/topics/gone.md is no doc',
+        'implementation:login#_lead: link_unresolved: link target ../../../docs/specs/topics/gone.md is no doc',
       ]);
     });
 
@@ -1800,7 +1885,7 @@ void main() {
       final found = await outsideOf(project);
       expect(
         [for (final f in found) f.textLine],
-        ['$loginFeature:14: link_outside_docs: ${message('docs/superpowers/specs/design.md')}'],
+        ['feature:login#problem: link_outside_docs: ${message('docs/superpowers/specs/design.md')}'],
       );
       expect(found.single.keys, {
         'value': '../../../superpowers/specs/design.md',
@@ -1816,7 +1901,7 @@ void main() {
       );
       expect(
         [for (final f in await outsideOf(missing)) f.textLine],
-        ['$loginFeature:14: link_outside_docs: ${message('docs/superpowers/gone.md')}'],
+        ['feature:login#problem: link_outside_docs: ${message('docs/superpowers/gone.md')}'],
       );
       expect(await othersOf(missing), isEmpty);
 
@@ -1925,7 +2010,7 @@ void main() {
       );
       expect(await outsideOf(missing), isEmpty);
       expect(await othersOf(missing), [
-        '$measurementDoc:11: link_target_missing: link target baseline/run.txt is missing at docs/measurements/fewer_resets/baseline/run.txt',
+        'measurement:fewer_resets#scope: link_target_missing: link target baseline/run.txt is missing at docs/measurements/fewer_resets/baseline/run.txt',
       ]);
     });
 
@@ -2101,7 +2186,7 @@ void main() {
       expect(
         [for (final f in found) f.textLine],
         [
-          '$loginFeature:14: link_doc_address: link target architecture:login#components is a doc address, which opens nothing; write $architecture#components',
+          'feature:login#problem: link_doc_address: link target architecture:login#components is a doc address, which opens nothing; write $architecture#components',
         ],
       );
       expect(found.single.keys, {
@@ -2141,7 +2226,18 @@ void main() {
       },
     );
 
-    test('an address two docs answer has no fix and names each project path', () async {
+    test('a typed address a name suffix names gets the path of that one doc as its fix', () async {
+      final found = await addressOf(
+        await featureLinking('[a](user_story:email_login).'),
+      );
+
+      expect(found.single.keys, {
+        'value': 'user_story:email_login',
+        'fix': 'us01_email_login/USER_STORY.md',
+      });
+    });
+
+    test('an address two docs answer has no fix and names each doc', () async {
       final project = await writeTwinProject(
         extra: doc(
           loginNf,
@@ -2157,6 +2253,10 @@ void main() {
 
       expect(found.single.keys, {
         'value': 'architecture:login',
+        'targets': [
+          'specs/flutter/f01_login/ARCHITECTURE.md',
+          'specs/jaspr/f01_login/ARCHITECTURE.md',
+        ],
         'targetPaths': [
           'docs/specs/flutter/f01_login/ARCHITECTURE.md',
           'docs/specs/jaspr/f01_login/ARCHITECTURE.md',
@@ -2165,8 +2265,8 @@ void main() {
       expect(
         found.single.message,
         'link target architecture:login is a doc address that names two docs: '
-        'docs/specs/flutter/f01_login/ARCHITECTURE.md, '
-        'docs/specs/jaspr/f01_login/ARCHITECTURE.md; write a link to the one it means',
+        'specs/flutter/f01_login/ARCHITECTURE.md, '
+        'specs/jaspr/f01_login/ARCHITECTURE.md; write a link to the one it means',
       );
     });
 
@@ -2397,7 +2497,7 @@ void main() {
 
     group('each link form reads an address as it does today', () {
       const addressFinding =
-          '$loginFeature:14: link_doc_address: link target architecture:login '
+          'feature:login#problem: link_doc_address: link target architecture:login '
           'is a doc address, which opens nothing; write $architecture';
       for (final (:label, :text, :findings) in [
         (
@@ -2471,7 +2571,7 @@ void main() {
       expect(
         [for (final f in found) f.textLine],
         [
-          '$loginFeature:14: link_text_stale: link text domain:login names another address than the doc it links; write it as architecture:login',
+          'feature:login#problem: link_text_stale: link text domain:login names another address than the doc it links; write it as architecture:login',
         ],
       );
       expect(found.single.keys, {

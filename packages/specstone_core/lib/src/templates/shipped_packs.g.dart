@@ -1561,7 +1561,7 @@ const Map<String, String> shippedPackFilesBase64 = {
       'bmV2ZXIgZWRpdCBpdCBieSBoYW5kLgogIC0gaWQ6IHN0ZXBzCiAgICBoZWFkZXI6'
       'IFN0ZXBzCiAgICByZXF1aXJlZDogdHJ1ZQogICAgZGVzY3JpcHRpb246IHwtCiAg'
       'ICAgIE9uZSBgIyMjIDxudW1iZXI+LiA8aGVhZGluZz5gIGxpbmUgcGVyIHN0ZXAs'
-      'IHRoZW4gYHN0ZXA6IDxzdG9yeSBpZGVudGl0eT4gUzxOPmAgbmFtaW5nIG9uZSBz'
+      'IHRoZW4gYHN0ZXA6IDxzdG9yeSBpZGVudGl0eT4jUzxOPmAgbmFtaW5nIG9uZSBz'
       'Y2VuYXJpby4KICAgICAgQSBicmFuY2ggc3RlcCBhZGRzIGBhZnRlcjogPG51bWJl'
       'cj5gLCB0aGUgc3RlcCBpdCBmb2xsb3dzLCB3aGljaCBmb3IgYW4gYWx0ZXJuYXRl'
       'IG9mIHN0ZXAgTiBpcyBzdGVwIE4tMS4KICAgICAgV2l0aG91dCBpdCBhIHN0ZXAg'
@@ -1576,7 +1576,7 @@ const Map<String, String> shippedPackFilesBase64 = {
       'Y2ggc3RlcCdzIHNjZW5hcmlvIHRleHQgdW5kZXIgaXQ7IG5ldmVyIGVkaXQgdGhh'
       'dCBibG9jayBieSBoYW5kLgogICAgdGVtcGxhdGU6IHwtCiAgICAgIDxvbmUgIiMj'
       'IyA8bnVtYmVyPi4gPGhlYWRpbmc+IiBsaW5lIHBlciBzdGVwLCB0aGVuIGl0cyAi'
-      'c3RlcDogPHN0b3J5IGlkZW50aXR5PiBTPE4+IiBsaW5lPgpsaW50OgogIHRpdGxl'
+      'c3RlcDogPHN0b3J5IGlkZW50aXR5PiNTPE4+IiBsaW5lPgpsaW50OgogIHRpdGxl'
       'X25vX251bWJlcjogdHJ1ZQogIG1heF9saW5lczogNDAwCiAgbWF4X2NoYXJzOiAy'
       'MDAwMAo=',
   'prd-core/measurement.yaml':
@@ -1766,7 +1766,7 @@ const Map<String, String> shippedPackFilesBase64 = {
       'Zy1oYW5kYm9vay8KICAgIGxvY2F0b3I6IEFwcGVuZGl4IEMgYW5kIHNlY3Rpb24g'
       'NC4yCg==',
   'prd-core/pack.yaml':
-      'bmFtZTogcHJkLWNvcmUKdmVyc2lvbjogMS4zNC4wCnNoYXJlZF9saW5lczoKICAt'
+      'bmFtZTogcHJkLWNvcmUKdmVyc2lvbjogMS4zNS4wCnNoYXJlZF9saW5lczoKICAt'
       'IGlkOiBwcmVzZW50X3RydXRoCiAgICB0ZXh0OiBTdGF0ZSB0aGUgcHJlc2VudCB0'
       'cnV0aDsgZ2l0IGhvbGRzIGhpc3RvcnkuCiAgICBmb3JfZG9jX3R5cGVzOiBbYW50'
       'aV9wZXJzb25hLCBjb21wZXRpdG9yLCBmZWF0dXJlLCBmZWF0dXJlcywgZnIsIGds'
@@ -1875,7 +1875,9 @@ const Map<String, String> shippedPackFilesBase64 = {
       'Y190eXBlczogW2ZyLCBuZl0KICAgIHNlY3Rpb25zOiBbdmVyaWZpY2F0aW9uXQpt'
       'aWdyYXRpb25zOgogIC0gZnJvbTogMS4zMS4wCiAgICBzdGVwczoKICAgICAgLSBy'
       'ZWdlbmVyYXRlOgogICAgICAgICAgZ2VuZXJhdG9yczogW2ZlYXR1cmVfY2F0YWxv'
-      'ZywgZ3JvdXBfZmVhdHVyZV9jYXRhbG9nXQo=',
+      'ZywgZ3JvdXBfZmVhdHVyZV9jYXRhbG9nXQogIC0gZnJvbTogMS4zNC4wCiAgICBz'
+      'dGVwczoKICAgICAgLSBqb3VybmV5X3N0ZXBfcmVmczoge2RvY190eXBlOiBqb3Vy'
+      'bmV5fQo=',
   'prd-core/persona.yaml':
       'aWQ6IHBlcnNvbmEKZGVzY3JpcHRpb246IHwtCiAgQSBwZXJzb25hOiBvbmUgYXJj'
       'aGV0eXBlIG9mIGEgaHVtYW4gUm9sZSwgZGVzY3JpYmVkIGJ5IGl0cyBnb2Fscywg'
@@ -2546,20 +2548,20 @@ const Map<String, String> shippedPackFilesBase64 = {
       'IHRva2VuIG5hbWUgb3IgYSBsaW5rIHRvIGEgdG9rZW4gcm93IGhvbGRzIG5laXRo'
       'ZXIuCiAgICBwYXR0ZXJuOiAnKD88IVtcdy8uLV0pIyg/OlswLTlhLWZBLUZdezh9'
       'fFswLTlhLWZBLUZdezZ9fFswLTlhLWZBLUZdezR9fFswLTlhLWZBLUZdezN9KSg/'
-      'IVtcdy1dKXwoPzwhW1x3LiNdKSg/OlxkKyg/OlwuXGQrKT98XC5cZCspKD86cHh8'
-      'cj9lbXxwdHxkcHxzcHxtc3xzfCUpKD8hW1x3JV0pJwogICAgbWVzc2FnZTogJ3Rv'
-      'a2VuIHZhbHVlIGluIGEgZm91bmRhdGlvbiBkb2M7IGd1aWRlIGxpbmU6IGl0IGxp'
-      'bmtzIHRoZSB0b2tlbnMgZG9jIGFuZCB3cml0ZXMgbm8gdG9rZW4gdmFsdWUnCiAg'
-      'ICBpbjogYWxsCiAgICBmb3JfZG9jX3R5cGVzOiBbY29sb3IsIGVsZXZhdGlvbiwg'
-      'bW90aW9uLCBzaGFwZSwgc3BhY2luZywgdHlwb2dyYXBoeV0KICAgIHNlY3Rpb25z'
-      'OiBbY29sb3Jfcm9sZXMsIHR5cGVfc2NhbGUsIHNwYWNpbmdfc2NhbGUsIGVsZXZh'
-      'dGlvbl9sZXZlbHMsIHNoYXBlcywgZHVyYXRpb25zLCBlYXNpbmdzXQogIC0gaWQ6'
-      'IGxpbmtfaXRlbQogICAgIyBBIGxpc3QgaXRlbSB0aGF0IGRvZXMgbm90IG9wZW4g'
-      'd2l0aCBhIGxpbms7IGEgd3JhcHBlZCwgYmxhbmssIHRhYmxlLCBvciBoZWFkZXIg'
-      'bGluZSBpcyBubyBpdGVtLgogICAgcGF0dGVybjogJ14oPzpbLSorXXxcZCtbLild'
-      'KSAoPyFcWyknCiAgICBtZXNzYWdlOiBzb3VyY2Ugb2YgdGhlIGxpbmtfaXRlbSBy'
-      'ZWdleCB0aGF0IHRoZSByZWFkaW5nX29yZGVyIGFuZCBjb21wb25lbnRzX3VzZWQg'
-      'ZW50cmllcyB0YWtlIGJ5IHBhdHRlcm5fcmVmCg==',
+      'IVtcdy1dKXwoPzwhW1x3LiNdKSg/PCFbQS1aYS16X10tKSg/OlxkKyg/OlwuXGQr'
+      'KT98XC5cZCspKD86cHh8cj9lbXxwdHxkcHxzcHxtc3xzfCUpKD8hW1x3JV0pJwog'
+      'ICAgbWVzc2FnZTogJ3Rva2VuIHZhbHVlIGluIGEgZm91bmRhdGlvbiBkb2M7IGd1'
+      'aWRlIGxpbmU6IGl0IGxpbmtzIHRoZSB0b2tlbnMgZG9jIGFuZCB3cml0ZXMgbm8g'
+      'dG9rZW4gdmFsdWUnCiAgICBpbjogYWxsCiAgICBmb3JfZG9jX3R5cGVzOiBbY29s'
+      'b3IsIGVsZXZhdGlvbiwgbW90aW9uLCBzaGFwZSwgc3BhY2luZywgdHlwb2dyYXBo'
+      'eV0KICAgIHNlY3Rpb25zOiBbY29sb3Jfcm9sZXMsIHR5cGVfc2NhbGUsIHNwYWNp'
+      'bmdfc2NhbGUsIGVsZXZhdGlvbl9sZXZlbHMsIHNoYXBlcywgZHVyYXRpb25zLCBl'
+      'YXNpbmdzXQogIC0gaWQ6IGxpbmtfaXRlbQogICAgIyBBIGxpc3QgaXRlbSB0aGF0'
+      'IGRvZXMgbm90IG9wZW4gd2l0aCBhIGxpbms7IGEgd3JhcHBlZCwgYmxhbmssIHRh'
+      'YmxlLCBvciBoZWFkZXIgbGluZSBpcyBubyBpdGVtLgogICAgcGF0dGVybjogJ14o'
+      'PzpbLSorXXxcZCtbLildKSAoPyFcWyknCiAgICBtZXNzYWdlOiBzb3VyY2Ugb2Yg'
+      'dGhlIGxpbmtfaXRlbSByZWdleCB0aGF0IHRoZSByZWFkaW5nX29yZGVyIGFuZCBj'
+      'b21wb25lbnRzX3VzZWQgZW50cmllcyB0YWtlIGJ5IHBhdHRlcm5fcmVmCg==',
   'software-design-system/setup.yaml':
       'aWQ6IHNldHVwCmRlc2NyaXB0aW9uOiB8LQogIFRoZSBzZXR1cCBkb2M6IHRoZSBz'
       'ZXR1cCBjb250cmFjdCBvZiBjb2RlIHVzaW5nIHRoZSBkZXNpZ24gc3lzdGVtLgog'

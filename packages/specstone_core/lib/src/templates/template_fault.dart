@@ -58,7 +58,7 @@ enum FaultCode {
 ///
 /// [message] is plain text with no file, line, or key prefix; the location
 /// lives in [file], [line], [key], and [relatedFiles].
-final class TemplateFault implements SpecstoneFault {
+final class TemplateFault implements SpecstoneFault, RunsCommands {
   new(
     this.code,
     this.message, {
@@ -66,6 +66,7 @@ final class TemplateFault implements SpecstoneFault {
     this.key,
     this.line,
     this.relatedFiles = const [],
+    this.run = const [],
   });
 
   /// The catalog code of this fault.
@@ -85,6 +86,13 @@ final class TemplateFault implements SpecstoneFault {
 
   /// The other files the fault names, in load order.
   final List<String> relatedFiles;
+
+  /// The commands the reader runs after the fix, none by default.
+  @override
+  final List<String> run;
+
+  @override
+  bool get rerun => false;
 
   /// The process exit status for this fault.
   @override

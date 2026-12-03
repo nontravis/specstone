@@ -78,7 +78,11 @@ ReadAnswer answerReorder(
   required GeneratorRegistry<DocIndex> generators,
 }) {
   final wanted = parsePlace(place);
-  final target = session.target(address, codeTarget: codeTarget);
+  final target = session.target(
+    address,
+    codeTarget: codeTarget,
+    suffix: SuffixUse.refuseWithRun,
+  );
   final docType =
       session.index.typeOf(target) ??
       (throw StateError('${target.docPath} has no doc type'));
@@ -165,7 +169,11 @@ ReadAnswer answerRename(
     );
   }
   checkSlug(slug);
-  final target = session.target(address, codeTarget: codeTarget);
+  final target = session.target(
+    address,
+    codeTarget: codeTarget,
+    suffix: SuffixUse.refuseWithRun,
+  );
   final docType =
       session.index.typeOf(target) ??
       (throw StateError('${target.docPath} has no doc type'));
@@ -300,7 +308,7 @@ ReadAnswer answerMove(
   );
   final work = judgeMovePlan(
     session,
-    planOfArgv(addresses, under: under, top: top),
+    planOfArgv(session.index, addresses, under: under, top: top),
     codeTarget: codeTarget,
   );
   return applyMoveWork(
@@ -349,9 +357,15 @@ bool _checkArgv(
 ///
 /// The plan has no file, so its path is empty.
 ///
-/// Throws [IndexFault] `argument_invalid` for an [under] with a `#` suffix.
-MovePlan planOfArgv(List<String> targets, {String? under, required bool top}) {
-  final destination = top ? null : _underOf(under);
+/// Throws [IndexFault] `argument_invalid` for an [under] with a `#` or `@`
+/// suffix, unless the whole text names a doc as a path.
+MovePlan planOfArgv(
+  DocIndex index,
+  List<String> targets, {
+  String? under,
+  required bool top,
+}) {
+  final destination = top ? null : _underOf(index, under);
   return MovePlan(
     path: '',
     lines: [
@@ -365,15 +379,26 @@ MovePlan planOfArgv(List<String> targets, {String? under, required bool top}) {
   );
 }
 
-DocAddress _underOf(String? under) {
-  final address = readDocAddress(
-    under ?? (throw StateError('an argv move reached with no --under')),
-  );
-  if (address.sectionKey == null) return address;
+DocAddress _underOf(DocIndex index, String? under) {
+  final text =
+      under ?? (throw StateError('an argv move reached with no --under'));
+  final address = index.splitAddress(text);
+  final docPart = address.sectionKey == null
+      ? _hashFreeOf(index, text)
+      : address.docPart;
+  if (docPart == null) return address;
   throw IndexFault(
     IndexFaultCode.argumentInvalid,
-    '$under: this command takes no #<section key> or @<hash>',
+    '$text: this command takes no #<section key> or @<hash>',
+    refusedSuffix: text.substring(docPart.length),
   );
+}
+
+/// Returns the text of [text] before a trailing `@<hash>`, or null when it
+/// has none or names a doc as a path.
+String? _hashFreeOf(DocIndex index, String text) {
+  final rest = index.withoutBase(text);
+  return rest == text ? null : rest;
 }
 
 /// Throws the argv-only refusals of doc targets: a type `move` takes none

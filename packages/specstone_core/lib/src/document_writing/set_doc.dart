@@ -47,25 +47,32 @@ const replaceConflictMessage =
     '--replace takes a section target alone: no --field, --title, --batch, '
     '--remove-task, #_lead, or whole-doc target';
 
+/// The `argument_invalid` message for any `--base` value.
+const baseFlagGoneMessage =
+    '--base is gone; append @<hash> to the target, as get prints it';
+
 const _targetExample =
-    'specstone set user_story:login/email_login#use_case '
-    '--base 3f9a1c0b7e21';
+    'specstone set user_story:login/email_login#use_case@3f9a1c0b7e21';
 
-/// The doc and the section key a `set` target names.
+/// The doc, the section key, and the base a `set` target names.
 final class SetAddress {
-  const new({required this.docPart, required this.sectionKey});
+  const new({required this.docPart, required this.sectionKey, this.base});
 
-  /// Splits [target] as `<type>:<name>[#<key>]`.
+  /// Splits [target] as `<type>:<name>[#<key>][@<hash>]`.
   ///
   /// With an [index], a [target] that names a doc as a path has no section
-  /// key, even when it holds `#`.
+  /// key, even when it holds `#`; a path ends in `.md`, so a `@` in it never
+  /// starts a base.
   static SetAddress parse(String target, DocIndex? index) {
+    final suffix = readBaseSuffix(target);
+    final text = suffix?.rest ?? target;
     final DocAddress(:docPart, sectionKey: key) = index == null
-        ? readDocAddress(target)
-        : index.splitAddress(target);
+        ? readDocAddress(text)
+        : index.splitAddress(text);
     return SetAddress(
       docPart: docPart,
       sectionKey: key == null || key.isEmpty ? null : key,
+      base: suffix?.hash,
     );
   }
 
@@ -74,6 +81,9 @@ final class SetAddress {
 
   /// The text after `#`; null when absent or empty.
   final String? sectionKey;
+
+  /// The 12 hex characters after the trailing `@`; null when absent.
+  final String? base;
 }
 
 /// What a `set` call writes: a section, a frontmatter field, the title, or the
@@ -128,27 +138,29 @@ final class SetRequest {
 
   /// Reads the arguments of `set`.
   ///
-  /// [target] is `<type>:<name>[#<key>]`; [field] and [title] are the other
-  /// two targets, and exactly one of the three must be given.
+  /// [target] is `<type>:<name>[#<key>]@<hash>`; [field] and [title] are the
+  /// other two targets, and exactly one of the three must be given.
   /// With an [index], a [target] that names a doc as a path has no section
   /// key, even when it holds `#`. [codeTarget] keeps the doc's name to that
   /// code target's docs and the shared docs.
   /// With [replace], the target is [ReplaceTarget] of the section key.
   /// Throws [IndexFault] `argument_missing` for a missing target, section
-  /// key, or [base], and `argument_conflict` for two targets at once, and for
-  /// [replace] beside [field], [title], the lead, or no section key.
+  /// key, or `@<hash>`, and `argument_conflict` for two targets at once, and
+  /// for [replace] beside [field], [title], the lead, or no section key.
   static SetRequest parse(
     String? target, {
     String? field,
     bool title = false,
-    String? base,
     DocIndex? index,
     String? codeTarget,
     bool replace = false,
   }) {
-    requireShape(target, base);
+    requireShape(target);
     final written = target!;
-    final SetAddress(:docPart, :sectionKey) = SetAddress.parse(written, index);
+    final SetAddress(:docPart, :sectionKey, :base) = SetAddress.parse(
+      written,
+      index,
+    );
     if (replace &&
         (field != null ||
             title ||
@@ -182,21 +194,24 @@ final class SetRequest {
     return SetRequest(
       address: docPart,
       target: chosen,
-      base: base!,
+      base: base ?? (throw _missingBase()),
       codeTarget: codeTarget,
     );
   }
 
-  /// Throws [IndexFault] `argument_missing` unless [target] and [base] are both
-  /// given.
+  /// Throws [IndexFault] `argument_missing` unless [target] is given and ends
+  /// in `@<hash>`.
   ///
   /// Needs no index, so a command calls it before it reads stdin.
-  static void requireShape(String? target, String? base) {
+  static void requireShape(String? target) {
     if (target == null) {
       throw missingArgument('set', 'a target', _targetExample);
     }
-    if (base == null) throw missingArgument('set', '--base', _targetExample);
+    if (readBaseSuffix(target) == null) throw _missingBase();
   }
+
+  static IndexFault _missingBase() =>
+      missingArgument('set', '@<hash> on the target', _targetExample);
 
   /// The doc as `<type>:<name>`.
   final String address;
@@ -263,6 +278,7 @@ ReadAnswer answerSet(
   return session.locked(() {
     final locked = readLocked(session, doc, match);
     final part = splicePart(
+      index: session.index,
       doc: doc,
       docType: docType,
       lfText: locked.lfText,
@@ -272,7 +288,7 @@ ReadAnswer answerSet(
       text: text,
     );
     final retired = retireRemovedIds(
-      docPath: doc.docPath,
+      docAddress: session.index.addressOf(doc),
       before: locked.lfText,
       after: part.lfText,
       type: docType,
@@ -303,7 +319,7 @@ ReadAnswer answerSet(
     final base = partBaseOf(after.content, request.target, docType);
     return ReadAnswer(
       text:
-          '${partNamingLineOf(doc, request.target, base)}\n'
+          '${partNamingLineOf(session.index, doc, request.target, base)}\n'
           '${refresh.linesOf()}',
       json: {
         'docs': [
@@ -350,6 +366,7 @@ String _writeJournaled(
 /// what [answerSet] throws for the part, [WriteFault] `base_mismatch` with the
 /// part's current text included.
 SplicedDoc splicePart({
+  required DocIndex index,
   required IndexedDoc doc,
   required MergedDocType docType,
   required String lfText,
@@ -362,6 +379,7 @@ SplicedDoc splicePart({
   // check that would parse it again; `answerSet` already ran that check.
   if (target case ReplaceTarget(:final key)) {
     return _spliceReplace(
+      index: index,
       doc: doc,
       docType: docType,
       lfText: lfText,
@@ -375,6 +393,7 @@ SplicedDoc splicePart({
   final stdin = toLf(text);
   return switch (target) {
     SectionTarget(:final key) => _spliceSection(
+      index: index,
       doc: doc,
       docType: docType,
       lfText: lfText,
@@ -385,6 +404,7 @@ SplicedDoc splicePart({
     ),
     ReplaceTarget() => throw StateError('handled before the check'),
     FieldTarget(:final fieldId) => _spliceField(
+      index: index,
       doc: doc,
       docType: docType,
       lfText: lfText,
@@ -392,8 +412,8 @@ SplicedDoc splicePart({
       base: base,
       stdin: stdin,
     ),
-    TitleTarget() => _spliceTitle(doc, lfText, base, stdin),
-    LeadTarget() => _spliceLead(doc, docType, lfText, base, stdin),
+    TitleTarget() => _spliceTitle(index, doc, lfText, base, stdin),
+    LeadTarget() => _spliceLead(index, doc, docType, lfText, base, stdin),
   };
 }
 
@@ -528,20 +548,30 @@ String partBaseOf(DocContent content, SetTarget target, MergedDocType docType) {
 
 /// Returns the naming line of the part [target] names in [doc], ending at
 /// [base].
-String partNamingLineOf(IndexedDoc doc, SetTarget target, String base) =>
-    switch (target) {
-      SectionTarget(:final key) ||
-      ReplaceTarget(:final key) => namingLine(doc, sectionKey: key, base: base),
-      FieldTarget(:final fieldId) => namingLine(
-        doc,
-        fieldId: fieldId,
-        base: base,
-      ),
-      TitleTarget() => namingLine(doc, title: true, base: base),
-      LeadTarget() => namingLine(doc, sectionKey: leadKey, base: base),
-    };
+String partNamingLineOf(
+  DocIndex index,
+  IndexedDoc doc,
+  SetTarget target,
+  String base,
+) => switch (target) {
+  SectionTarget(:final key) || ReplaceTarget(:final key) => namingLine(
+    index,
+    doc,
+    sectionKey: key,
+    base: base,
+  ),
+  FieldTarget(:final fieldId) => namingLine(
+    index,
+    doc,
+    fieldId: fieldId,
+    base: base,
+  ),
+  TitleTarget() => namingLine(index, doc, title: true, base: base),
+  LeadTarget() => namingLine(index, doc, sectionKey: leadKey, base: base),
+};
 
 SplicedDoc _spliceField({
+  required DocIndex index,
   required IndexedDoc doc,
   required MergedDocType docType,
   required String lfText,
@@ -562,6 +592,7 @@ SplicedDoc _spliceField({
   final currentBase = held == null ? emptyBaseHash : baseHashOf(held.text);
   if (currentBase != base) {
     throw _staleBase(
+      index,
       doc,
       target: 'field',
       key: fieldId,
@@ -661,6 +692,7 @@ String _blockOf(String fieldId, String stdin) {
 }
 
 SplicedDoc _spliceTitle(
+  DocIndex index,
   IndexedDoc doc,
   String lfText,
   String base,
@@ -670,6 +702,7 @@ SplicedDoc _spliceTitle(
   final currentBase = titleBaseOf(currentTitle);
   if (currentBase != base) {
     throw _staleBase(
+      index,
       doc,
       target: 'title',
       key: 'title',
@@ -731,6 +764,7 @@ _StdinScan _scanStdin(String lf, bool Function(String line) isRefused) {
 }
 
 SplicedDoc _spliceLead(
+  DocIndex index,
   IndexedDoc doc,
   MergedDocType docType,
   String lfText,
@@ -741,6 +775,7 @@ SplicedDoc _spliceLead(
   final currentBase = leadBaseOf(currentDoc, docType);
   if (currentBase != base) {
     throw _staleBase(
+      index,
       doc,
       target: 'lead',
       key: leadKey,
@@ -798,6 +833,7 @@ _Unwrapped _withoutOwnHeader(String lf, String headerLine) {
 }
 
 SplicedDoc _spliceSection({
+  required DocIndex index,
   required IndexedDoc doc,
   required MergedDocType docType,
   required String lfText,
@@ -806,7 +842,7 @@ SplicedDoc _spliceSection({
   required String base,
   required String stdin,
 }) {
-  final held = _heldSectionIndex(doc, docType, sections, key);
+  final held = _heldSectionIndex(index, doc, docType, sections, key);
   final template = docType.sections.where((s) => s.id == key).firstOrNull;
   final unwrapped = _withoutOwnHeader(
     stdin,
@@ -817,7 +853,7 @@ SplicedDoc _spliceSection({
   // The first line may be the section's own header, which only the doc's
   // text tells; `checkPartText` judged the lines after it.
   _refuseHeaderLine(body);
-  _requireSectionBase(doc, docType, sections, held, key, base);
+  _requireSectionBase(index, doc, docType, sections, held, key, base);
   if (removesSection && (template?.required ?? false)) {
     throw WriteFault(
       WriteFaultCode.requiredTarget,
@@ -847,6 +883,7 @@ SplicedDoc _spliceSection({
 /// Throws [IndexFault] `section_not_found` for a key the doc neither holds nor
 /// defines in [docType].
 int _heldSectionIndex(
+  DocIndex index,
   IndexedDoc doc,
   MergedDocType docType,
   List<IndexedSection> sections,
@@ -856,7 +893,7 @@ int _heldSectionIndex(
   if (held < 0 && !docType.sections.any((s) => s.id == key)) {
     throw IndexFault(
       IndexFaultCode.sectionNotFound,
-      '${doc.docTypeId}:${doc.name} holds no section with the key $key, '
+      '${index.addressOf(doc)} holds no section with the key $key, '
       'and its template defines none',
     );
   }
@@ -875,6 +912,7 @@ String _sectionTextOnDisk(List<IndexedSection> sections, int held) =>
 /// Throws [WriteFault] `base_mismatch` with the current section when the
 /// section at [held] has a base other than [base].
 void _requireSectionBase(
+  DocIndex index,
   IndexedDoc doc,
   MergedDocType docType,
   List<IndexedSection> sections,
@@ -885,6 +923,7 @@ void _requireSectionBase(
   final currentBase = _sectionBaseOnDisk(docType, sections, held);
   if (currentBase == base) return;
   throw _staleBase(
+    index,
     doc,
     target: 'section',
     key: key,
@@ -902,6 +941,7 @@ void _requireSectionBase(
 /// stale base wins over a missing passage. [_spliceSection] checks the base
 /// again on the new body; it is the same hash and cannot differ.
 SplicedDoc _spliceReplace({
+  required DocIndex index,
   required IndexedDoc doc,
   required MergedDocType docType,
   required String lfText,
@@ -911,8 +951,8 @@ SplicedDoc _spliceReplace({
   required String stdin,
 }) {
   final ReplaceStdin(:oldPassage, :newPassage) = parseReplaceStdin(stdin);
-  final held = _heldSectionIndex(doc, docType, sections, key);
-  _requireSectionBase(doc, docType, sections, held, key, base);
+  final held = _heldSectionIndex(index, doc, docType, sections, key);
+  _requireSectionBase(index, doc, docType, sections, held, key, base);
   final currentBase = _sectionBaseOnDisk(docType, sections, held);
   final body = replacedBody(
     held < 0 ? '' : toLf(sections[held].body),
@@ -921,7 +961,7 @@ SplicedDoc _spliceReplace({
     docPath: doc.docPath,
     key: key,
     current: CurrentTarget(
-      heading: namingLine(doc, sectionKey: key, base: currentBase),
+      heading: namingLine(index, doc, sectionKey: key, base: currentBase),
       text: _sectionTextOnDisk(sections, held),
       base: currentBase,
     ),
@@ -930,6 +970,7 @@ SplicedDoc _spliceReplace({
   _refuseHeaderLine(body);
   refuseNamingLine(body, 'the body');
   return _spliceSection(
+    index: index,
     doc: doc,
     docType: docType,
     lfText: lfText,
@@ -1093,6 +1134,7 @@ WriteFault _fieldUnknown(IndexedDoc doc, String fieldId) => WriteFault(
 /// Returns the `base_mismatch` fault for a [target] that changed since
 /// [sinceBase], carrying its current text so the caller can retry.
 WriteFault _staleBase(
+  DocIndex index,
   IndexedDoc doc, {
   required String target,
   required String key,
@@ -1106,9 +1148,9 @@ WriteFault _staleBase(
   key: key,
   current: CurrentTarget(
     heading: switch (target) {
-      'field' => namingLine(doc, fieldId: key, base: currentBase),
-      'title' => namingLine(doc, title: true, base: currentBase),
-      _ => namingLine(doc, sectionKey: key, base: currentBase),
+      'field' => namingLine(index, doc, fieldId: key, base: currentBase),
+      'title' => namingLine(index, doc, title: true, base: currentBase),
+      _ => namingLine(index, doc, sectionKey: key, base: currentBase),
     },
     text: currentText,
     base: currentBase,

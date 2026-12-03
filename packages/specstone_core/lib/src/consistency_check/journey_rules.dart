@@ -1,5 +1,6 @@
 import 'package:specstone_core/src/consistency_check/check_context.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
+import 'package:specstone_core/src/doc_model/reference_grammar.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/journeys/journey_steps.dart';
 import 'package:specstone_core/src/journeys/step_scenarios.dart';
@@ -34,7 +35,7 @@ Iterable<Finding> checkJourneySteps(
       line: lineOf(step.stepIndex ?? step.headingIndex),
       message: value == null
           ? 'the step has no step: line'
-          : 'step: ${shownKeyValue(value)} names no scenario a story holds',
+          : _unresolvedMessage(step, value),
       keys: {'step': value ?? ''},
     );
   }
@@ -92,4 +93,14 @@ bool _resolves(CheckContext context, JourneyStep step) {
   final story = storyNamed(context.index, target.identity);
   return story != null &&
       context.scenarioBlocksOf(story).containsKey(target.scenarioLabel);
+}
+
+/// Returns the message of an unresolved [step] whose `step:` line is [written]:
+/// the new form to write when the value is the old spaced one.
+String _unresolvedMessage(JourneyStep step, String written) {
+  final spaced = readSpacedStepTarget(step.stepValue ?? '');
+  if (spaced != null) {
+    return 'step: ${step.stepValue} is the old form; write ${spaced.label}';
+  }
+  return 'step: ${shownKeyValue(written)} names no scenario a story holds';
 }

@@ -269,7 +269,7 @@ void main() {
         final write = fault as WriteFault;
         expect(write.code, WriteFaultCode.itemNotFound);
         expect(write.exitStatus, 64);
-        expect(write.message, '$shopDomain holds no INV-99');
+        expect(write.message, 'rulebook:shop holds no INV-99');
       },
     );
 
@@ -279,7 +279,7 @@ void main() {
         'rulebook:shop#INV-99',
       ]);
       expect((fault as WriteFault).code, WriteFaultCode.itemNotFound);
-      expect(fault.message, '$shopDomain holds no INV-99');
+      expect(fault.message, 'rulebook:shop holds no INV-99');
     });
 
     test('a doc that carries no such name is doc_not_found', () async {
@@ -320,7 +320,7 @@ void main() {
       expect(fault.exitStatus, 64);
       expect(
         fault.message,
-        '$shopApi has no invariants section for INV- items',
+        'api:shop has no invariants section for INV- items',
       );
     });
 
@@ -911,6 +911,46 @@ void main() {
       },
     );
 
+    test("an item link into a section the target doc gains takes that header's anchor in the target, repeat suffix included", () async {
+      final root = await _project(
+        shop: [_inv(1), _inv(2), _inv(3)],
+        pay: [_inv(1), '- **INV-2** Pay holds `rulebook:shop` INV-3 here.'],
+        extra: {
+          'docs/$cartDomain':
+              '# Cart domain\n\n## Entities\n\n### Invariants\n\nA cart holds lines.\n\n'
+              '## Known limits\n\n- A cart holds one coupon.\n',
+        },
+      );
+      move(root, ['rulebook:shop#INV-3']);
+      expect(
+        readDoc(root, _payDomain),
+        contains(
+          '`rulebook:shop` [INV-3](../f01_cart/DOMAIN.md#invariants-1) here.',
+        ),
+      );
+      final findings = (await checkOf(root, docPath: _payDomain)).findings;
+      expect([
+        for (final finding in findings) finding.kind,
+      ], isNot(contains(FindingKind.linkAnchorMissing)));
+    });
+
+    test('an item link into a section the target doc gains takes its anchor in a target whose heading lines do not pair', () async {
+      final root = await _project(
+        shop: [_inv(1), _inv(2), _inv(3)],
+        pay: [_inv(1), '- **INV-2** Pay holds `rulebook:shop` INV-3 here.'],
+        extra: {
+          'docs/$cartDomain': '# Cart domain\n\nNotes\n-----\n\n## Entities\n\nA cart holds lines.\n',
+        },
+      );
+      move(root, ['rulebook:shop#INV-3']);
+      expect(
+        readDoc(root, _payDomain),
+        contains(
+          '`rulebook:shop` [INV-3](../f01_cart/DOMAIN.md#invariants) here.',
+        ),
+      );
+    });
+
     test('a doc that links two moved items is rewritten once, both links in the one pass', () async {
       final root = await _project(
         shop: [for (var n = 1; n <= 7; n++) _inv(n)],
@@ -1131,14 +1171,17 @@ void main() {
           session,
           _planIn(session, ['rulebook:shop#INV-2']),
         );
-        for (final docPath in [shopDomain, cartDomain]) {
+        for (final (docPath, address) in [
+          (shopDomain, 'rulebook:shop'),
+          (cartDomain, 'rulebook:shop/cart'),
+        ]) {
           expect(
             () => edits[docPath]!('# Domain\n\nA late edit.\n'),
             throwsA(
               isA<RenderFault>().having(
                 (fault) => fault.message,
                 'message',
-                'cannot write $docPath: changed since the move was planned',
+                'cannot write $address: changed since the move was planned',
               ),
             ),
           );
@@ -1538,28 +1581,31 @@ void main() {
       expect(top, startsWith('argument_invalid 64: '));
     });
 
-    test('an Overrides line outside the target chain refuses the move alike', () async {
-      expect(
-        await refusal(
-          ['rulebook:shop#INV-3'],
-          pay: [
-            _inv(1),
-            '- Overrides: [INV-3](../DOMAIN.md#invariants) — $_because',
-          ],
-        ),
-        'argument_invalid 64: $_payDomain overrides $shopDomain#INV-3; $cartDomain sits outside its chain',
-      );
-      expect(
-        await refusal(
-          ['rulebook:shop#INV-3'],
-          cart: [
-            _inv(1),
-            '- Overrides: [INV-3](../DOMAIN.md#invariants) — $_because',
-          ],
-        ),
-        'argument_invalid 64: $cartDomain overrides $shopDomain#INV-3; $cartDomain sits outside its chain',
-      );
-    });
+    test(
+      'an Overrides line outside the target chain refuses the move alike',
+      () async {
+        expect(
+          await refusal(
+            ['rulebook:shop#INV-3'],
+            pay: [
+              _inv(1),
+              '- Overrides: [INV-3](../DOMAIN.md#invariants) — $_because',
+            ],
+          ),
+          'argument_invalid 64: rulebook:shop/pay overrides rulebook:shop#INV-3; rulebook:shop/cart sits outside its chain',
+        );
+        expect(
+          await refusal(
+            ['rulebook:shop#INV-3'],
+            cart: [
+              _inv(1),
+              '- Overrides: [INV-3](../DOMAIN.md#invariants) — $_because',
+            ],
+          ),
+          'argument_invalid 64: rulebook:shop/cart overrides rulebook:shop#INV-3; rulebook:shop/cart sits outside its chain',
+        );
+      },
+    );
 
     test('a moved item whose own Overrides line leaves the target chain refuses the move alike', () async {
       expect(
@@ -1569,7 +1615,7 @@ void main() {
           extra: _couponWithOverride,
           under: 'rulebook:shop/pay',
         ),
-        'argument_invalid 64: $_couponDomain#INV-5 overrides $cartDomain#INV-2, outside the chain of $_payDomain',
+        'argument_invalid 64: rulebook:shop/cart/coupon#INV-5 overrides rulebook:shop/cart#INV-2, outside the chain of rulebook:shop/pay',
       );
       expect(
         await refusal(
@@ -1577,7 +1623,7 @@ void main() {
           cart: [_inv(1), _inv(2)],
           extra: _couponWithOverride,
         ),
-        'argument_invalid 64: $_couponDomain#INV-5 overrides $cartDomain#INV-2, outside the chain of $cartDomain',
+        'argument_invalid 64: rulebook:shop/cart/coupon#INV-5 overrides rulebook:shop/cart#INV-2, outside the chain of rulebook:shop/cart',
       );
     });
 
@@ -1629,7 +1675,7 @@ void main() {
       () async {
         expect(
           await refusal(['rulebook:shop#phase2']),
-          'item_not_found 64: $shopDomain holds no phase2',
+          'item_not_found 64: rulebook:shop holds no phase2',
         );
       },
     );

@@ -38,9 +38,9 @@ void main() {
               (f) => f.message,
               'message',
               'the project is not in a git work tree with a first commit; '
-                  'put the project under git, git init and a first commit, '
-                  'then run specstone migrate again',
-            ),
+                  'put the project under git, git init and a first commit',
+            )
+            .having((f) => f.rerun, 'rerun', isTrue),
       ),
     );
   });
@@ -67,8 +67,7 @@ void main() {
     final root = await writeTree(upgradeFiles());
     const workTreeText =
         'the project is not in a git work tree with a first commit; '
-        'put the project under git, git init and a first commit, '
-        'then run specstone migrate again';
+        'put the project under git, git init and a first commit';
     const expected =
         '$workTreeText; git cannot start: no git on an absolute '
         'PATH entry';
@@ -84,7 +83,8 @@ void main() {
                 MigrateFaultCode.gitWorkTreeRequired,
               )
               .having((f) => f.exitStatus, 'exit', 78)
-              .having((f) => f.message, 'message', expected),
+              .having((f) => f.message, 'message', expected)
+              .having((f) => f.rerun, 'rerun', isTrue),
         ),
       );
     }
@@ -116,8 +116,9 @@ void main() {
                 (f) => f.message,
                 'message',
                 'specstone migrate needs git 2.25 or later, and this git is '
-                    '2.24.4; upgrade git, then run specstone migrate again',
-              ),
+                    '2.24.4; upgrade git',
+              )
+              .having((f) => f.rerun, 'rerun', isTrue),
         ),
       );
       expect(
@@ -162,8 +163,9 @@ void main() {
               (f) => f.message,
               'message',
               'the repository that holds the docs has uncommitted changes; '
-                  'commit or stash them, then run specstone migrate again',
-            ),
+                  'commit or stash them',
+            )
+            .having((f) => f.rerun, 'rerun', isTrue),
       ),
     );
   }, skip: hasGit ? null : 'git is not available');

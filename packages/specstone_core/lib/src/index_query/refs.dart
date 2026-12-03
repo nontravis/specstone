@@ -4,6 +4,7 @@ import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/doc_mentions.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
+import 'package:specstone_core/src/index_query/item_links.dart' show docPlaceOf;
 import 'package:specstone_core/src/index_query/models/matrix_line.dart';
 import 'package:specstone_core/src/index_query/models/mention.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart';
@@ -27,8 +28,8 @@ final class _Ref {
   const new({required this.text, required this.json});
 
   /// Returns the reference of [kind] that targets [doc].
-  factory toDoc(String kind, IndexedDoc doc) => _Ref(
-    text: '- $kind: ${nameWithType(doc)}',
+  factory toDoc(DocIndex index, String kind, IndexedDoc doc) => _Ref(
+    text: '- $kind: ${printedName(index, doc)}',
     json: {'kind': kind, 'name': doc.name, 'docType': ?doc.docTypeId},
   );
 
@@ -36,13 +37,23 @@ final class _Ref {
   factory toPointer(String kind, String pointer) =>
       _Ref(text: '- $kind: $pointer', json: {'kind': kind, 'pointer': pointer});
 
-  /// Returns the line [mention] names, as `- <DocPath>:<line>`.
-  factory toMention(Mention mention) => _Ref(
-    text: '- ${mention.doc.docPath}:${mention.line}',
-    json: {'path': mention.doc.docPath, 'line': mention.line},
-  );
+  /// Returns the line [mention] names, as `- <address>#<section key>`, or
+  /// `- <address>` for a frontmatter line.
+  factory toMention(DocIndex index, Mention mention) {
+    final doc = mention.doc;
+    final place = docPlaceOf(
+      index.addressOf(doc),
+      index.contentOf(doc),
+      index.typeOf(doc),
+      mention.line,
+    );
+    return _Ref(
+      text: '- $place',
+      json: {'path': doc.docPath, 'line': mention.line},
+    );
+  }
 
-  /// The line `- <kind>: <target>`, or `- <DocPath>:<line>` for a mention.
+  /// The line `- <kind>: <target>`, or `- <place>` for a mention.
   final String text;
 
   /// The JSON object with `name` and `docType`, `pointer`, or `path` and
@@ -72,7 +83,11 @@ ReadAnswer answerRefs(DocIndex index, String address, {String? codeTarget}) {
   final journeysByStory = _journeysByStory(index);
   final tracedByStory = _tracedByStory(index);
   final answers = [
-    for (final doc in index.resolve(address, codeTarget: codeTarget))
+    for (final doc in index.resolve(
+      address,
+      codeTarget: codeTarget,
+      suffix: SuffixUse.wholeDoc,
+    ))
       _answerFor(index, doc, inboundByPath, journeysByStory, tracedByStory),
   ];
   return ReadAnswer(
@@ -93,22 +108,22 @@ _DocRefs _answerFor(
   final outbound = _outbound(index, doc);
   final inbound = [
     ...?inboundByPath[doc.docPath],
-    for (final from in index.linkingTo(doc)) _Ref.toDoc('link', from),
+    for (final from in index.linkingTo(doc)) _Ref.toDoc(index, 'link', from),
     for (final from in journeysByStory[doc.docPath] ?? const <IndexedDoc>[])
-      _Ref.toDoc('step', from),
+      _Ref.toDoc(index, 'step', from),
     for (final from in tracedByStory[doc.docPath] ?? const <IndexedDoc>[])
-      _Ref.toDoc('traced_from', from),
+      _Ref.toDoc(index, 'traced_from', from),
   ];
   final allMentions = mentionsOf(index, doc);
   final mentions = [
     for (final mention in allMentions)
-      if (mention.doc.isTyped) _Ref.toMention(mention),
+      if (mention.doc.isTyped) _Ref.toMention(index, mention),
   ];
   final untypedMentions = [
     for (final mention in allMentions)
-      if (!mention.doc.isTyped) _Ref.toMention(mention),
+      if (!mention.doc.isTyped) _Ref.toMention(index, mention),
   ];
-  final text = StringBuffer('${namingLine(doc)}\n')
+  final text = StringBuffer('${namingLine(index, doc)}\n')
     ..writeln('Outbound')
     ..write(_groupLines(outbound))
     ..writeln('Inbound')
@@ -149,15 +164,18 @@ List<_Ref> _outbound(DocIndex index, IndexedDoc doc) {
     for (final value in doc.valuesOf(field.id).toSet()) {
       refs.addAll([
         for (final target in _carrying(index, field, value))
-          if (target.docPath != doc.docPath) _Ref.toDoc(field.id, target),
+          if (target.docPath != doc.docPath)
+            _Ref.toDoc(index, field.id, target),
       ]);
     }
   }
   refs.addAll([
-    for (final target in index.linkedFrom(doc)) _Ref.toDoc('link', target),
-    for (final story in _stepTargets(index, doc)) _Ref.toDoc('step', story),
+    for (final target in index.linkedFrom(doc))
+      _Ref.toDoc(index, 'link', target),
+    for (final story in _stepTargets(index, doc))
+      _Ref.toDoc(index, 'step', story),
     for (final story in _tracedStories(index, doc))
-      _Ref.toDoc('traced_from', story),
+      _Ref.toDoc(index, 'traced_from', story),
   ]);
   return refs..addAll(_pointers(index, doc));
 }
@@ -202,7 +220,9 @@ Map<String, List<_Ref>> _inboundByPath(DocIndex index) {
       for (final value in doc.valuesOf(field.id).toSet()) {
         for (final target in _carrying(index, field, value)) {
           if (target.docPath == doc.docPath) continue;
-          (inbound[target.docPath] ??= []).add(_Ref.toDoc(field.id, doc));
+          (inbound[target.docPath] ??= []).add(
+            _Ref.toDoc(index, field.id, doc),
+          );
         }
       }
     }
@@ -326,10 +346,10 @@ bool _joinsIn(MergedField field, BundleMode? inwardIn) {
       : bundleWith.inwardModes.contains(inwardIn.wire);
 }
 
-/// Returns the one line per reference of [refs], or `- none` when empty.
+/// Returns each distinct line of [refs] once, or `- none` when empty.
 String _groupLines(List<_Ref> refs) => refs.isEmpty
     ? '- none\n'
-    : '${[for (final ref in refs) ref.text].join('\n')}\n';
+    : '${{for (final ref in refs) ref.text}.join('\n')}\n';
 
 /// Returns the docs that refer to [doc]: first those whose `doc_ref` value
 /// reaches it, then those linking to it, then the journeys with a step naming

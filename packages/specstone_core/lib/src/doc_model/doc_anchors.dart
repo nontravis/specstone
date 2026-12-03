@@ -1,28 +1,207 @@
 import 'package:markdown/markdown.dart';
+import 'package:specstone_core/src/doc_model/doc.dart'
+    show Doc, fenceScan, mayHoldFence;
 import 'package:specstone_core/src/doc_model/html_attributes.dart';
 import 'package:specstone_core/src/doc_model/markdown_body.dart';
+import 'package:specstone_core/src/doc_model/markdown_lines.dart'
+    show atxHeadingOf;
 import 'package:specstone_core/src/doc_model/models/atx_heading.dart';
 import 'package:specstone_core/src/doc_model/models/doc_anchors.dart';
+import 'package:specstone_core/src/doc_model/text_scan.dart'
+    show lfLinesOf, lineCountOf;
 
 /// Returns the anchors of [body], the nodes `parseMarkdown` gave.
 DocAnchors anchorsOf(List<Node> body) {
   final headings = <AtxHeading>[];
   final htmlIds = <String>{};
   _collect(body, headings: headings, htmlIds: htmlIds);
-  return DocAnchors(
-    headingSlugs: _suffixed([
-      for (final AtxHeading(:text) in headings) headingSlugOf(text),
-    ]),
-    headingLevels: [for (final AtxHeading(:level) in headings) level],
-    htmlIds: htmlIds,
-  );
+  return _anchorsFrom(headings, htmlIds);
 }
+
+DocAnchors _anchorsFrom(List<AtxHeading> headings, Set<String> htmlIds) =>
+    DocAnchors(
+      headingSlugs: _suffixed([
+        for (final AtxHeading(:text) in headings) headingSlugOf(text),
+      ]),
+      headingLevels: [for (final AtxHeading(:level) in headings) level],
+      htmlIds: htmlIds,
+    );
 
 /// Returns the anchors of the body text [body], or null when the anchor parse
 /// fails.
 DocAnchors? anchorsOfBody(String body) {
   final nodes = parseMarkdownTreeByBlock(body)?.nodes;
   return nodes == null ? null : anchorsOf(nodes);
+}
+
+/// Returns the anchor of the ATX heading that opens file line [line] of the doc
+/// text [lfText], its repeat suffix included; null when none does, the line
+/// sits in a fence, or a parse fails.
+///
+/// A doc whose heading lines and parsed headings do not pair reads the one
+/// parsed heading of the line's level and slug; see [DocHeadings.anchorAt].
+String? headingAnchorAt(String lfText, int line) =>
+    DocHeadings.of(lfText)?.anchorAt(line);
+
+/// Returns the anchor of the first `##` heading of the doc text [lfText]
+/// whose slug is that of [header], its repeat suffix included; null when no
+/// `##` heading has it.
+String? sectionAnchorOf(String lfText, String header) =>
+    DocHeadings.of(lfText)?.sectionAnchor(header);
+
+/// Returns the file line of each ATX heading of [lines], the lines of a body
+/// whose first line is file line `bodyStart + 1`, outside the lines [isFenced]
+/// names, when each pairs with a heading `markdown` read in [anchors]: the same
+/// level, and, for a heading text with no inline markup, the same slug; else
+/// null.
+///
+/// A setext heading or a heading inside a quote or a list is a heading to
+/// `markdown` and no line here, and a `##` line inside an HTML block is a
+/// line here and no heading to `markdown`, so a doc where the two disagree
+/// keeps no line.
+List<int>? headingLinesOf(
+  List<String> lines,
+  int bodyStart,
+  DocAnchors anchors, {
+  required bool Function(int line) isFenced,
+}) {
+  final levels = anchors.headingLevels;
+  final found = <int>[];
+  final foundLevels = <int>[];
+  final texts = <String>[];
+  for (final (i, text) in lines.indexed) {
+    final line = bodyStart + i + 1;
+    if (text.isEmpty ||
+        (text.codeUnitAt(0) != _hash && text.codeUnitAt(0) != _space)) {
+      continue;
+    }
+    if (isFenced(line)) continue;
+    final heading = atxHeadingOf(text);
+    if (heading == null) continue;
+    found.add(line);
+    foundLevels.add(heading.level);
+    texts.add(heading.text);
+  }
+  if (found.length != levels.length) return null;
+  for (var i = 0; i < levels.length; i++) {
+    if (foundLevels[i] != levels[i]) return null;
+    if (!_sameSlug(anchors.headingSlugs[i], texts[i], levels[i])) return null;
+  }
+  return found;
+}
+
+const _space = 0x20;
+const _hash = 0x23;
+
+/// The characters that start inline markup, which make a heading's slug
+/// differ from the slug of its written text.
+final _inlineMarkup = RegExp(r'[`*_\[<&\\!~]');
+
+/// Whether [parsed], a slug `markdown` gave a heading, is the slug of the
+/// heading of [level] written as [text], bar a `-1`, `-2` repeat suffix.
+///
+/// A text with inline markup is parsed as a heading alone, for the slug the
+/// parser gives it.
+bool _sameSlug(String parsed, String text, int level) {
+  final slug = _inlineMarkup.hasMatch(text)
+      ? anchorsOfBody('${'#' * level} $text')?.headingSlugs.firstOrNull
+      : headingSlugOf(text);
+  if (slug == null) return false;
+  if (parsed == slug) return true;
+  return parsed.startsWith('$slug-') &&
+      int.tryParse(parsed.substring(slug.length + 1)) != null;
+}
+
+/// One doc text's headings, read once: the parsed ones, their anchors, and,
+/// when the doc's ATX lines pair with them, the file line of each.
+final class DocHeadings {
+  const new _(
+    this._headings,
+    this._anchors,
+    this._lines,
+    this._bodyStart,
+    this._fenced,
+    this._paired,
+  );
+
+  /// Reads the headings of [lfText]; null when its markdown parse fails.
+  static DocHeadings? of(String lfText) {
+    final body = Doc.parse(lfText).afterFrontmatter;
+    final nodes = parseMarkdownTreeByBlock(body)?.nodes;
+    if (nodes == null) return null;
+    final headings = <AtxHeading>[];
+    final htmlIds = <String>{};
+    _collect(nodes, headings: headings, htmlIds: htmlIds);
+    final anchors = _anchorsFrom(headings, htmlIds);
+    final lines = lfLinesOf(body);
+    final fenced = mayHoldFence(body)
+        ? fenceScan(lines).fenced
+        : const <bool>[];
+    final bodyStart = lineCountOf(
+      lfText.substring(0, lfText.length - body.length),
+    );
+    bool isFenced(int line) {
+      final i = line - bodyStart - 1;
+      return i >= 0 && i < fenced.length && fenced[i];
+    }
+
+    return DocHeadings._(
+      headings,
+      anchors,
+      lines,
+      bodyStart,
+      isFenced,
+      headingLinesOf(lines, bodyStart, anchors, isFenced: isFenced),
+    );
+  }
+
+  final List<AtxHeading> _headings;
+  final DocAnchors _anchors;
+  final List<String> _lines;
+  final int _bodyStart;
+  final bool Function(int line) _fenced;
+
+  // The file line of each parsed heading; null when the two do not pair.
+  final List<int>? _paired;
+
+  /// Returns the anchor of the ATX heading that opens file line [line], its
+  /// repeat suffix included; null when none does or the line sits in a fence.
+  ///
+  /// When the doc's ATX lines and parsed headings do not pair, the anchor is
+  /// that of the one parsed heading of the line's level and slug; null when
+  /// none or several match.
+  String? anchorAt(int line) {
+    final paired = _paired;
+    if (paired != null) {
+      final at = paired.indexOf(line);
+      return at < 0 ? null : _anchors.headingSlugs[at];
+    }
+    final at = line - _bodyStart - 1;
+    if (at < 0 || at >= _lines.length || _fenced(line)) return null;
+    final heading = atxHeadingOf(_lines[at]);
+    if (heading == null) return null;
+    final matches = [
+      for (final (i, slug) in _anchors.headingSlugs.indexed)
+        if (_anchors.headingLevels[i] == heading.level &&
+            _sameSlug(slug, heading.text, heading.level))
+          slug,
+    ];
+    return matches.length == 1 ? matches.single : null;
+  }
+
+  /// Returns the anchor of the first `##` heading whose slug is that of
+  /// [header], its repeat suffix included; null when no `##` heading has it.
+  ///
+  /// A `###` or a title of the same text never stands in for the section.
+  String? sectionAnchor(String header) {
+    final slug = headingSlugOf(header);
+    for (final (at, heading) in _headings.indexed) {
+      if (heading.level == 2 && headingSlugOf(heading.text) == slug) {
+        return _anchors.headingSlugs[at];
+      }
+    }
+    return null;
+  }
 }
 
 /// Returns the GitHub slug of a heading's rendered text, before any suffix.

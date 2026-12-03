@@ -1345,16 +1345,16 @@ void main() {
     });
   }
 
-  test('is at layout 44, and rebuilds an index stamped 43, whose line facts '
-      'hold no address links', () async {
-    // Layout 43 keeps the parents and the order in `doc_tree`; layout 44 adds
-    // `address_links` to the line facts.
+  test('is at layout 45, and rebuilds an index stamped 44, whose cited-by '
+      'rows hold no address', () async {
+    // Layout 44 adds `address_links` to the line facts; layout 45 adds
+    // `by_address` to the cited-by rows.
     final r = await root();
     final store = IndexStore.open(r);
     addTearDown(store.close);
     const stamp = IndexStamp(binaryVersion: specstoneVersion, docTypes: 'x');
     store.write(() => store.reset(stamp));
-    expect(indexLayoutVersion, 44);
+    expect(indexLayoutVersion, 45);
     expect(store.readStamp(), stamp);
     final raw = sqlite3.open(file(r, indexFilePath).path);
     addTearDown(raw.close);
@@ -1377,6 +1377,7 @@ void main() {
       41,
       42,
       43,
+      44,
     ]) {
       raw.execute('UPDATE meta SET layout = $layout');
       expect(store.readStamp(), isNull, reason: 'layout $layout');
@@ -1654,6 +1655,7 @@ void main() {
         docPath: 'c.md',
         name: 'c',
         docType: 'fr',
+        address: 'fr:c',
         byItem: null,
         bySection: 'purpose',
       ),
@@ -1663,6 +1665,7 @@ void main() {
         docPath: 'c.md',
         name: 'c',
         docType: 'fr',
+        address: 'fr:c',
         byItem: 'E01',
         bySection: 'edge_cases',
       ),
@@ -1670,6 +1673,7 @@ void main() {
         docPath: 'd.md',
         name: 'd',
         docType: 'charter',
+        address: 'charter:d',
         byItem: null,
         bySection: '_lead',
       ),

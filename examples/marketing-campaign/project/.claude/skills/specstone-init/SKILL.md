@@ -51,9 +51,9 @@ Owner names, or none. For each draft:
 4. Pipe each value in through the matching call:
 
 ```
-specstone set <type>:<name> --title --base <hash>
-specstone set <type>:<name>#<section key> --base <hash>
-specstone set <type>:<name> --field <id> --base <hash>
+specstone set <type>:<name>@<hash> --title
+specstone set <type>:<name>#<section key>@<hash>
+specstone set <type>:<name>@<hash> --field <id>
 ```
 
 Exit 75, `base_mismatch`: read the target again and merge before you retry. Any other non-zero exit: report it and

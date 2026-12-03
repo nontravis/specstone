@@ -423,9 +423,9 @@ void main() {
               'code': 'output_not_writable',
               'message':
                   '$_noTrustRefusal${ext.resolveSymbolicLinksSync()} lies '
-                  'outside the project; run specstone trust at a terminal to '
-                  'allow it',
+                  'outside the project; the Owner allows it at a terminal',
               'file': '.specstone/build/docs.html',
+              'run': ['specstone trust'],
             },
             'warnings': <Object>[],
           });

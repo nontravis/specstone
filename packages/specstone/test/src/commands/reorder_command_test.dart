@@ -395,7 +395,11 @@ void main() {
       final (:runner, :out, :err) = writeRunner(await writeNestedProject());
       expect(await runner.run(['reorder', 'feature:ay', '--to', '1']), 64);
       expect(out.toString(), isEmpty);
-      expect(err.toString(), 'no feature doc carries the name ay\n');
+      expect(
+        err.toString(),
+        'no feature doc carries the name ay\n'
+        'run: specstone reorder feature:shop/pay --to 1\n',
+      );
     });
   });
 

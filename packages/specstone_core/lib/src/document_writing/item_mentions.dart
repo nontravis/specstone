@@ -269,7 +269,7 @@ bool _namesMovedItem(DocIndex index, ItemMoves moves, NameMention mention) {
 
 List<IndexedDoc> _resolved(DocIndex index, String address) {
   try {
-    return index.resolve(address);
+    return index.resolve(address, fromWorkingDirectory: false);
   } on IndexFault {
     return const [];
   } on TemplateFault {

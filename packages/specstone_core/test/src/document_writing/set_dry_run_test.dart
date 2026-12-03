@@ -26,7 +26,7 @@ import '../../helpers/write_fixture.dart';
 const _fr = 'fr:login/email_login/check_password';
 const _badYamlGlossary = '---\nkey: [unclosed\n---\n\n# Domain glossary\n';
 const _badYamlWarning =
-    'prds/GLOSSARY.md: frontmatter is not valid YAML; its values are not indexed';
+    'glossary:glossary: frontmatter is not valid YAML; its values are not indexed';
 const _shortEdge = '1. E01 — An empty password → refused.\n';
 
 String _long(String start) => start.padRight(640, '.');
@@ -51,7 +51,10 @@ Future<ReadAnswer> _dryRun(
   try {
     return await answerSetDryRun(
       session,
-      DryRunRequest.parse(target, base: base, index: session.index),
+      DryRunRequest.parse(
+        base == null ? target : '$target@$base',
+        index: session.index,
+      ),
       text,
       homeDirectory: home ?? testHome(),
       generators: noGenerators,
@@ -85,13 +88,37 @@ void main() {
 
     final lines = answer.text.split('\n');
     expect(lines.first, startsWith('==> '));
-    expect(lines.first, endsWith('#edge_cases · base $base <=='));
+    expect(lines.first, contains('#edge_cases@$base · '));
     expect(lines.where((line) => line.contains('item_over_limit')), [
       contains('item E02 of section edge_cases has 640 characters'),
     ]);
     expect(lines.where((line) => line.contains('E01 of')), isEmpty);
     expect(answer.text, endsWith('1 finding\n'));
     expect(answer.exitStatus, 0);
+  });
+
+  test('--dry-run takes an optional @<hash> on the target', () async {
+    final root = await _projectWithLongEdge();
+    const target = '$_fr#edge_cases';
+    final base = _baseOf(root, target);
+    final text = '${_longEdge(1)}\n${_longEdge(2)}\n';
+
+    final withHash = await _dryRun(root, target, text, base: base);
+    final without = await _dryRun(root, target, text);
+
+    expect(withHash.text, without.text);
+    expect(DryRunRequest.parse('$target@$base').base, base);
+    expect(DryRunRequest.parse(target).base, isNull);
+    await expectLater(
+      _dryRun(root, target, text, base: '000000000000'),
+      throwsA(
+        isA<WriteFault>().having(
+          (f) => f.code,
+          'code',
+          WriteFaultCode.baseMismatch,
+        ),
+      ),
+    );
   });
 
   test('leaves out a finding of another kind the current text gives at the same place', () async {
@@ -137,7 +164,7 @@ void main() {
 
     expect(
       answer.text.split('\n').first,
-      endsWith('#edge_cases · base ${_baseOf(root, target)} <=='),
+      contains('#edge_cases@${_baseOf(root, target)} · '),
     );
     expect(answer.text, contains('item E02 of section edge_cases'));
   });
@@ -200,7 +227,7 @@ void main() {
 
     final answer = await _dryRun(root, target, '${_long('A long lead')}\n');
 
-    expect(answer.text.split('\n').first, endsWith('#_lead · base $base <=='));
+    expect(answer.text.split('\n').first, contains('#_lead@$base · '));
     expect(answer.text, contains('item_over_limit'));
     expect(answer.text, contains('section _lead'));
   });

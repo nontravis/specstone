@@ -25,12 +25,13 @@ Iterable<Finding> checkBareItemIds(CheckContext context, IndexedDoc doc) sync* {
     if (owner == null || _holds(context.contentOf(owner.doc), id.id)) continue;
     if (_isOutsideDocs(context, owner.doc)) continue;
     final targetPath = projectPathOfDocPath(owner.doc.docPath);
+    final address = context.index.addressOf(owner.doc);
     yield context.finding(
       doc,
       FindingKind.itemMentionMissing,
       line: id.line,
-      message: 'bare ID ${id.id} is no item of $targetPath',
-      keys: {'item': id.id, 'targetPath': targetPath},
+      message: 'bare ID ${id.id} is no item of $address',
+      keys: {'item': id.id, 'targetPath': targetPath, 'doc': address},
     );
   }
 }

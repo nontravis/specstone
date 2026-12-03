@@ -44,7 +44,7 @@ final class StepTarget {
 /// Returns a key line's [value] as a message shows it: `(empty)` when empty.
 String shownKeyValue(String value) => value.isEmpty ? '(empty)' : value;
 
-/// Reads [value] as `<story identity> S<N>` through the doc model reference
+/// Reads [value] as `<story identity>#S<N>` through the doc model reference
 /// grammar; null when it does not, and for a lettered or oversized number.
 StepTarget? readStepTarget(String value) {
   final ref = readStepTargetValue(value);
@@ -86,7 +86,7 @@ final class JourneyStep {
   final String? stepWritten;
   final int? stepIndex;
 
-  /// The `<story identity> S<N>` value of [stepWritten]: a link's text.
+  /// The `<story identity>#S<N>` value of [stepWritten]: a link's text.
   String? get stepValue {
     final written = stepWritten;
     return written == null ? null : readStepLine(written).value;

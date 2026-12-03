@@ -108,7 +108,7 @@ Matcher _refuses(String file, String what) => throwsA(
         'message',
         allOf(
           startsWith('cannot write $file: $what'),
-          endsWith('; run specstone trust at a terminal to allow it'),
+          endsWith('; the Owner allows it at a terminal'),
         ),
       ),
 );

@@ -109,6 +109,30 @@ Future<DocIndex> _loginWith(
 });
 
 void main() {
+  test(
+    'a lister whose name another doc of its type holds prints as its DocPath',
+    () async {
+      final index = await _loginWith(
+        '[sign_in]',
+        files: {
+          'docs/prds/features/f03_login/FEATURE.md': _featureWith(
+            'Login',
+            '[records]',
+          ),
+        },
+      );
+      final parts = _partsOf(index, featureDoc);
+      final signIn = parts.firstWhere((part) => part.pattern.id == 'sign_in');
+
+      expect(featurePatternDocAddress(index, signIn.lister), featureDoc);
+      expect(
+        featurePatternBlock(index, signIn),
+        startsWith('==> sign_in (feature pattern) · $featureDoc <==\n'),
+      );
+      expect(featurePatternJson(index, signIn)['doc'], featureDoc);
+    },
+  );
+
   test('patterns [sign_in, records] give the sign_in part, then the records part, after the feature', () async {
     final index = await _loginWith('[sign_in, records]');
 

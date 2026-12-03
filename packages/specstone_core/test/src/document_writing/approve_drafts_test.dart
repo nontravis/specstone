@@ -129,7 +129,7 @@ void main() {
             root,
             (s) => answerSet(
               s,
-              SetRequest.parse('feature:signup#problem', base: base),
+              SetRequest.parse('feature:signup#problem@$base'),
               'Users sign up.\n',
               generators: noGenerators,
             ),
@@ -1068,7 +1068,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse('feature:signup#problem', base: base),
+          SetRequest.parse('feature:signup#problem@$base'),
           'Users sign up.\n',
           generators: noGenerators,
         ),
@@ -1095,9 +1095,13 @@ void main() {
                 (f) => f.message,
                 'message',
                 'changed since their hash was taken: '
-                    'user_story:login/email_login, feature:signup; read each '
-                    'again and approve it with its new hash',
-              ),
+                    'user_story:login/email_login, feature:signup; approve '
+                    'each with its new hash',
+              )
+              .having((f) => f.run, 'run', [
+                'specstone get user_story:login/email_login --json',
+                'specstone get feature:signup --json',
+              ]),
         ),
       );
       expect(readDoc(root, signupFeature), signupBefore);
@@ -1874,7 +1878,7 @@ void main() {
       final root = await writeWriteProject(
         extra: {
           'docs/$journeyPath': journey('approved: true', [
-            step('1. Log in', 'login/email_login S1'),
+            step('1. Log in', 'login/email_login#S1'),
           ]),
         },
       );
@@ -1883,7 +1887,7 @@ void main() {
       commitAll(root, 'approved');
       docFile(root, journeyPath).writeAsStringSync(
         journey('draft: true', [
-          step('1. Log in', 'login/email_login S1', then: 'the user is in.'),
+          step('1. Log in', 'login/email_login#S1', then: 'the user is in.'),
         ]),
       );
       commitAll(root, 'edited as a draft');
@@ -2474,7 +2478,8 @@ void main() {
             generators: noGenerators,
           ),
         );
-        expect(answer.text, 'approved architecture:login\n');
+        expect(answer.text, 'approved $jasprArchitecture\n');
+        expect(answer.json['approved'], [jasprArchitecture]);
         expect(
           readDoc(root, jasprArchitecture),
           isNot(contains('draft: true')),
@@ -2482,6 +2487,33 @@ void main() {
         expect(readDoc(root, flutterArchitecture), contains('draft: true'));
       },
     );
+
+    test('a twin changed since its hash was taken is named by its DocPath in the message and the run line', () async {
+      final root = await twinDrafts();
+      expect(
+        () => writeIn(
+          root,
+          (s) => approveNamed(
+            s,
+            [const SeenDraft(name: 'architecture:login', hash: 'stale')],
+            codeTarget: 'jaspr',
+            generators: noGenerators,
+          ),
+        ),
+        throwsA(
+          isA<WriteFault>()
+              .having(
+                (f) => f.message,
+                'message',
+                'changed since their hash was taken: $jasprArchitecture; '
+                    'approve each with its new hash',
+              )
+              .having((f) => f.run, 'run', [
+                'specstone get $jasprArchitecture --json',
+              ]),
+        ),
+      );
+    });
 
     test('--yes on a name two targets share, with no --target, is argument_invalid listing both docs and approves nothing', () async {
       final root = await twinDrafts();
@@ -2707,11 +2739,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse(
-            'implementation:login',
-            field: 'statuses',
-            base: base,
-          ),
+          SetRequest.parse('implementation:login@$base', field: 'statuses'),
           "- 'email_login:implemented'\n- '$to'\n",
           generators: noGenerators,
         ),
@@ -2770,7 +2798,7 @@ void main() {
         root,
         (s) => answerSet(
           s,
-          SetRequest.parse('feature:signup#problem', base: base),
+          SetRequest.parse('feature:signup#problem@$base'),
           'Users sign up.\n',
           generators: noGenerators,
         ),
@@ -2785,9 +2813,8 @@ void main() {
           (s) => answerSet(
             s,
             SetRequest.parse(
-              'feature:signup',
+              'feature:signup@$emptyBaseHash',
               field: 'approved',
-              base: emptyBaseHash,
             ),
             '',
             generators: noGenerators,
@@ -2806,9 +2833,8 @@ void main() {
         (s) => answerSet(
           s,
           SetRequest.parse(
-            'implementation:login',
+            'implementation:login@${fieldBaseOf(root, 'implementation:login', 'covers')}',
             field: 'covers',
-            base: fieldBaseOf(root, 'implementation:login', 'covers'),
           ),
           '- app/lib/src/login/\n- app/lib/src/other/\n',
           generators: noGenerators,
@@ -2863,9 +2889,8 @@ void main() {
           (s) => answerSet(
             s,
             SetRequest.parse(
-              'implementation:login',
+              'implementation:login@${fieldBaseOf(root, 'implementation:login', field)}',
               field: field,
-              base: fieldBaseOf(root, 'implementation:login', field),
             ),
             value,
             generators: noGenerators,
@@ -3039,8 +3064,9 @@ void main() {
                 (f) => f.message,
                 'message',
                 'changed since their hash was taken: architecture:signup; '
-                    'read each again and approve it with its new hash',
-              ),
+                    'approve each with its new hash',
+              )
+              .having((f) => f.run, 'run', isEmpty),
         ),
       );
       expect(readDoc(root, signupFeature), featureBefore);

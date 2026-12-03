@@ -14,9 +14,9 @@ import '../../helpers/cold_node.dart';
 import '../../helpers/temp_tree.dart';
 
 const _stale =
-    "the doc changed since the Owner approved it; it waits for the Owner's specstone approve";
+    "the doc changed since the Owner approved it; it waits for the Owner's approve";
 const _unapproved =
-    "the doc carries no approval; it waits for the Owner's specstone approve";
+    "the doc carries no approval; it waits for the Owner's approve";
 
 List<Finding> _stales(CheckReport report) => [
   for (final f in report.findings)
@@ -70,6 +70,20 @@ void main() {
       ),
     );
     expect(_stales(approved), isEmpty);
+  });
+
+  test('approval_stale ends with run: specstone approve <address>', () async {
+    final edited = await checkOf(
+      await writeCheckProject(
+        extra: editedAfterApproval(loginStory, [('Sign in', 'Sign in again')]),
+      ),
+    );
+    final finding = _stales(edited).single;
+    expect(finding.run, ['specstone approve user_story:login/email_login']);
+    expect(
+      finding.textLines.last,
+      '    run: specstone approve user_story:login/email_login',
+    );
   });
 
   test('a change of layout alone raises no approval_stale', () async {

@@ -21,6 +21,15 @@ void main() {
     for (final d in a.json['docs']! as List) (d as Map)['name']! as String,
   ];
 
+  test('a listed doc opens its line with <type>:<name>', () async {
+    final lines = answerList(
+      index,
+      'feature',
+      const ListFilters(),
+    ).text.split('\n').where((line) => line.isNotEmpty);
+    expect(lines.first, startsWith('feature:login — '));
+    expect(lines.last, startsWith('feature:signup — '));
+  });
   test(
     'list feature gives every feature, one line each, in tree order',
     () async {
@@ -110,7 +119,7 @@ void main() {
     test('structure answer on a feature with a summary omits it', () async {
       final withSummary = await withSummaries('Grounds a task in one call.');
       final answer = answerStructure(withSummary, targets: ['login']);
-      expect(answer.text.split('\n').first, startsWith('login (feature)'));
+      expect(answer.text.split('\n').first, startsWith('feature:login'));
       expect(answer.text, isNot(contains('Grounds a task')));
       expect(answer.json.toString(), isNot(contains('Grounds a task')));
     });

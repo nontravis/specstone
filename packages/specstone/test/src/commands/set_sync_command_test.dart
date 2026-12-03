@@ -18,8 +18,8 @@ import '../../helpers/built_cli.dart';
 import '../../helpers/write_runner.dart';
 
 const _conflictMessage =
-    '--sync takes no doc address, --base, --field, --title, --batch, '
-    '--stamp, --remove-task, or --replace';
+    '--sync takes no doc address, --field, --title, --batch, --stamp, '
+    '--remove-task, or --replace';
 
 /// A console that counts how often a command reads stdin.
 final class _CountingConsole implements Console {
@@ -72,7 +72,6 @@ void main() {
     for (final root in [inside, scratch]) {
       for (final beside in [
         ['architecture:login'],
-        ['--base', 'e3b0c44298fc'],
         ['--field', 'tasks'],
         ['--title'],
         ['--batch', file],
@@ -221,7 +220,8 @@ void main() {
         expect(out.toString(), isEmpty, reason: '$lines');
         expect(
           err.toString(),
-          refused.map((line) => '$file:$line\n').join(),
+          '${refused.map((line) => '$file:$line\n').join()}'
+          'run: specstone check $record\n',
           reason: '$lines',
         );
         expect(recordText(root), before, reason: '$lines');
@@ -277,7 +277,7 @@ void main() {
       final base = getDoc(root, record)['base'];
       expect(
         out.toString(),
-        '==> login (implementation) · ${check.loginRecord} · base $base <==\n'
+        '==> implementation:login@$base · ${check.loginRecord} <==\n'
         'Mismatches:\n$point\n',
       );
     });

@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/release_version.dart';
 import 'package:specstone_core/src/setup_migration/agent_targets.dart'
     show AgentFileInputs, StampRank, agentFileGroupsOf, stampRankOf;
@@ -12,8 +13,8 @@ import 'package:specstone_core/src/templates/project_config.dart'
         readAgentFileGroups,
         readAgentFilesVersion;
 
-/// Returns the one line that names the fix when the agent files at
-/// [projectRoot] differ from what the binary writes, else null.
+/// Returns the notice that names the fix, ending in its `run:` line, when the
+/// agent files at [projectRoot] differ from what the binary writes, else null.
 ///
 /// Judges the project root alone, with no code root and so no repository top,
 /// and reads only `agent_files_version` and `agent_file_groups` from the
@@ -46,11 +47,12 @@ String? staleProjectLine(
   return switch (rank) {
     StampRank.above =>
       '$lead come from specstone $version, newer than this specstone '
-          '$runningVersion; run specstone upgrade',
+          '$runningVersion\n${runLine('specstone upgrade')}',
     StampRank.equal =>
-      '$lead differ from what specstone $runningVersion writes; '
-          'run specstone migrate',
+      '$lead differ from what specstone $runningVersion writes\n'
+          '${runLine('specstone migrate')}',
     StampRank.below =>
-      '$lead are older than specstone $runningVersion; run specstone migrate',
+      '$lead are older than specstone $runningVersion\n'
+          '${runLine('specstone migrate')}',
   };
 }

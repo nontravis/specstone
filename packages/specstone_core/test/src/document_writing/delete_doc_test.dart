@@ -97,7 +97,7 @@ Map<String, String> _journeyNaming(String scenario) => {
   'docs/$_journeyPath':
       '---\ndraft: true\n---\n\n# Sign in\n\n## Goal\nGet in.\n\n'
       '## Flow\n\n## Steps\n'
-      '### 1. Reset\nstep: login/reset_password $scenario\n',
+      '### 1. Reset\nstep: login/reset_password#$scenario\n',
 };
 
 /// A project where only the journey refers into the login feature.
@@ -628,9 +628,11 @@ void main() {
                 (f) => f.message,
                 'message',
                 'the delete list is not the one the Owner saw in the dry run; '
-                    'run specstone delete --dry-run again, show it, and ask '
-                    'for a new ok',
-              ),
+                    'show a new dry run and ask for a new ok',
+              )
+              .having((f) => f.run, 'run', [
+                'specstone delete user_story:login/sign_out --dry-run',
+              ]),
         ),
       );
       for (final path in signOutUnit) {
@@ -865,8 +867,7 @@ void main() {
           (s) => answerSet(
             s,
             SetRequest.parse(
-              'user_story:login/reset_password#use_case',
-              base: 'abc',
+              'user_story:login/reset_password#use_case@0123456789ab',
             ),
             'Back again.\n',
             generators: noGenerators,
@@ -1796,7 +1797,7 @@ void main() {
   group('mentions of the unit', () {
     const project = 'prds/PROJECT.md';
     const mentionWarning =
-        '$project mentions $loginFeature; the mention will dangle';
+        'project:project mentions feature:login; the mention will dangle';
 
     /// A project where nothing but [files] points into the login feature.
     Future<Directory> mentioning(
@@ -1913,10 +1914,10 @@ void main() {
       });
 
       expect(delLogin(root).warnings, [
-        '$plan links into $story1; the link will dangle',
-        '$project mentions $loginFeature; the mention will dangle',
-        '$gnfr mentions $story1; the mention will dangle',
-        '$project mentions $story1; the mention will dangle',
+        '$plan links into user_story:login/email_login; the link will dangle',
+        'project:project mentions feature:login; the mention will dangle',
+        'gnfr:gnfr mentions user_story:login/email_login; the mention will dangle',
+        'project:project mentions user_story:login/email_login; the mention will dangle',
       ]);
     });
 
@@ -1954,7 +1955,7 @@ void main() {
 
       expect(answer.json['removed'], contains(story3));
       expect(answer.warnings, [
-        '$project mentions $story3; the mention will dangle',
+        'project:project mentions user_story:login/reset_password; the mention will dangle',
       ]);
       expect(hasDoc(root, project), isTrue);
     });
@@ -1995,7 +1996,7 @@ void main() {
       );
 
       expect(answer.warnings, [
-        '$project mentions $story3; the mention will dangle',
+        'project:project mentions user_story:login/reset_password; the mention will dangle',
       ]);
       expect(hasDoc(root, story3), isTrue);
     });

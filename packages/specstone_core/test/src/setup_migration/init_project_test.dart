@@ -999,9 +999,9 @@ void main() {
               .having(
                 (f) => f.message,
                 'message',
-                'this folder is already a Specstone project; run specstone '
-                    'migrate to upgrade its packs',
-              ),
+                'this folder is already a Specstone project',
+              )
+              .having((f) => f.run, 'run', ['specstone migrate']),
         ),
       );
       expect(_bytesUnder(root), before);

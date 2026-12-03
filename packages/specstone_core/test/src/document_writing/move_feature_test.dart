@@ -146,7 +146,7 @@ void main() {
     expectRefused(
       root,
       () => moveAll(root, ['feature:other/ship'], under: 'shop/pay'),
-      invalid('shop/pay (feature) holds stories, so it takes no sub-feature'),
+      invalid('feature:shop/pay holds stories, so it takes no sub-feature'),
     );
   });
 
@@ -774,7 +774,7 @@ void main() {
       final root = await project({
         'docs/$journeyPath':
             '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n'
-            '### 1. Add\nstep: shop/cart/add_item S1\n',
+            '### 1. Add\nstep: shop/cart/add_item#S1\n',
         'docs/$payCardFr':
             '---\ntraced_from:\n  - S1\n  - shop/cart/add_item#S1\n'
             'verify_method: test\nconfirmed:\n'
@@ -783,7 +783,7 @@ void main() {
       moveAll(root, ['feature:shop/cart'], under: 'other');
       expect(
         readDoc(root, journeyPath),
-        contains('step: other/cart/add_item S1\n'),
+        contains('step: other/cart/add_item#S1\n'),
       );
       expect(
         readDoc(root, payCardFr),

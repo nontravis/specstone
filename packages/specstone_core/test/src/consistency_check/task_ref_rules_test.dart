@@ -4,6 +4,7 @@
 import 'dart:io';
 
 import 'package:specstone_core/src/consistency_check/finding.dart';
+import 'package:specstone_core/src/doc_model/doc_splice.dart' show baseHashOf;
 import 'package:test/test.dart';
 
 import '../../helpers/check_fixture.dart';
@@ -299,11 +300,32 @@ void main() {
       expect(
         finding.message,
         'task ENG-42 is left on the done feature login; '
-        'drop the entry with specstone set rulebook:login --field tasks '
-        '--base <bases.fields.tasks of get --json>, '
-        'the list less the entry on stdin',
+        'the command takes the list less the entry on stdin',
       );
     });
+
+    test(
+      "a leftover task ref prints its set run line with the field's base",
+      () async {
+        final project = await projectWith([
+          '$story:implemented',
+          '$frName:implemented',
+        ]);
+
+        final finding = (await _leftover(project)).single;
+
+        final base = baseHashOf('tasks:\n  - INV-4:ENG-42\n');
+        expect(finding.run, [
+          'specstone set rulebook:login@$base --field tasks',
+        ]);
+        expect(
+          finding.textLines.last,
+          '    run: specstone set rulebook:login@$base --field tasks',
+        );
+        expect(finding.message, contains('the list less the entry on stdin'));
+        expect(finding.message, isNot(contains('<bases')));
+      },
+    );
 
     test('is none while one FR is planned or has no statuses line', () async {
       final planned = await projectWith([
@@ -455,10 +477,12 @@ void main() {
         },
       );
 
-      expect(
-        (await _leftover(project)).single.message,
-        contains('--field tickets --base <bases.fields.tickets of get --json>'),
-      );
+      expect((await _leftover(project)).single.run, [
+        allOf(
+          startsWith('specstone set rulebook:login@'),
+          endsWith(' --field tickets'),
+        ),
+      ]);
     });
 
     group('on a doc shared across code targets', () {
@@ -509,7 +533,7 @@ void main() {
         expect(await leftoverOn(await twins(skipped, skipped)), isEmpty);
       });
 
-      test('names the target on both the get and the set of the fix', () async {
+      test('names the target on the run line of the fix', () async {
         final project = await twins(done, done);
         final twin = File('${project.path}/docs/$flutterArchitecture');
         twin.writeAsStringSync(
@@ -521,10 +545,11 @@ void main() {
 
         final fix = (await _leftover(project))
             .singleWhere((f) => f.path == flutterArchitecture)
-            .message;
+            .run
+            .single;
 
-        expect(fix, contains('--field tasks --target flutter --base '));
-        expect(fix, contains('of get --json --target flutter>'));
+        expect(fix, startsWith('specstone set '));
+        expect(fix, endsWith(' --field tasks --target flutter'));
       });
     });
 

@@ -69,62 +69,36 @@ Map<String, List<Mention>> mentionsOfEach(
   };
 }
 
-/// The docs of an index by file name, each with the segments of its DocPath;
-/// one read per index, since an index is one read snapshot.
-final _namesakesOf = Expando<Map<String, Map<String, List<String>>>>();
-
-/// Returns [namesakesByFileName] of [index]'s docs, read once per index.
-Map<String, Map<String, List<String>>> namesakesIn(DocIndex index) =>
-    _namesakesOf[index] ??= namesakesByFileName([
-      for (final doc in index.docs) doc.docPath,
-    ]);
-
-/// Returns [docPaths] by file name, each DocPath with its segments, the
-/// namesakes [docNamedBy] picks from.
-Map<String, Map<String, List<String>>> namesakesByFileName(
-  Iterable<String> docPaths,
-) {
-  final byFileName = <String, Map<String, List<String>>>{};
-  for (final docPath in docPaths) {
-    final segments = _segmentsOf(docPath);
-    if (segments.isEmpty) continue;
-    (byFileName[segments.last] ??= {})[docPath] = segments;
-  }
-  return byFileName;
-}
-
 /// Returns the paths [doc]'s text writes that name a doc, in text order,
 /// fenced code and link destinations left out, and so is a path naming a doc
 /// that a link on its line already points to.
 ///
-/// A path names the doc it reaches from [doc], as a link would, else the one
-/// doc of its file name it aligns with deepest, as [mentionsOf] reads it.
-List<WrittenPath> pathsWrittenIn(DocIndex index, IndexedDoc doc) {
+/// A path names the doc [named] gives it, null for none.
+List<WrittenPath> pathsWrittenIn(
+  DocIndex index,
+  IndexedDoc doc,
+  IndexedDoc? Function(String written) named,
+) {
   final content = index.contentOf(doc);
   final lines = lfLinesOf(_withoutDestinations(toLf(content.text)));
-  final namesakes = namesakesIn(index);
   final linked = {
     for (final link in content.lineFacts.links) (link.line, link.target),
   };
   return [
     for (final (i, text) in lines.indexed)
       if (!content.lineFacts.isFenced(i + 1))
-        for (final _PathOnLine(:written, :named) in _pathsOnLine(
-          index,
-          doc,
+        for (final _PathOnLine(:written, named: found) in _pathsOnLine(
           text,
-          namesakes,
+          named,
         ))
-          if (!linked.contains((i + 1, named.docPath)))
-            WrittenPath(line: i + 1, written: written, named: named),
+          if (!linked.contains((i + 1, found.docPath)))
+            WrittenPath(line: i + 1, written: written, named: found),
   ];
 }
 
 Iterable<_PathOnLine> _pathsOnLine(
-  DocIndex index,
-  IndexedDoc from,
   String line,
-  Map<String, Map<String, List<String>>> namesakes,
+  IndexedDoc? Function(String written) named,
 ) sync* {
   for (
     var at = line.indexOf(markdownExtension);
@@ -138,12 +112,8 @@ Iterable<_PathOnLine> _pathsOnLine(
       start--;
     }
     final written = line.substring(start, end);
-    final fileName = written.substring(written.lastIndexOf('/') + 1);
-    final candidates = namesakes[fileName];
-    if (candidates == null) continue;
-    final docPath = docNamedBy(written, from.docPath, candidates);
-    if (index.at(docPath ?? '') case final named?) {
-      yield _PathOnLine(written: written, named: named);
+    if (named(written) case final doc?) {
+      yield _PathOnLine(written: written, named: doc);
     }
   }
 }
@@ -250,7 +220,7 @@ bool _names(
       start--;
     }
     final written = line.substring(start, end);
-    if (docNamedBy(written, from, namesakes) == target) return true;
+    if (_docNamedBy(written, from, namesakes) == target) return true;
   }
   return false;
 }
@@ -261,7 +231,7 @@ bool _names(
 /// The doc [written] reaches from [from], as a link would, wins; else the doc
 /// whose segments align with it deepest (see [_alignedLength]), and a tie at
 /// that depth names none.
-String? docNamedBy(
+String? _docNamedBy(
   String written,
   String from,
   Map<String, List<String>> namesakes,

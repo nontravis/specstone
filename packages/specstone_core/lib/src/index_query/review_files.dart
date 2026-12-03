@@ -90,7 +90,7 @@ BundleText _readFirstTextOf(DocIndex index, List<ReviewPart> parts) {
   var line = 1;
   for (final (i, part) in parts.indexed) {
     final block = blocks[i];
-    entries.add(_entryOf(part, block, first: line));
+    entries.add(_entryOf(index, part, block, first: line));
     line += lineCountOf(block.text) + 1;
   }
   final shown = blocks.isEmpty
@@ -110,22 +110,27 @@ BundleText _readFirstTextOf(DocIndex index, List<ReviewPart> parts) {
   );
 }
 
-BundleEntry _entryOf(ReviewPart part, _Block block, {required int first}) =>
-    BundleEntry(
-      doc: part.doc,
-      kind: _entryKindOf(part.kind),
-      summary: false,
-      sectionKey: part.sectionKey,
-      itemId: part.itemId,
-      featurePattern: part.featurePattern,
-      first: first,
-      last: first + lineCountOf(block.text) - 1,
-      sections: [
-        for (final SectionLine(:key, :line) in block.sections)
-          EntrySection(key: key, first: first + line),
-      ],
-      cites: part.cites,
-    );
+BundleEntry _entryOf(
+  DocIndex index,
+  ReviewPart part,
+  _Block block, {
+  required int first,
+}) => BundleEntry(
+  doc: part.doc,
+  name: printedName(index, part.doc),
+  kind: _entryKindOf(part.kind),
+  summary: false,
+  sectionKey: part.sectionKey,
+  itemId: part.itemId,
+  featurePattern: part.featurePattern,
+  first: first,
+  last: first + lineCountOf(block.text) - 1,
+  sections: [
+    for (final SectionLine(:key, :line) in block.sections)
+      EntrySection(key: key, first: first + line),
+  ],
+  cites: part.cites,
+);
 
 BundleEntryKind _entryKindOf(ReviewPartKind kind) => switch (kind) {
   ReviewPartKind.changedUnit => BundleEntryKind.changedUnit,
@@ -136,11 +141,11 @@ BundleEntryKind _entryKindOf(ReviewPartKind kind) => switch (kind) {
   ReviewPartKind.pattern => BundleEntryKind.pattern,
 };
 
-/// Returns the closing-list name of [entry]: the doc's name with its doc type,
+/// Returns the closing-list name of [entry]: the doc's printed name,
 /// then the part's mark; a feature pattern part's is its list name.
 String _listNameOf(BundleEntry entry) => switch (entry.featurePattern) {
   final id? => featurePatternListName(id),
-  null => [nameWithType(entry.doc), ?reviewMarkOf(entry)].join(' · '),
+  null => [entry.name, ?reviewMarkOf(entry)].join(' · '),
 };
 
 // MARK: - Blocks
@@ -151,7 +156,7 @@ String _listNameOf(BundleEntry entry) => switch (entry.featurePattern) {
 /// A section printed whole ends its header line in ` {#<key>}`, as every text
 /// bundle prints one.
 _Block _blockOf(DocIndex index, ReviewPart part) {
-  final naming = _namingLineOf(part);
+  final naming = _namingLineOf(index, part);
   if (part.kind == ReviewPartKind.wholeTarget) {
     return _wholeBlockOf(index, part, naming);
   }
@@ -189,17 +194,17 @@ _Block _wholeBlockOf(DocIndex index, ReviewPart part, String naming) {
 
 String _keyedHeading(String line, String key) => '${line.trimRight()} {#$key}';
 
-/// Returns the naming line of [part]: `==> <name> (<doc type>) · <DocPath>`,
+/// Returns the naming line of [part]: `==> <doc type>:<name> · <DocPath>`,
 /// then `#<section key>`, ` · item <ID>` or ` · block <anchor>`, and the
 /// part's kind, `changed`, `removed`, `citer of <unit>, …`, or `summary`; a
 /// whole target's names the doc alone. A feature pattern part's is
 /// `==> <id> (feature pattern) · <doc type>:<name> <==`, naming the doc that
 /// lists it.
-String _namingLineOf(ReviewPart part) {
+String _namingLineOf(DocIndex index, ReviewPart part) {
   final doc = part.doc;
   if (part.featurePattern case final id?) {
     return '==> ${featurePatternListName(id)} · '
-        '${featurePatternDocAddress(doc)} <==';
+        '${featurePatternDocAddress(index, doc)} <==';
   }
   final key = part.sectionKey;
   final id = part.itemId;
@@ -212,5 +217,5 @@ String _namingLineOf(ReviewPart part) {
     ReviewPartKind.citer => ' · citer of ${part.cites.join(', ')}',
     ReviewPartKind.summarySection => ' · summary',
   };
-  return '==> ${nameWithType(doc)} · $path$place$kind <==';
+  return '==> ${printedName(index, doc)} · $path$place$kind <==';
 }

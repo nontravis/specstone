@@ -319,7 +319,7 @@ void main() {
         '\n'
         '| field   | value |\n'
         '|---------|-------|\n'
-        '| doc     | `fr01_t` (fr) |\n'
+        '| doc     | `fr:fr01_t` |\n'
         '| status  | `planned` |\n'
         '| hash    | `$hash` |\n'
         '| old     | approved copy in commit `4b1c2d3` |\n'
@@ -578,7 +578,7 @@ void main() {
 
       expect(lines[1], '``docs/fr01_`t`.md``');
       expect(lines[2], 'renamed from ``docs/old/fr01_`t`.md``');
-      expect(lines[6], '| doc     | `` fr01_`t` `` (fr) |');
+      expect(lines[6], '| doc     | `` fr:fr01_`t` `` |');
     });
 
     test('a rename prints its old path under the path line', () {
@@ -607,7 +607,7 @@ void main() {
 
       expect(lines.first, '### Draft 3/4 · fr01_t');
       expect(view, isNot(contains('| status')));
-      expect(lines[5], '| doc     | `fr01_t` (fr) |');
+      expect(lines[5], '| doc     | `fr:fr01_t` |');
       expect(lines[6], startsWith('| hash    |'));
     });
 

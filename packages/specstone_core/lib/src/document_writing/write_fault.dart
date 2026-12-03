@@ -60,7 +60,7 @@ final class CurrentTarget {
 /// The one fault the six write commands raise for a refused write.
 ///
 /// [message] is plain text with no location prefix.
-final class WriteFault implements SpecstoneFault {
+final class WriteFault implements SpecstoneFault, RunsCommands {
   new(
     this.code,
     this.message, {
@@ -68,6 +68,8 @@ final class WriteFault implements SpecstoneFault {
     this.key,
     this.relatedFiles = const [],
     this.current,
+    this.run = const [],
+    this.rerun = false,
   });
 
   /// The catalog code of this fault.
@@ -88,6 +90,12 @@ final class WriteFault implements SpecstoneFault {
   /// The target's current text and base, for `base_mismatch` and
   /// `replace_unmatched`.
   final CurrentTarget? current;
+
+  @override
+  final List<String> run;
+
+  @override
+  final bool rerun;
 
   @override
   int get exitStatus => code.exitStatus;

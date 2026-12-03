@@ -181,8 +181,9 @@ void main() {
     expect(finding.keys, {
       'value': '../f02_pay/DOMAIN.md#invariants',
       'targetPath': 'docs/$_payDomain',
+      'doc': 'rulebook:pay',
     });
-    expect(finding.message, contains('docs/$_payDomain'));
+    expect(finding.message, contains('rulebook:pay'));
     expect(read.lines.single.address, isNull);
   });
 
@@ -212,6 +213,7 @@ void main() {
     expect(finding.keys, {
       'value': '../../jaspr/DOMAIN.md#invariants',
       'targetPath': 'docs/$jasprRoot',
+      'doc': jasprRoot,
     });
     expect(read.lines.last.address, _rootAddress);
   });
@@ -293,6 +295,7 @@ void main() {
     expect(findings.single.keys, {
       'value': '../f01_login/DOMAIN.md#invariants',
       'targetPath': 'docs/$_loginDomain',
+      'doc': 'rulebook:login',
     });
     final read = await _read(files, _topic);
     expect(read.lines.first.address, _rootAddress);

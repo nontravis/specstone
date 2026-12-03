@@ -49,13 +49,13 @@ void main() {
             '---\nconfirmed:\n  - shop/cart/add_item#S1 $fingerprint\n---\n\n'
             '# Shopping\n\n## Goal\nBuy.\n\n## Flow\n\n## Steps\n\n'
             '### 1. Add\n\n'
-            'step: [shop/cart/add_item S1]($oldPath$anchor)\n',
+            'step: [shop/cart/add_item#S1]($oldPath$anchor)\n',
       },
     );
     final (:runner, :out, :err) = writeRunner(root);
     expect(await runner.run(['move', addItem, '--under', 'shop/pay']), 0);
     final text = readDoc(root, journey);
-    expect(text, contains('step: [shop/pay/add_item S1]($newPath$anchor)\n'));
+    expect(text, contains('step: [shop/pay/add_item#S1]($newPath$anchor)\n'));
     expect(text, contains('  - shop/pay/add_item#S1 $fingerprint\n'));
     final check = writeRunner(root);
     await check.runner.run(['check']);
@@ -678,7 +678,11 @@ void main() {
         final none = await move(root, ['--plan-out', 'nothing_here']);
         expect(none.exitCode, 64);
         expect(none.stdout, isEmpty);
-        expect(none.stderr, 'no doc carries the name nothing_here\n');
+        expect(
+          none.stderr,
+          'no doc carries the name nothing_here\n'
+          'run: specstone search nothing_here\n',
+        );
         final many = await move(root, ['--plan-out', 'shop']);
         expect(many.exitCode, 64);
         expect(many.stdout, isEmpty);

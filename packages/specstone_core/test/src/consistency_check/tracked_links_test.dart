@@ -99,8 +99,8 @@ void main() {
     expect(finding.waitsFor, WaitsFor.agent);
     expect(
       finding.textLine,
-      '$loginFr:7: suspect: S2 changed after it was confirmed, recorded ${fp(loginScenario2)}; '
-      'read Scenario 2 of docs/$loginStory below, then record S2 with the fingerprint after it',
+      'fr:login/email_login/check_password: suspect: S2 changed after it was confirmed, recorded ${fp(loginScenario2)}; '
+      'read Scenario 2 of user_story:login/email_login below',
     );
     expect(
       finding.toJson(),
@@ -112,6 +112,59 @@ void main() {
         containsPair('block', 'Scenario 2'),
       ),
     );
+  });
+
+  test(
+    'a suspect or unconfirmed message names its upstream doc as <type>:<name>',
+    () async {
+      final suspect = (await checkOf(
+        await writeCheckProject(extra: doc(loginStory, loginScenario2, edited)),
+      )).findings.single;
+      final unconfirmed = (await checkOf(
+        await writeCheckProject(
+          extra: fr('confirmed:\n  - S2 ${fp(loginScenario2)}\n', ''),
+        ),
+      )).findings.single;
+
+      for (final finding in [suspect, unconfirmed]) {
+        expect(
+          finding.message,
+          endsWith('read Scenario 2 of user_story:login/email_login below'),
+          reason: finding.kind.wire,
+        );
+        expect(finding.keys['doc'], 'user_story:login/email_login');
+        expect(finding.keys['targetPath'], 'docs/$loginStory');
+      }
+    },
+  );
+
+  test('a suspect confirmed link ends with run: specstone set <address> '
+      '--stamp <label>=<fingerprint>', () async {
+    final finding = (await checkOf(
+      await writeCheckProject(extra: doc(loginStory, loginScenario2, edited)),
+    )).findings.single;
+    const command = 'specstone set fr:login/email_login/check_password';
+    expect(finding.run, ['$command --stamp S2=${fp(edited)}']);
+    expect(
+      finding.textLines.last,
+      '    run: $command --stamp S2=${fp(edited)}',
+    );
+    expect(finding.toJson()['run'], finding.run);
+    expect(finding.message, isNot(contains('then record')));
+  });
+
+  test('an owner-waiting unconfirmed link ends with run: specstone approve '
+      '<address>', () async {
+    final finding = (await checkOf(
+      await writeCheckProject(
+        extra: fr('traced_from:\n', 'draft: true\ntraced_from:\n'),
+      ),
+    )).findings.single;
+    expect(finding.waitsFor, WaitsFor.owner);
+    expect(finding.run, [
+      'specstone approve fr:login/email_login/check_password',
+    ]);
+    expect(finding.textLines.last, startsWith('    run: specstone approve '));
   });
 
   group('Report suspect links', () {
@@ -130,13 +183,13 @@ void main() {
         expect(
           finding.message,
           'S2 changed after it was confirmed, recorded ${fp(loginScenario2)}; '
-          'read Scenario 2 of docs/$loginStory below, then record S2 with the '
-          'fingerprint after it',
+          'read Scenario 2 of user_story:login/email_login below',
         );
         expect(finding.keys.keys, [
           'link',
           'recorded',
           'targetPath',
+          'doc',
           'block',
           'text',
           'fingerprint',
@@ -146,6 +199,7 @@ void main() {
           finding.textLine,
           for (final line in block.split('\n')) '    $line',
           '    fingerprint ${fp(edited)}',
+          '    run: ${finding.run.single}',
         ]);
         expect(finding.textLines.first, isNot(contains(fp(edited))));
       },
@@ -182,14 +236,15 @@ void main() {
       )).findings.single;
 
       final lines = finding.textLines;
-      expect(lines.last, '    fingerprint ${fp(tricky)}');
+      expect(lines.last, '    run: ${finding.run.single}');
+      expect(lines[lines.length - 2], '    fingerprint ${fp(tricky)}');
       expect(lines, contains('    '));
       expect(
         lines,
         contains('    fingerprint 000000000000 is spelled out here'),
       );
       expect(
-        lines.skip(1).take(lines.length - 2),
+        lines.skip(1).take(lines.length - 3),
         printedBlockOf(tricky).split('\n').map((l) => '    $l'),
       );
       for (final line in lines.skip(1)) {
@@ -213,12 +268,12 @@ void main() {
 
       expect(
         finding.message,
-        'S2 has no confirmed entry; read Scenario 2 of docs/$loginStory below, '
-        'then record S2 with the fingerprint after it',
+        'S2 has no confirmed entry; read Scenario 2 of user_story:login/email_login below',
       );
       expect(finding.keys.keys, [
         'link',
         'targetPath',
+        'doc',
         'block',
         'text',
         'fingerprint',
@@ -226,7 +281,10 @@ void main() {
       expect(finding.keys['text'], printedBlockOf(loginScenario2));
       final keys = finding.toJson().keys.toList();
       expect(keys.indexOf('text'), lessThan(keys.indexOf('fingerprint')));
-      expect(finding.textLines.last, '    fingerprint ${fp(loginScenario2)}');
+      expect(
+        finding.textLines[finding.textLines.length - 2],
+        '    fingerprint ${fp(loginScenario2)}',
+      );
       expect(finding.textLines[1], startsWith('    ### Scenario 2'));
       expect(finding.textLines.first, isNot(contains(fp(loginScenario2))));
     });
@@ -245,12 +303,12 @@ void main() {
       expect(
         finding.message,
         'S2 is not confirmed: the draft records 000000000000; read '
-        'Scenario 2 of docs/$loginStory below, then record S2 with the fingerprint '
-        'after it',
+        'Scenario 2 of user_story:login/email_login below',
       );
       expect(finding.keys.keys, [
         'link',
         'targetPath',
+        'doc',
         'block',
         'recorded',
         'text',
@@ -259,21 +317,30 @@ void main() {
       expect(finding.keys['text'], printedBlockOf(loginScenario2));
       final keys = finding.toJson().keys.toList();
       expect(keys.indexOf('text'), lessThan(keys.indexOf('fingerprint')));
-      expect(finding.textLines.last, '    fingerprint ${fp(loginScenario2)}');
+      expect(
+        finding.textLines[finding.textLines.length - 2],
+        '    fingerprint ${fp(loginScenario2)}',
+      );
     });
 
-    test('an owner finding carries no text and prints one line', () async {
-      final finding = (await checkOf(
-        await writeCheckProject(
-          extra: fr('traced_from:\n', 'draft: true\ntraced_from:\n'),
-        ),
-      )).findings.single;
+    test(
+      'an owner finding carries no text and prints its line and its run line',
+      () async {
+        final finding = (await checkOf(
+          await writeCheckProject(
+            extra: fr('traced_from:\n', 'draft: true\ntraced_from:\n'),
+          ),
+        )).findings.single;
 
-      expect(finding.waitsFor, WaitsFor.owner);
-      expect(finding.keys.containsKey('text'), isFalse);
-      expect(finding.keys['fingerprint'], fp(loginScenario2));
-      expect(finding.textLines, hasLength(1));
-    });
+        expect(finding.waitsFor, WaitsFor.owner);
+        expect(finding.keys.containsKey('text'), isFalse);
+        expect(finding.keys['fingerprint'], fp(loginScenario2));
+        expect(finding.textLines, [
+          '${finding.textLine} (waits for the Owner)',
+          '    run: ${finding.run.single}',
+        ]);
+      },
+    );
   });
 
   test(
@@ -422,7 +489,7 @@ void main() {
     expect(
       finding.textLine,
       startsWith(
-        '$loginFr:3: unconfirmed: S2 has no confirmed entry; read Scenario 2 of docs/$loginStory below, then record S2 with the fingerprint after it',
+        'fr:login/email_login/check_password: unconfirmed: S2 has no confirmed entry; read Scenario 2 of user_story:login/email_login below',
       ),
     );
     expect(finding.toJson().containsKey('recorded'), isFalse);
@@ -437,7 +504,7 @@ void main() {
     );
     expect(
       report.findings.single.textLine,
-      "$loginFr:7: unconfirmed: S2 ${fp(loginScenario2)} is recorded in a draft; it waits for the Owner's approve",
+      "fr:login/email_login/check_password: unconfirmed: S2 ${fp(loginScenario2)} is recorded in a draft; it waits for the Owner's approve",
     );
   });
 
@@ -495,7 +562,7 @@ void main() {
         project,
         (s) => answerSet(
           s,
-          SetRequest.parse(target, field: 'confirmed', base: base),
+          SetRequest.parse('$target@$base', field: 'confirmed'),
           '- S2 ${fp(edited)}\n',
           generators: noGenerators,
         ),
@@ -934,8 +1001,8 @@ void main() {
     const journeyPath = 'prds/journeys/sign_in/JOURNEY.md';
     const label1 = 'login/email_login#S1';
     const label2 = 'login/email_login#S2';
-    const stepOne = '### 1. Open\n\nstep: login/email_login S1';
-    const stepTwo = '### 2. Type\n\nstep: login/email_login S1';
+    const stepOne = '### 1. Open\n\nstep: login/email_login#S1';
+    const stepTwo = '### 2. Type\n\nstep: login/email_login#S1';
 
     String journey(
       List<String> steps, {
@@ -997,7 +1064,7 @@ void main() {
       expect(
         missing.findings.single.textLine,
         startsWith(
-          '$journeyPath:19: unconfirmed: $label1 has no confirmed entry; read Scenario 1 of docs/$loginStory below, then record $label1 with the fingerprint after it',
+          'journey:sign_in#steps: unconfirmed: $label1 has no confirmed entry; read Scenario 1 of user_story:login/email_login below',
         ),
       );
 
@@ -1033,7 +1100,7 @@ void main() {
       const padded = 'login/email_login#S01';
       for (final step in [
         stepOne,
-        '### 1. Open\n\nstep: login/email_login S01',
+        '### 1. Open\n\nstep: login/email_login#S01',
       ]) {
         final report = await check(
           journey([step], confirmed: ['$padded ${fp(loginScenario1)}']),
@@ -1074,7 +1141,7 @@ void main() {
     test('a step whose scenario was deleted keeps its link', () async {
       final report = await check(
         journey(
-          ['### 1. Open\n\nstep: login/email_login S9'],
+          ['### 1. Open\n\nstep: login/email_login#S9'],
           confirmed: ['login/email_login#S9 ${fp(loginScenario1)}'],
         ),
       );
@@ -1273,6 +1340,7 @@ void main() {
         'link': rootAddress,
         'recorded': rootFingerprint,
         'targetPath': 'docs/$rootDomain',
+        'doc': 'project_rulebook:project_rulebook',
         'block': 'INV-3',
         'text': printedBlockOf(editedRule),
         'fingerprint': fp(editedRule),
@@ -1292,6 +1360,7 @@ void main() {
         finding.textLine,
         for (final line in printedBlockOf(editedRule).split('\n')) '    $line',
         '    fingerprint ${fp(editedRule)}',
+        '    run: ${finding.run.single}',
       ]);
       expect(finding.textLines.first, isNot(contains(fp(editedRule))));
     });
@@ -1346,6 +1415,7 @@ void main() {
       expect(finding.keys, {
         'link': rootAddress,
         'targetPath': 'docs/$rootDomain',
+        'doc': 'project_rulebook:project_rulebook',
         'block': 'INV-3',
         'text': printedBlockOf(rootRule),
         'fingerprint': rootFingerprint,
@@ -1440,30 +1510,29 @@ void main() {
     });
 
     test(
-      'the fix text of an override link names the overrides field',
+      'an override link stamps by its override address, suspect or unconfirmed',
       () async {
         final unconfirmed = (await findings(
           loginFiles([overrideOfRoot]),
           loginDomain,
         )).single;
-        expect(
-          unconfirmed.message,
-          contains(
-            'then record $rootAddress in `overrides` with the '
-            'fingerprint after it',
+        expect(unconfirmed.message, isNot(contains('then record')));
+        expect(unconfirmed.run, [
+          allOf(
+            startsWith('specstone set '),
+            endsWith(' --stamp $rootAddress=${fp(rootRule)}'),
           ),
-        );
+        ]);
         final suspect = (await findings(
           loginFiles([overrideOfRoot], entries: [rootEntry], root: editedRule),
           loginDomain,
         )).single;
-        expect(
-          suspect.message,
-          contains(
-            'then record $rootAddress in `overrides` with the '
-            'fingerprint after it',
+        expect(suspect.run, [
+          allOf(
+            startsWith('specstone set '),
+            endsWith(' --stamp $rootAddress=${fp(editedRule)}'),
           ),
-        );
+        ]);
       },
     );
 
@@ -1684,12 +1753,13 @@ void main() {
       expect(
         finding.message,
         '$label changed after it was confirmed, recorded $current; read E01 '
-        'of docs/$loginFr below, then record $label with the fingerprint after it',
+        'of fr:login/email_login/check_password below',
       );
       expect(finding.keys, {
         'link': label,
         'recorded': current,
         'targetPath': 'docs/$loginFr',
+        'doc': 'fr:login/email_login/check_password',
         'block': 'E01',
         'text': changed,
         'fingerprint': fp(changed),
@@ -1698,6 +1768,7 @@ void main() {
         'link',
         'recorded',
         'targetPath',
+        'doc',
         'block',
         'text',
         'fingerprint',
@@ -1706,6 +1777,7 @@ void main() {
         finding.textLine,
         '    $changed',
         '    fingerprint ${fp(changed)}',
+        '    run: ${finding.run.single}',
       ]);
     });
 
@@ -1750,6 +1822,7 @@ void main() {
         finding.textLine,
         '    $edgeCase',
         '    fingerprint $current',
+        '    run: ${finding.run.single}',
       ]);
     });
 
@@ -1821,6 +1894,33 @@ void main() {
       expect(await findingsOf(text), isEmpty);
     });
 
+    test("a matrix row's owner wait names its FR as <type>:<name>", () async {
+      final text = record([
+        testRow(older, 'refuses a stale one'),
+        testRow(null, 'refuses an unstamped one'),
+      ]);
+
+      final [suspect, unconfirmed] = await findingsOf(
+        text,
+        extra: edit(loginFr, [draftFr]),
+      );
+
+      expect(
+        suspect.message,
+        '$label changed after it was confirmed, recorded $older; it waits '
+        "for the Owner's approve of fr:login/email_login/check_password",
+      );
+      expect(
+        unconfirmed.message,
+        "$label waits for the Owner's approve of "
+        'fr:login/email_login/check_password',
+      );
+      for (final finding in [suspect, unconfirmed]) {
+        expect(finding.keys['doc'], 'fr:login/email_login/check_password');
+        expect(finding.keys['targetPath'], 'docs/$loginFr');
+      }
+    });
+
     test('the row of a draft requirement goes to the Owner', () async {
       final text = record([
         testRow(older, 'refuses a stale one'),
@@ -1841,12 +1941,13 @@ void main() {
       expect(
         suspect.message,
         '$label changed after it was confirmed, recorded $older; it waits '
-        "for the Owner's approve of docs/$loginFr",
+        "for the Owner's approve of fr:login/email_login/check_password",
       );
       expect(suspect.keys, {
         'link': label,
         'recorded': older,
         'targetPath': 'docs/$loginFr',
+        'doc': 'fr:login/email_login/check_password',
         'block': 'E01',
         'text': edgeCase,
         'fingerprint': current,
@@ -1855,19 +1956,22 @@ void main() {
         '${suspect.textLine} (waits for the Owner)',
         '    $edgeCase',
         '    fingerprint $current',
+        '    run: ${suspect.run.single}',
       ]);
       expect(
         unconfirmed.message,
-        "$label waits for the Owner's approve of docs/$loginFr",
+        "$label waits for the Owner's approve of fr:login/email_login/check_password",
       );
       expect(unconfirmed.keys.keys, [
         'link',
         'targetPath',
+        'doc',
         'block',
         'fingerprint',
       ]);
       expect(unconfirmed.textLines, [
         '${unconfirmed.textLine} (waits for the Owner)',
+        '    run: specstone approve fr:login/email_login/check_password',
       ]);
       for (final f in findings) {
         expect(f.message, isNot(contains(current)));
@@ -1885,12 +1989,12 @@ void main() {
         expect(finding.waitsFor, WaitsFor.agent);
         expect(
           finding.message,
-          '$label records no fingerprint; read E01 of docs/$loginFr below, then '
-          'record $label with the fingerprint after it',
+          '$label records no fingerprint; read E01 of fr:login/email_login/check_password below',
         );
         expect(finding.keys.keys, [
           'link',
           'targetPath',
+          'doc',
           'block',
           'text',
           'fingerprint',
@@ -1900,6 +2004,7 @@ void main() {
           finding.textLine,
           '    $edgeCase',
           '    fingerprint $current',
+          '    run: ${finding.run.single}',
         ]);
       }
     });
@@ -1916,7 +2021,7 @@ void main() {
         project,
         (s) => answerSet(
           s,
-          SetRequest.parse(target, base: sectionBase),
+          SetRequest.parse('$target@$sectionBase'),
           '${matrixRow.trimRight()} $current\n',
           generators: noGenerators,
         ),
@@ -2011,8 +2116,7 @@ void main() {
       'verify_method: test\ndraft: true\n',
     );
     const read =
-        'read the contract block of docs/$loginFr below, then record $item with '
-        'the fingerprint after it';
+        'read the contract block of fr:login/email_login/check_password below';
 
     String row([String? fingerprint, String name = 'refuses a wrong one']) =>
         '- $item: `$name`${fingerprint == null ? '' : ' $fingerprint'}';
@@ -2086,6 +2190,7 @@ void main() {
           'link': item,
           'recorded': current,
           'targetPath': 'docs/$loginFr',
+          'doc': 'fr:login/email_login/check_password',
           'block': headings,
           'text': block,
           'fingerprint': fp(block),
@@ -2094,6 +2199,7 @@ void main() {
           'link',
           'recorded',
           'targetPath',
+          'doc',
           'block',
           'text',
           'fingerprint',
@@ -2102,6 +2208,7 @@ void main() {
           finding.textLine,
           for (final line in block.split('\n')) '    $line',
           '    fingerprint ${fp(block)}',
+          '    run: ${finding.run.single}',
         ]);
       },
     );
@@ -2193,9 +2300,9 @@ void main() {
         expect(
           finding.message,
           fingerprint == null
-              ? "$item waits for the Owner's approve of docs/$loginFr"
+              ? "$item waits for the Owner's approve of fr:login/email_login/check_password"
               : '$item changed after it was confirmed, recorded $older; it '
-                    "waits for the Owner's approve of docs/$loginFr",
+                    "waits for the Owner's approve of fr:login/email_login/check_password",
         );
         expect(finding.keys['block'], headings);
         expect(finding.keys.containsKey('text'), fingerprint != null);
@@ -2215,6 +2322,7 @@ void main() {
       expect(finding.keys.keys, [
         'link',
         'targetPath',
+        'doc',
         'block',
         'text',
         'fingerprint',
@@ -2224,6 +2332,7 @@ void main() {
         finding.textLine,
         for (final line in contract.split('\n')) '    $line',
         '    fingerprint $current',
+        '    run: ${finding.run.single}',
       ]);
     });
 

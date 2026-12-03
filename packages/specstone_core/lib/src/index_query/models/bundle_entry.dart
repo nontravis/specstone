@@ -59,6 +59,7 @@ final class EntrySection {
 final class BundleEntry {
   const new({
     required this.doc,
+    required this.name,
     required this.kind,
     required this.summary,
     required this.sectionKey,
@@ -73,6 +74,9 @@ final class BundleEntry {
   });
 
   final IndexedDoc doc;
+
+  /// The name [doc] prints as, `<doc type>:<name>` or its DocPath.
+  final String name;
   final BundleEntryKind kind;
   final bool summary;
   final String? sectionKey;

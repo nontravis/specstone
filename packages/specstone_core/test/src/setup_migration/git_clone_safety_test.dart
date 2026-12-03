@@ -44,14 +44,12 @@ RunGit _olderGit(String version) =>
           );
 
 /// What [guardedGit] makes of a git before 2.38.
-RunGit _guardedOlderGit([
-  String version = 'git version 2.37.0',
-  String command = 'the command',
-]) => guardedGit(_olderGit(version), command: command);
+RunGit _guardedOlderGit([String version = 'git version 2.37.0']) =>
+    guardedGit(_olderGit(version));
 
 /// What [guardedGit] makes of a git before 2.38 when `migrate` runs it.
 RunGit _migrateOlderGit([String version = 'git version 2.37.0']) =>
-    _guardedOlderGit(version, migrateCommand);
+    _guardedOlderGit(version);
 
 /// Builds a clone whose `evil/` folder is a committed git dir laid out as a
 /// work tree's `.git`, holding an upgrade project, with `config` set to
@@ -115,7 +113,7 @@ Future<int> _migrate(
   ),
 );
 
-Matcher _refusesAsNoWorkTree({String again = 'specstone migrate'}) => throwsA(
+Matcher _refusesAsNoWorkTree() => throwsA(
   isA<MigrateFault>()
       .having((f) => f.code, 'code', MigrateFaultCode.gitWorkTreeRequired)
       .having((f) => f.exitStatus, 'exit', 78)
@@ -123,9 +121,9 @@ Matcher _refusesAsNoWorkTree({String again = 'specstone migrate'}) => throwsA(
         (f) => f.message,
         'message',
         'the project is not in a git work tree with a first commit; put the '
-            'project under git, git init and a first commit, then run '
-            '$again again',
-      ),
+            'project under git, git init and a first commit',
+      )
+      .having((f) => f.rerun, 'rerun', isTrue),
 );
 
 void main() {
@@ -204,13 +202,13 @@ void main() {
           'status',
           '--porcelain',
         ], workingDirectory: evil.path),
-        _refusesAsNoWorkTree(again: 'the command'),
+        _refusesAsNoWorkTree(),
       );
       expect(
         () => ApprovalHistory(
           runGit: _guardedOlderGit(),
         ).lastApproved(evil, 'docs/prds/personas/x/PERSONA.md', docType: null),
-        _refusesAsNoWorkTree(again: 'the command'),
+        _refusesAsNoWorkTree(),
       );
 
       expect(marker.existsSync(), isFalse);
@@ -331,7 +329,7 @@ void main() {
           'rev-parse',
           'HEAD',
         ], workingDirectory: bare.path),
-        _refusesAsNoWorkTree(again: 'the command'),
+        _refusesAsNoWorkTree(),
       );
     }, skip: _skip);
 

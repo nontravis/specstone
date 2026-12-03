@@ -44,7 +44,9 @@ Rank each fault by what it costs the build:
 
 - `Critical`: the build fails or builds the wrong behavior.
 - `Important`: the build works but a builder must guess, or a doc fact is left out.
-- `Minor`: wording or order that costs a reader a pass.
+- `Minor`: a fault a builder spots and fixes alone at low cost, such as a wrong path, line, or name.
+
+A point of wording or order that changes neither the build nor how a builder reads a step gets no line.
 
 When the change note holds an `Owner ok:` line, judge each decided line too:
 

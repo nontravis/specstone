@@ -5,9 +5,8 @@ import '../../../../specstone_core/test/helpers/write_fixture.dart';
 import '../../helpers/write_runner.dart';
 
 const _message =
-    'a migration is unfinished; run specstone migrate at an interactive '
-    "terminal, or with --yes after the Owner's ok in the chat, to finish it, "
-    'then run the command again';
+    'a migration is unfinished; the Owner finishes it with migrate, at an '
+    "interactive terminal, or with --yes after the Owner's ok in the chat";
 
 void main() {
   const commands = {
@@ -47,6 +46,9 @@ void main() {
       expect(await runner.run(args), 75);
 
       expect(err.toString(), contains(_message));
+      expect(err.toString(), isNot(contains('same stdin')));
+      expect(err.toString(), contains('run: specstone migrate\n'));
+      expect(err.toString(), endsWith('run: specstone ${args.join(' ')}\n'));
       final after = treeBytes(root)
         ..removeWhere((path, _) => !path.startsWith('docs/'));
       expect(after.keys, before.keys);

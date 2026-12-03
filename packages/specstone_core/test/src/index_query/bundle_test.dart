@@ -259,12 +259,12 @@ void main() {
   test('summary on a story, a spec doc, or project is argument_conflict', () async {
     final nested = await nestedIndexWith();
     for (final (idx, target, named) in [
-      (index, 'login/email_login', 'login/email_login (user_story)'),
-      (index, 'architecture:login', 'login (architecture)'),
-      (index, 'project', 'project (project)'),
-      (nested, 'shop/cart/add_item', 'shop/cart/add_item (user_story)'),
-      (nested, 'architecture:shop', 'shop (architecture)'),
-      (nested, 'project', 'project (project)'),
+      (index, 'login/email_login', 'user_story:login/email_login'),
+      (index, 'architecture:login', 'architecture:login'),
+      (index, 'project', 'project:project'),
+      (nested, 'shop/cart/add_item', 'user_story:shop/cart/add_item'),
+      (nested, 'architecture:shop', 'architecture:shop'),
+      (nested, 'project', 'project:project'),
     ]) {
       expect(
         () => pickBundle(
@@ -393,8 +393,9 @@ void main() {
             .having(
               (x) => x.message,
               'message',
-              'prds/d01_context.md has no doc type, so it never joins a bundle; read it with specstone get',
-            ),
+              'prds/d01_context.md has no doc type, so it never joins a bundle',
+            )
+            .having((x) => x.run, 'run', ['specstone get prds/d01_context.md']),
       ),
     );
   });
@@ -1155,8 +1156,8 @@ void main() {
       split: true,
     );
     for (final head in [
-      '==> shop (feature) · $shopFeature <==',
-      '==> shop/cart (feature) · $cartFeature <==',
+      '==> feature:shop · $shopFeature <==',
+      '==> feature:shop/cart · $cartFeature <==',
     ]) {
       expect(answer.text, contains(head), reason: head);
       expect(answer.refs!.text, isNot(contains(head)), reason: head);
@@ -1379,7 +1380,7 @@ void main() {
       expect(
         queryAnswer.text
             .split('\n')
-            .where((l) => l.contains('feedback/toast (architecture)'))
+            .where((l) => l.contains('f03_toast/ARCHITECTURE.md'))
             .length,
         2,
         reason: 'the map holds each target spec doc',
@@ -1398,7 +1399,7 @@ void main() {
       expect(
         queryTargeted.text
             .split('\n')
-            .where((l) => l.contains('feedback/toast (architecture)'))
+            .where((l) => l.contains('f03_toast/ARCHITECTURE.md'))
             .length,
         1,
         reason: 'the map holds the named target spec doc alone',
@@ -1463,7 +1464,7 @@ void main() {
       expect(
         answer.text
             .split('\n')
-            .where((l) => l.contains('feedback/toast (architecture)')),
+            .where((l) => l.contains('architecture:feedback/toast')),
         hasLength(1),
       );
     });
@@ -1525,7 +1526,7 @@ void main() {
       expect(
         answer.text
             .split('\n')
-            .where((l) => l.contains('feedback/show (user_story)'))
+            .where((l) => l.contains('us01_show/USER_STORY.md'))
             .length,
         1,
         reason: 'the names list names the target story alone',
@@ -1596,12 +1597,12 @@ void main() {
             .where((l) => l.startsWith('==> ') && !l.contains('bundle: '))
             .toList(),
         [
-          '==> tech_stack (tech_stack) · specs/jaspr/TECH_STACK.md <==',
-          '==> feedback (feature) · prds/features/f02_feedback/FEATURE.md <==',
-          '==> feedback/toast (feature) · prds/features/f02_feedback/f03_toast/FEATURE.md <==',
-          '==> feedback/toast/show (user_story) · $showStory <==',
-          '==> feedback/toast (architecture) · $jasprArch <==',
-          '==> feedback (implementation) · specs/jaspr/f02_feedback/IMPLEMENTATION.md <==',
+          '==> specs/jaspr/TECH_STACK.md · specs/jaspr/TECH_STACK.md <==',
+          '==> feature:feedback · prds/features/f02_feedback/FEATURE.md <==',
+          '==> feature:feedback/toast · prds/features/f02_feedback/f03_toast/FEATURE.md <==',
+          '==> user_story:feedback/toast/show · $showStory <==',
+          '==> $jasprArch · $jasprArch <==',
+          '==> specs/jaspr/f02_feedback/IMPLEMENTATION.md · specs/jaspr/f02_feedback/IMPLEMENTATION.md <==',
         ],
       );
     });

@@ -79,15 +79,30 @@ _Text _skillTextOf(SkillFileDriftKind kind, String path) => switch (kind) {
 /// the drift predicate only reports for a hook file.
 String _hookFilePathOf(String path) => hookFileOf(path)!.path;
 
-/// Returns the fix a message ends with for [direction].
+/// The fix a stale file takes: the clause a message ends with, if any, and
+/// the command that applies it.
+final class _Fix {
+  const new({required this.clause, required this.command});
+
+  final String? clause;
+  final String command;
+}
+
+/// Returns the fix for [direction].
 ///
 /// [stamp] is non-null whenever [direction] is `upgrade`.
-String _fixTextOf(AgentFixDirection direction, ReleaseVersion? stamp) =>
+_Fix _fixOf(AgentFixDirection direction, ReleaseVersion? stamp) =>
     switch (direction) {
-      AgentFixDirection.migrate => 'run `specstone migrate`',
-      AgentFixDirection.upgrade =>
-        'the files come from specstone $stamp, newer than this specstone '
-            '$runningVersion; run `specstone upgrade`',
+      AgentFixDirection.migrate => const _Fix(
+        clause: null,
+        command: 'specstone migrate',
+      ),
+      AgentFixDirection.upgrade => _Fix(
+        clause:
+            'the files come from specstone $stamp, newer than this specstone '
+            '$runningVersion',
+        command: 'specstone upgrade',
+      ),
     };
 
 /// Returns one `agent_block_stale` finding per drift `agentFileDrifts` and
@@ -111,16 +126,18 @@ Iterable<Finding> staleAgentBlocks(CheckContext context) sync* {
     agentFileGroups: agentFileGroupsOf(config.agentFileGroups),
   );
   final stamp = config.agentFilesVersion;
-  final direction = agentFixDirectionOf(stamp);
+  final fix = _fixOf(agentFixDirectionOf(stamp), stamp);
   Finding findingOf(String path, int line, _Text text) => Finding(
     kind: FindingKind.agentBlockStale,
     path: path,
     line: line,
-    message: text.isHandRepair
-        ? text.lead
-        : '${text.lead}; ${_fixTextOf(direction, stamp)}',
+    message: switch (fix.clause) {
+      final clause? when !text.isHandRepair => '${text.lead}; $clause',
+      _ => text.lead,
+    },
     waitsFor: text.isHandRepair ? WaitsFor.agent : WaitsFor.owner,
     keys: {'targetPath': ?text.targetPath},
+    run: [if (!text.isHandRepair) fix.command],
   );
   final drifts = agentFileDrifts(inputs);
   for (final AgentDrift(:path, :line, :kind) in drifts) {

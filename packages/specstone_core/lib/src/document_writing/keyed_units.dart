@@ -259,9 +259,10 @@ final class KeyedLanding {
   bool takes(KeyedUnit unit) => unit.address == address;
 }
 
-/// Returns the fault for a doc at [docPath] that holds no unit [address].
-WriteFault keyedNotFoundOf(String docPath, String address) =>
-    WriteFault(WriteFaultCode.itemNotFound, '$docPath holds no $address');
+/// Returns the fault for the doc [docAddress] names that holds no unit
+/// [address].
+WriteFault keyedNotFoundOf(String docAddress, String address) =>
+    WriteFault(WriteFaultCode.itemNotFound, '$docAddress holds no $address');
 
 /// Returns the units of [doc] that [address], `<section key>/<key>`, names.
 ///
@@ -279,7 +280,7 @@ List<KeyedUnit> requireKeyedUnits(
             if (unit.address == address) unit,
         ];
   if (units.isNotEmpty) return units;
-  throw keyedNotFoundOf(doc.docPath, address);
+  throw keyedNotFoundOf(index.addressOf(doc), address);
 }
 
 /// Throws [IndexFault] `argument_invalid` when [landing]'s destination,
@@ -289,14 +290,16 @@ List<KeyedUnit> requireKeyedUnits(
 /// holds two or more tables and [units] hold a row, or when it already holds
 /// a unit of their key.
 void requireKeyedRoom(
+  DocIndex index,
   KeyedLanding landing,
   MergedDocType? type,
   DocContent content,
   List<KeyedUnit> units,
 ) {
   final KeyedLanding(:to, :sectionKey, :address, :landedAddress) = landing;
+  final toAddress = index.addressOf(to);
   if (type == null || !type.sections.any((s) => s.id == sectionKey)) {
-    throw _roomFault('${to.docPath} has no $sectionKey section for $address');
+    throw _roomFault('$toAddress has no $sectionKey section for $address');
   }
   final section = keyedSectionsOf(
     content,
@@ -305,12 +308,12 @@ void requireKeyedRoom(
   if (section == null) return;
   if (units.any((unit) => unit is RowUnit) && section.tableHeads.length > 1) {
     throw _roomFault(
-      '${to.docPath} holds two or more tables in its $sectionKey section, '
+      '$toAddress holds two or more tables in its $sectionKey section, '
       'so it takes no row $address',
     );
   }
   if (section.units.any((unit) => unit.address == landedAddress)) {
-    throw _roomFault('${to.docPath} already holds $landedAddress');
+    throw _roomFault('$toAddress already holds $landedAddress');
   }
 }
 

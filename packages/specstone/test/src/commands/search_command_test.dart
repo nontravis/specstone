@@ -17,7 +17,7 @@ void main() {
     expect(split.out.toString(), quoted.out.toString());
     expect(
       split.out.toString(),
-      contains('login/email_login/validate_credentials#statement (fr)'),
+      contains('fr:login/email_login/validate_credentials#statement'),
     );
   });
   test(
@@ -265,4 +265,27 @@ void main() {
       '--target web: the code targets are flutter, jaspr\n',
     );
   });
+  test(
+    "search --under <doc>@<hash> searches the whole doc's subtree",
+    () async {
+      final project = await writeReadProject();
+      final whole = readRunner(project);
+      expect(
+        await whole.runner.run(['search', 'login', '--under', 'feature:login']),
+        0,
+      );
+      final part = readRunner(project);
+      expect(
+        await part.runner.run([
+          'search',
+          'login',
+          '--under',
+          'feature:login@0123456789ab',
+        ]),
+        0,
+        reason: part.err.toString(),
+      );
+      expect(part.out.toString(), whole.out.toString());
+    },
+  );
 }

@@ -1,7 +1,8 @@
 import 'package:specstone_core/src/consistency_check/item_id_rules.dart'
     show idsInDoc;
-import 'package:specstone_core/src/doc_model/doc_anchors.dart'
-    show anchorsOfBody, headingSlugOf;
+import 'package:specstone_core/src/consistency_check/scenario_blocks.dart'
+    show scenarioHeadingLinesOfContent;
+import 'package:specstone_core/src/doc_model/doc_anchors.dart' show DocHeadings;
 import 'package:specstone_core/src/doc_model/doc_link.dart'
     show DocTarget, projectFilePathOf, relativeFilePathOf, resolveDocLink;
 import 'package:specstone_core/src/doc_model/models/destination_kind.dart';
@@ -17,8 +18,6 @@ import 'package:specstone_core/src/document_writing/moved_paths.dart'
     show rebasedHref, relativeDocHref;
 import 'package:specstone_core/src/document_writing/rewrite_labels.dart'
     show ScenarioRelabel, rewriteScenarioSteps, rewriteScenarioTraces;
-import 'package:specstone_core/src/document_writing/scenario_items.dart'
-    show landedScenarioHeading;
 import 'package:specstone_core/src/document_writing/write_session.dart';
 import 'package:specstone_core/src/index_query/bare_id_owner.dart';
 import 'package:specstone_core/src/index_query/cite_resolution.dart'
@@ -104,8 +103,9 @@ ItemRefs planItemRefs(
   if (moves.isEmpty && orders.isEmpty) {
     return const ItemRefs(edits: {}, listed: {});
   }
+  final after = _After(session, landings, orders, renumberings);
   final rewritten = {
-    for (final doc in index.docs) doc: ?_linkBodyOf(index, doc, moves),
+    for (final doc in index.docs) doc: ?_linkBodyOf(index, doc, moves, after),
   };
   final landed = itemLandingEdits(
     session,
@@ -132,6 +132,7 @@ ItemRefs planItemRefs(
     edits: {
       for (final path in paths)
         path: _composed(
+          index,
           index.at(path),
           [
             for (final MapEntry(:key, :value) in rewritten.entries)
@@ -151,6 +152,7 @@ ItemRefs planItemRefs(
 /// Returns the edit that runs the landing, or the link rewrite when the doc
 /// has none, then runs each of [entries] in turn.
 TextEdit _composed(
+  DocIndex index,
   IndexedDoc? doc,
   _Rewritten? body,
   TextEdit? landing,
@@ -160,7 +162,7 @@ TextEdit _composed(
   if (landing != null) {
     text = landing(lfText) ?? lfText;
   } else if (body != null && doc != null) {
-    requireUnchanged(doc, body.before, lfText);
+    requireUnchanged(index.addressOf(doc), body.before, lfText);
     text = body.after;
   } else {
     text = lfText;
@@ -168,6 +170,96 @@ TextEdit _composed(
   final result = entries.fold(text, (text, edit) => edit(text));
   return result == lfText ? null : result;
 };
+
+// MARK: - Text after the call
+
+/// The text each doc holds once the call lands its items and numbers them by
+/// position, read on first use: the text the anchors of a heading link read.
+///
+/// Link rewrites are left out, since they change a link's destination, which
+/// no anchor reads.
+final class _After {
+  new(
+    this._session,
+    this._landings,
+    this._orders,
+    List<Renumbering> renumberings,
+  ) : _numbered = {for (final Renumbering(:docPath) in renumberings) docPath};
+
+  final WriteSession _session;
+  final List<ItemLanding> _landings;
+  final Map<String, List<ItemTarget>> _orders;
+  final Set<String> _numbered;
+  final _reads = <String, _AfterRead?>{};
+
+  late final Map<String, TextEdit> _landed = itemLandingEdits(
+    _session,
+    _landings,
+    orders: _orders,
+  );
+
+  /// Returns the anchor of the heading of scenario [id] in the doc at
+  /// [docPath] after the call, or null when the doc holds none.
+  String? scenarioAnchorOf(String docPath, String id) {
+    final read = _readOf(docPath);
+    final line = read?.scenarioLines[id];
+    return line == null ? null : read!.headings.anchorAt(line);
+  }
+
+  /// Returns the anchor of the `##` heading of [header] in the doc at
+  /// [docPath] after the call, or null when the doc holds none.
+  String? sectionAnchorAt(String docPath, String header) =>
+      _readOf(docPath)?.headings.sectionAnchor(header);
+
+  MergedDocType? _typeOf(String docPath) {
+    final doc = _docAt(docPath);
+    return doc == null ? null : _session.index.typeOf(doc);
+  }
+
+  ItemLanding? _landingIn(String docPath) =>
+      _landings.where((landing) => landing.to.docPath == docPath).firstOrNull;
+
+  IndexedDoc? _docAt(String docPath) =>
+      _landingIn(docPath)?.to ?? _session.index.at(docPath);
+
+  _AfterRead? _readOf(String docPath) =>
+      _reads.putIfAbsent(docPath, () => _readAfter(docPath));
+
+  _AfterRead? _readAfter(String docPath) {
+    final text = _build(docPath);
+    final headings = text == null ? null : DocHeadings.of(text);
+    if (text == null || headings == null) return null;
+    final type = _typeOf(docPath);
+    return _AfterRead(
+      headings,
+      scenarioHeadingLinesOfContent(docStructureOf(text, type), type),
+    );
+  }
+
+  String? _build(String docPath) {
+    final index = _session.index;
+    final doc = _docAt(docPath);
+    if (doc == null) return null;
+    final content =
+        _landingIn(docPath)?.destinationContentOf(index) ??
+        index.contentOf(doc);
+    var text = toLf(content.text);
+    text = _landed[docPath]?.call(text) ?? text;
+    final type = index.typeOf(doc);
+    return _numbered.contains(docPath) && type != null
+        ? numberedByPosition(text, type)
+        : text;
+  }
+}
+
+/// A doc's text after the call, read: its headings and the file line of each
+/// scenario heading by scenario key.
+final class _AfterRead {
+  const new(this.headings, this.scenarioLines);
+
+  final DocHeadings headings;
+  final Map<String, int> scenarioLines;
+}
 
 // MARK: - Scenario traces
 
@@ -357,10 +449,15 @@ final class _Line {
 /// item set to its new place; null when none changes.
 ///
 /// Every line keeps its place in the file, so the landing cuts the same lines.
-_Rewritten? _linkBodyOf(DocIndex index, IndexedDoc doc, ItemMoves moves) {
+_Rewritten? _linkBodyOf(
+  DocIndex index,
+  IndexedDoc doc,
+  ItemMoves moves,
+  _After after,
+) {
   final lf = toLf(index.contentOf(doc).text);
   final lines = lf.split('\n');
-  final plan = _linkPlanOf(index, doc, moves, lf, lines);
+  final plan = _linkPlanOf(index, doc, moves, after, lf, lines);
   if (plan.edits.isEmpty && plan.listed.isEmpty) return null;
   final listed = [
     for (final span in plan.listed)
@@ -405,6 +502,7 @@ _LinkPlan _linkPlanOf(
   DocIndex index,
   IndexedDoc doc,
   ItemMoves moves,
+  _After after,
   String lf,
   List<String> lines,
 ) {
@@ -439,11 +537,18 @@ _LinkPlan _linkPlanOf(
   }
   BodyScan? scanned;
   BodyScan scanOf() => scanned ??= BodyScan(lf);
-  final headingLinks = _planHeadingLinks(plan, doc, moves, scanOf, lines);
-  _planBareIds(plan, doc, moves, lines);
+  final headingLinks = _planHeadingLinks(
+    plan,
+    doc,
+    moves,
+    after,
+    scanOf,
+    lines,
+  );
+  _planBareIds(plan, doc, moves, after, lines);
   final isSource = moves.spans.containsKey(doc.docPath);
   if (users.isEmpty && !isSource) return plan;
-  final refs = _References(scanOf(), lines, doc, moves);
+  final refs = _References(scanOf(), lines, doc, moves, after);
   _planReferences(plan, refs, users);
   if (isSource) {
     _planRebased(plan, refs.scan, doc, moves, {
@@ -529,12 +634,13 @@ final class _RefLink {
 /// The reference-style links and definitions of one doc body, read once, and
 /// where each sits after the moves.
 final class _References {
-  new(this.scan, this.lines, this.doc, this.moves);
+  new(this.scan, this.lines, this.doc, this.moves, this.after);
 
   final BodyScan scan;
   final List<String> lines;
   final IndexedDoc doc;
   final ItemMoves moves;
+  final _After after;
 
   /// Each definition by its label as `markdown` folds it, the first of a
   /// label winning; null for one written over more than one line.
@@ -773,6 +879,7 @@ void _planRebasedReferences(
       item == null
           ? _referenceInline(
               refs.moves,
+              refs.after,
               link,
               definition,
               refs.doc.docPath,
@@ -797,6 +904,7 @@ void _planRebasedReferences(
 /// a moved scenario's heading at its landed heading.
 _Edit _referenceInline(
   ItemMoves moves,
+  _After after,
   _RefLink link,
   _Definition definition,
   String from,
@@ -805,6 +913,7 @@ _Edit _referenceInline(
   final written =
       _headingDestination(
         moves,
+        after,
         definition.destination,
         from,
         place,
@@ -886,19 +995,20 @@ Set<_LineColumn> _planHeadingLinks(
   _LinkPlan plan,
   IndexedDoc doc,
   ItemMoves moves,
+  _After after,
   BodyScan Function() scanOf,
   List<String> lines,
 ) {
   final facts = moves.index.contentOf(doc).lineFacts;
-  final isCited = [
-    ...facts.links,
-    ...facts.selfLinks,
-  ].any((place) => _headingAfterOf(moves, place.target, place.anchor) != null);
+  final isCited = [...facts.links, ...facts.selfLinks].any(
+    (place) =>
+        _headingAfterOf(moves, after, place.target, place.anchor) != null,
+  );
   if (!isCited) return const <_LineColumn>{};
   final body = scanOf();
   final covered = <_LineColumn>{};
   for (final source in body.scan.sources) {
-    final edit = _headingEdit(moves, doc, body, lines, source);
+    final edit = _headingEdit(moves, after, doc, body, lines, source);
     if (edit == null) continue;
     plan.add(source.line, edit);
     covered.add(
@@ -909,6 +1019,7 @@ Set<_LineColumn> _planHeadingLinks(
     if (definition == null) continue;
     final written = _headingDestination(
       moves,
+      after,
       definition.destination,
       doc.docPath,
       moves.placeOf(doc.docPath, definition.line),
@@ -929,6 +1040,7 @@ Set<_LineColumn> _planHeadingLinks(
 /// null for any other link.
 _Edit? _headingEdit(
   ItemMoves moves,
+  _After after,
   IndexedDoc doc,
   BodyScan body,
   List<String> lines,
@@ -951,6 +1063,7 @@ _Edit? _headingEdit(
   if (start == null) return null;
   final written = _headingDestination(
     moves,
+    after,
     shown,
     doc.docPath,
     moves.placeOf(doc.docPath, source.line),
@@ -965,6 +1078,7 @@ _Edit? _headingEdit(
 /// none.
 String? _headingDestination(
   ItemMoves moves,
+  _After after,
   String destination,
   String from,
   String place,
@@ -974,46 +1088,45 @@ String? _headingDestination(
     :final docPath,
     :final anchor,
   )) {
-    final heading = _headingAfterOf(moves, docPath, anchor);
+    final heading = _headingAfterOf(moves, after, docPath, anchor);
     if (heading == null) return null;
     final parts = destinationPartsOf(destination, kind);
     final anchorStart = parts.anchorStart;
     if (anchorStart == null) return null;
     final path = _pathBetween(place, heading.scenario);
     return '$path${destination.substring(parts.pathEnd, anchorStart)}'
-        '${heading.slug}';
+        '${heading.anchor}';
   }
   return null;
 }
 
 /// A scenario heading after the moves: the scenario and its heading's anchor.
 final class _HeadingAfter {
-  const new(this.scenario, this.slug);
+  const new(this.scenario, this.anchor);
 
   final _Named scenario;
-  final String slug;
+  final String anchor;
 }
 
 /// Returns the heading after the moves of the moved or renumbered scenario
 /// whose heading [anchor] names in the doc at [docPath], or null.
 _HeadingAfter? _headingAfterOf(
   ItemMoves moves,
+  _After after,
   String docPath,
   String? anchor,
 ) {
   final span = _movedHeadingAt(moves, docPath, anchor);
-  if (span == null) return _renumberedHeadingAt(moves, docPath, anchor);
-  final slug = _landedSlugOf(moves, span);
+  if (span == null) return _renumberedHeadingAt(moves, after, docPath, anchor);
   final landing = span.landing;
-  return slug == null
-      ? null
-      : _HeadingAfter(_Named(landing.to.docPath, landing.newId), slug);
+  return _headingOf(after, landing.to.docPath, landing.newId);
 }
 
 /// Returns the heading after the call of the scenario renumbered in place
 /// whose heading [anchor] names in the doc at [docPath], or null.
 _HeadingAfter? _renumberedHeadingAt(
   ItemMoves moves,
+  _After after,
   String docPath,
   String? anchor,
 ) {
@@ -1028,37 +1141,18 @@ _HeadingAfter? _renumberedHeadingAt(
   )) {
     final heading = toLf(content.text).split('\n')[headingLine - 1];
     if (readScenarioHeading(heading) case ItemId(:final number)) {
-      return _renumberedHeading(
-        doc,
-        heading,
-        '$_scenarioRef$number',
-        renumbered,
-      );
+      final newId = renumbered['$_scenarioRef$number'];
+      return newId == null ? null : _headingOf(after, docPath, newId);
     }
   }
   return null;
 }
 
-/// Returns the heading [heading] of the scenario [id] of [doc] reads once
-/// [renumbered] gives it its new ID; null when it keeps its number.
-_HeadingAfter? _renumberedHeading(
-  IndexedDoc doc,
-  String heading,
-  String id,
-  Map<String, String> renumbered,
-) {
-  final newId = renumbered[id];
-  if (newId == null) return null;
-  final renumbering = ItemLanding(
-    from: ItemTarget(doc: doc, id: id),
-    to: doc,
-    sectionKey: acceptanceSectionId,
-    newId: newId,
-  );
-  final slug = anchorsOfBody(
-    landedScenarioHeading(heading, renumbering, const {}),
-  )?.headingSlugs.firstOrNull;
-  return slug == null ? null : _HeadingAfter(_Named(doc.docPath, newId), slug);
+/// Returns the heading of scenario [id] in the doc at [docPath] after the
+/// call, with the anchor that doc gives it; null when it holds none.
+_HeadingAfter? _headingOf(_After after, String docPath, String id) {
+  final anchor = after.scenarioAnchorOf(docPath, id);
+  return anchor == null ? null : _HeadingAfter(_Named(docPath, id), anchor);
 }
 
 /// Returns the moved scenario whose heading [anchor] names in the doc at
@@ -1080,24 +1174,6 @@ MovedSpan? _movedHeadingAt(ItemMoves moves, String docPath, String? anchor) {
   return null;
 }
 
-/// Returns the anchor of the heading the scenario of [span] lands with, or
-/// null when it reads none.
-String? _landedSlugOf(ItemMoves moves, MovedSpan span) {
-  final landing = span.landing;
-  final source = landing.from.doc;
-  final heading = toLf(moves.index.contentOf(source).text)
-      .split('\n')[span.first - 1];
-  final renamed = {
-    for (final other in moves.landings)
-      if (!other.isScenario &&
-          other.from.doc.docPath == source.docPath &&
-          other.newId != other.from.id)
-        other.from.id: other.newId,
-  };
-  final landed = landedScenarioHeading(heading, landing, renamed);
-  return anchorsOfBody(landed)?.headingSlugs.firstOrNull;
-}
-
 // MARK: - Bare IDs
 
 /// Plans each bare ID of [doc] naming an item [moves] moves or renumbers in
@@ -1109,6 +1185,7 @@ void _planBareIds(
   _LinkPlan plan,
   IndexedDoc doc,
   ItemMoves moves,
+  _After after,
   List<String> lines,
 ) {
   final named = {
@@ -1127,7 +1204,7 @@ void _planBareIds(
         !lines[bare.line - 1].startsWith(id, bare.column)) {
       continue;
     }
-    if (_bareIdEdit(moves, doc, bare) case final edit?) {
+    if (_bareIdEdit(moves, after, doc, bare) case final edit?) {
       plan.add(bare.line, edit);
     }
   }
@@ -1156,7 +1233,12 @@ bool Function(BareItemId bare) _headTest(
 /// Returns the edit that writes [bare], a bare ID of [doc], as an item link to
 /// its item after the moves; null when its owner doc is unsure or its text
 /// still names that item from where it sits.
-_Edit? _bareIdEdit(ItemMoves moves, IndexedDoc doc, BareItemId bare) {
+_Edit? _bareIdEdit(
+  ItemMoves moves,
+  _After after,
+  IndexedDoc doc,
+  BareItemId bare,
+) {
   final owner = ownerDocOf(
     moves.index,
     bare,
@@ -1166,15 +1248,21 @@ _Edit? _bareIdEdit(ItemMoves moves, IndexedDoc doc, BareItemId bare) {
   if (owner == null) return null;
   final place = moves.placeOf(doc.docPath, bare.line);
   final id = bare.id;
-  final after = _bareIdAfter(moves, owner, id, isMoved: place != doc.docPath);
-  if (after == null || (after.named.docPath == place && after.named.id == id)) {
+  final item = _bareIdAfter(
+    moves,
+    after,
+    owner,
+    id,
+    isMoved: place != doc.docPath,
+  );
+  if (item == null || (item.named.docPath == place && item.named.id == id)) {
     return null;
   }
-  final href = '${_pathBetween(place, after.named)}#${after.anchor}';
+  final href = '${_pathBetween(place, item.named)}#${item.anchor}';
   return _Edit(
     bare.column,
     bare.column + id.length,
-    '[${after.named.id}]($href)',
+    '[${item.named.id}]($href)',
   );
 }
 
@@ -1191,6 +1279,7 @@ final class _ItemPlace {
 /// moved item ([isMoved]) whose own doc owns it, it stays; else null.
 _ItemPlace? _bareIdAfter(
   ItemMoves moves,
+  _After after,
   OwnerDoc owner,
   String id, {
   required bool isMoved,
@@ -1198,10 +1287,10 @@ _ItemPlace? _bareIdAfter(
   final index = moves.index;
   final docPath = owner.doc.docPath;
   if (moves.landingOf(docPath, id) case final landing?) {
-    return _ItemPlace(
-      _Named(landing.to.docPath, landing.newId),
-      _landedAnchorOf(index, landing),
-    );
+    final anchor = _landedAnchorOf(index, after, landing);
+    return anchor == null
+        ? null
+        : _ItemPlace(_Named(landing.to.docPath, landing.newId), anchor);
   }
   final newId = moves.renumberedId(docPath, id);
   if (newId == null && !(isMoved && owner.isOwnDoc)) return null;
@@ -1220,8 +1309,9 @@ String? _anchorHolding(DocContent content, String id) =>
         ?.anchor;
 
 /// Returns the anchor of the section [landing] lands its item in: as the
-/// target doc holds it, else as its doc type's header reads.
-String _landedAnchorOf(DocIndex index, ItemLanding landing) {
+/// target doc holds it, else as the heading it gains reads after the call;
+/// null when the doc holds none.
+String? _landedAnchorOf(DocIndex index, _After after, ItemLanding landing) {
   final sections = citeSectionsOf(landing.destinationContentOf(index));
   final held = sections
       .where((section) => section.key == landing.sectionKey)
@@ -1233,7 +1323,10 @@ String _landedAnchorOf(DocIndex index, ItemLanding landing) {
       .where((section) => section.id == landing.sectionKey)
       .firstOrNull
       ?.header;
-  return headingSlugOf(header ?? landing.sectionKey);
+  return after.sectionAnchorAt(
+    landing.to.docPath,
+    header ?? landing.sectionKey,
+  );
 }
 
 // MARK: - Item links and ranges

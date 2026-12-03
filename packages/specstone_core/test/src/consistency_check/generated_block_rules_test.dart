@@ -112,6 +112,22 @@ void _rewrite(Directory root, String docPath, String Function(String) edit) {
 }
 
 void main() {
+  test(
+    'generated_block_stale ends with run: specstone format <DocPath>',
+    () async {
+      final root = await writeTree(_plainFiles());
+      _format(root, check: false);
+      File('${root.path}/docs/prds/features/f02_billing/FEATURE.md')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('# Billing\n');
+
+      final finding = (await _stale(root)).single;
+
+      expect(finding.run, ['specstone format $_mapPath']);
+      expect(finding.textLines.last, '    run: specstone format $_mapPath');
+    },
+  );
+
   test('a features doc formatted, then given a new feature, is reported at '
       "its block's opening marker and `format --check` lists it", () async {
     // D5: one finding at the opening marker line of the first stale block.
@@ -135,10 +151,8 @@ void main() {
     final finding = findings.single;
     expect(finding.line, markerLine);
     expect(finding.waitsFor, WaitsFor.agent);
-    expect(
-      finding.message,
-      'generated block $_catalogKind is stale; run specstone format $_mapPath',
-    );
+    expect(finding.message, 'generated block $_catalogKind is stale');
+
     expect(finding.toJson(), isNot(contains('fix')));
     expect(
       _format(root, check: true).where((path) => path.endsWith(_mapPath)),
@@ -194,10 +208,7 @@ void main() {
     final byPath = {for (final f in findings) f.path: f};
     expect(byPath.keys.toSet(), {_mapPath, _groupPath});
     expect(byPath[_mapPath]!.line, 1);
-    expect(
-      byPath[_mapPath]!.message,
-      'generated block features is stale; run specstone format $_mapPath',
-    );
+    expect(byPath[_mapPath]!.message, 'generated block features is stale');
     expect(byPath[_groupPath]!.message, contains('block $_groupKind is stale'));
     final listed = _format(root, check: true);
     expect(listed.any((path) => path.endsWith(_mapPath)), isTrue);

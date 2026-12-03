@@ -7,6 +7,7 @@ import 'package:test/test.dart';
 
 import '../../helpers/check_fixture.dart';
 import '../../helpers/index_fixture.dart';
+import '../../helpers/record_fixture.dart';
 import '../../helpers/shipped_pins.dart';
 
 const _slug = 'first_project_to_html';
@@ -30,7 +31,7 @@ String _storyText() {
 }
 
 String _step(String number, int scenario, {String? after, String? then}) =>
-    '### $number. Heading $number\nstep: $_story S$scenario\n'
+    '### $number. Heading $number\nstep: $_story#S$scenario\n'
     '${after == null ? '' : 'after: $after\n'}'
     '${then == null ? '' : 'then: $then\n'}';
 
@@ -49,9 +50,11 @@ Future<ReadAnswer> _answer(
   String name = 'journey:$_slug',
   String front = '',
   Map<String, String> extra = const {},
+  Set<String> without = const {},
 }) async {
   final session = openSession(
     await writeCheckProject(
+      without: without,
       extra: {
         'docs/$loginStory': _storyText(),
         _journeyPath: _journey(steps, front: front),
@@ -68,12 +71,24 @@ Future<ReadAnswer> _paths(
   String name = 'journey:$_slug',
   String front = '',
   Map<String, String> extra = const {},
+  Set<String> without = const {},
 }) => _answer(
   steps,
   answer: answerJourneyPaths,
   name: name,
   front: front,
   extra: extra,
+  without: without,
+);
+
+Future<ReadAnswer> _path(
+  List<String> steps,
+  String pathName, {
+  String name = 'journey:$_slug',
+}) => _answer(
+  steps,
+  answer: (index, name) => answerJourneyPath(index, name, pathName),
+  name: name,
 );
 
 List<Map<String, Object?>> _pathsJson(ReadAnswer answer) {
@@ -168,7 +183,7 @@ Matcher _refused(IndexFaultCode code, String message) => throwsA(
 );
 
 String _stepLine(String number, int scenario) =>
-    '$number. Heading $number — $_story S$scenario';
+    '$number. Heading $number — $_story#S$scenario';
 
 void main() {
   group('answerJourneyPaths', () {
@@ -180,20 +195,20 @@ void main() {
       expect(
         text,
         startsWith(
-          '==> $_slug (journey) · prds/journeys/$_slug/JOURNEY.md <==\n'
-          'journey:$_slug path 5\n',
+          '==> journey:$_slug · prds/journeys/$_slug/JOURNEY.md <==\n'
+          'specstone get journey:$_slug --path 5\n',
         ),
       );
       expect(
         text,
         contains(
-          'journey:$_slug path 5\n'
+          'specstone get journey:$_slug --path 5\n'
           '${_stepLine('1', 1)}\n${_lines(1)}\n'
           '${_stepLine('2', 2)}\n${_lines(2)}\n'
           '${_stepLine('3', 3)}\n${_lines(3)}\n'
           '${_stepLine('4', 4)}\n${_lines(4)}\n'
           '${_stepLine('5', 5)}\n${_lines(5)}\n'
-          'journey:$_slug path 3x\n'
+          'specstone get journey:$_slug --path 3x\n'
           '${_stepLine('1', 1)}\n${_lines(1)}\n'
           '${_stepLine('2', 2)}\n${_lines(2)}\n'
           '${_stepLine('3x', 3)}\n${_lines(3)}\n',
@@ -206,7 +221,7 @@ void main() {
     test('a pasted copy older than its story '
         "prints the story's lines", () async {
       final answer = await _paths([
-        '### 1. Heading 1\nstep: $_story S1\n',
+        '### 1. Heading 1\nstep: $_story#S1\n',
         [
           generatedOpenMarker('scenario_copy'),
           'OLD COPY LINE',
@@ -229,7 +244,7 @@ void main() {
         reason: 'no scenario lines for S9',
       );
       expect(answer.text, endsWith('${_stepLine('2', 9)}\n'));
-      expect(answer.warnings, ['$_slug: step 2 names no scenario']);
+      expect(answer.warnings, ['journey:$_slug: step 2 names no scenario']);
     });
 
     test('user_story:login/email_login is '
@@ -261,6 +276,47 @@ void main() {
       );
     });
 
+    test(
+      'twin journeys of one name print their DocPath in each heading',
+      () async {
+        final journey = _journey([_step('1', 1), _step('2', 2, after: '7')]);
+        final answer = await _paths(
+          [_step('1', 1)],
+          extra: {
+            '.specstone/config.yaml': twinConfig(),
+            '.specstone/templates/journey.yaml':
+                'id: journey\nper_target: true\n',
+            'docs/prds/flutter/journeys/$_slug/JOURNEY.md': journey,
+            'docs/prds/jaspr/journeys/$_slug/JOURNEY.md': journey,
+            'flutter_ws/.keep': '',
+            'jaspr_ws/.keep': '',
+          },
+          without: {_journeyPath},
+        );
+
+        expect(
+          answer.text,
+          contains(
+            'specstone get prds/flutter/journeys/$_slug/JOURNEY.md --path 1\n',
+          ),
+        );
+        expect(
+          answer.text,
+          contains(
+            'specstone get prds/jaspr/journeys/$_slug/JOURNEY.md --path 1\n',
+          ),
+        );
+        expect(
+          answer.text,
+          contains('prds/flutter/journeys/$_slug/JOURNEY.md no path\n'),
+        );
+        expect(
+          answer.text,
+          contains('prds/jaspr/journeys/$_slug/JOURNEY.md no path\n'),
+        );
+      },
+    );
+
     test('a step on no path prints under no path, with a '
         'warning', () async {
       final answer = await _paths([_step('1', 1), _step('2', 2, after: '7')]);
@@ -268,13 +324,14 @@ void main() {
       expect(
         answer.text,
         contains(
-          'journey:$_slug path 1\n${_stepLine('1', 1)}\n${_lines(1)}\n'
+          'specstone get journey:$_slug --path 1\n'
+          '${_stepLine('1', 1)}\n${_lines(1)}\n'
           'journey:$_slug no path\n${_stepLine('2', 2)}\n${_lines(2)}\n',
         ),
       );
       expect('path '.allMatches(answer.text), hasLength(1));
       expect(answer.warnings, [
-        '$_slug: step 2 follows no step above it, so it is on no path',
+        'journey:$_slug: step 2 follows no step above it, so it is on no path',
       ]);
     });
 
@@ -287,8 +344,8 @@ void main() {
       ]);
 
       expect(answer.warnings, [
-        '$_slug: step 2 follows no step above it, so it is on no path',
-        '$_slug: step 3 follows step 2, which is on no path',
+        'journey:$_slug: step 2 follows no step above it, so it is on no path',
+        'journey:$_slug: step 3 follows step 2, which is on no path',
       ]);
     });
 
@@ -297,7 +354,7 @@ void main() {
         _step('1', 1),
       ], front: '---\ndraft: true\n---\n\n');
 
-      expect(answer.text, contains('journey:$_slug path 1\n'));
+      expect(answer.text, contains('specstone get journey:$_slug --path 1\n'));
     });
 
     test('a second ### 3. prints the paths and one '
@@ -308,11 +365,13 @@ void main() {
         _step('3', 4),
       ]);
 
-      expect(answer.text, contains('journey:$_slug path 3\n'));
-      expect(answer.warnings, ['$_slug: step number 3 is written twice']);
+      expect(answer.text, contains('specstone get journey:$_slug --path 3\n'));
+      expect(answer.warnings, [
+        'journey:$_slug: step number 3 is written twice',
+      ]);
     });
 
-    test('--json holds journeys, paths with id, cite, and '
+    test('--json holds journeys, paths with id, command, and '
         'steps, and warnings', () async {
       final answer = await _paths([_step('1', 1), _step('2', 9)]);
 
@@ -324,19 +383,19 @@ void main() {
             'paths': [
               {
                 'id': '2',
-                'cite': 'journey:$_slug path 2',
+                'command': 'specstone get journey:$_slug --path 2',
                 'via': <String>[],
                 'steps': [
                   {
                     'number': '1',
                     'heading': 'Heading 1',
-                    'step': '$_story S1',
+                    'step': '$_story#S1',
                     'scenario': _lines(1),
                   },
                   {
                     'number': '2',
                     'heading': 'Heading 2',
-                    'step': '$_story S9',
+                    'step': '$_story#S9',
                     'scenario': null,
                   },
                 ],
@@ -345,18 +404,18 @@ void main() {
           },
         ],
       });
-      expect(answer.warnings, ['$_slug: step 2 names no scenario']);
+      expect(answer.warnings, ['journey:$_slug: step 2 names no scenario']);
     });
 
     test('--paths prints a step link as its value', () async {
       final answer = await _paths([
-        '### 1. Heading 1\nstep: [$_story S1](../../../docs/specs/other.md#scenario-2)\n',
+        '### 1. Heading 1\nstep: [$_story#S1](../../../docs/specs/other.md#scenario-2)\n',
       ]);
 
       expect(answer.text, contains('${_stepLine('1', 1)}\n${_lines(1)}\n'));
       expect(answer.text, isNot(contains('](')));
       final steps = _pathsJson(answer).single['steps']! as List<Object?>;
-      expect((steps.single! as Map<String, Object?>)['step'], '$_story S1');
+      expect((steps.single! as Map<String, Object?>)['step'], '$_story#S1');
       expect(answer.warnings, isEmpty);
     });
 
@@ -365,24 +424,34 @@ void main() {
       _step('2x', 2, after: '1', then: '3'),
     ];
 
-    test('a then: path prints as path 5 via 2x', () async {
+    test('a then: path is named 5-via-2x', () async {
       final answer = await _paths(viaBranch());
 
-      expect(answer.text, contains('journey:$_slug path 5 via 2x\n'));
+      expect(
+        answer.text,
+        contains('specstone get journey:$_slug --path 5-via-2x\n'),
+      );
       final paths = _pathsJson(answer);
-      expect(paths[1]['cite'], 'journey:$_slug path 5 via 2x');
+      expect(
+        paths[1]['command'],
+        'specstone get journey:$_slug --path 5-via-2x',
+      );
     });
 
     test('paths ending at one step print bare first', () async {
       final answer = await _paths(viaBranch());
 
-      final bare = answer.text.indexOf('journey:$_slug path 5\n');
-      final via = answer.text.indexOf('journey:$_slug path 5 via 2x\n');
+      final bare = answer.text.indexOf(
+        'specstone get journey:$_slug --path 5\n',
+      );
+      final via = answer.text.indexOf(
+        'specstone get journey:$_slug --path 5-via-2x\n',
+      );
       expect(bare, isNonNegative);
       expect(via, greaterThan(bare));
-      expect(_pathsJson(answer).map((p) => p['cite']), [
-        'journey:$_slug path 5',
-        'journey:$_slug path 5 via 2x',
+      expect(_pathsJson(answer).map((p) => p['command']), [
+        'specstone get journey:$_slug --path 5',
+        'specstone get journey:$_slug --path 5-via-2x',
       ]);
     });
 
@@ -395,10 +464,10 @@ void main() {
         _step('4z', 5, after: '3y', then: '9'),
       ]);
 
-      const unresolved = '$_slug: step 4z goes on to no step 9';
+      const unresolved = 'journey:$_slug: step 4z goes on to no step 9';
       final loops = [
-        '$_slug: step 2x goes on to step 3y, which closes a loop',
-        '$_slug: step 3y goes on to step 2x, which closes a loop',
+        'journey:$_slug: step 2x goes on to step 3y, which closes a loop',
+        'journey:$_slug: step 3y goes on to step 2x, which closes a loop',
       ];
       expect(answer.warnings, unorderedEquals([unresolved, ...loops]));
     });
@@ -406,7 +475,9 @@ void main() {
     test('an empty then: warns with (empty) for its number', () async {
       final answer = await _paths([_step('1', 1), _step('2', 2, then: '')]);
 
-      expect(answer.warnings, ['$_slug: step 2 goes on to no step (empty)']);
+      expect(answer.warnings, [
+        'journey:$_slug: step 2 goes on to no step (empty)',
+      ]);
     });
 
     test('--json gives each path its via list', () async {
@@ -425,9 +496,15 @@ void main() {
         _step('3x', 3, after: '9', then: '4'),
       ]);
 
-      expect(answer.text, contains('journey:$_slug path 4 via 2x,3x\n'));
+      expect(
+        answer.text,
+        contains('specstone get journey:$_slug --path 4-via-2x-3x\n'),
+      );
       final paths = _pathsJson(answer);
-      expect(paths.last['cite'], 'journey:$_slug path 4 via 2x,3x');
+      expect(
+        paths.last['command'],
+        'specstone get journey:$_slug --path 4-via-2x-3x',
+      );
       expect(paths.last['via'], ['2x', '3x']);
     });
 
@@ -440,34 +517,146 @@ void main() {
         _step('2x', 5, after: '1', then: '4x'),
       ]);
 
-      expect(answer.text, contains('journey:$_slug path 4x\n'));
+      expect(answer.text, contains('specstone get journey:$_slug --path 4x\n'));
       expect(answer.text, isNot(contains('path 4x via')));
       final paths = _pathsJson(answer);
-      expect(paths.last['cite'], 'journey:$_slug path 4x');
+      expect(paths.last['command'], 'specstone get journey:$_slug --path 4x');
       expect(paths.last['via'], ['2x']);
     });
 
-    test(
-      '--json leaves out the group of steps on no path, and warns',
-      () async {
-        final answer = await _paths([_step('1', 1), _step('2', 2, after: '7')]);
+    test('--json leaves out the no-path group, and warns', () async {
+      final answer = await _paths([_step('1', 1), _step('2', 2, after: '7')]);
 
-        final journeys = answer.json['journeys']! as List<Object?>;
-        final paths =
-            (journeys.single! as Map<String, Object?>)['paths']!
-                as List<Object?>;
-        expect(paths, hasLength(1));
-        final path = paths.single! as Map<String, Object?>;
-        expect(path['id'], '1');
-        expect(path['steps']! as List<Object?>, hasLength(1));
-        final text = answer.json.toString();
-        expect(text, isNot(contains('no path')));
-        expect(text, isNot(contains('Heading 2')));
-        expect(answer.warnings, [
-          '$_slug: step 2 follows no step above it, so it is on no path',
-        ]);
-      },
-    );
+      final journeys = answer.json['journeys']! as List<Object?>;
+      final paths =
+          (journeys.single! as Map<String, Object?>)['paths']! as List<Object?>;
+      expect(paths, hasLength(1));
+      final path = paths.single! as Map<String, Object?>;
+      expect(path['id'], '1');
+      expect(path['steps']! as List<Object?>, hasLength(1));
+      final text = answer.json.toString();
+      expect(text, isNot(contains('no path')));
+      expect(text, isNot(contains('Heading 2')));
+      expect(answer.warnings, [
+        'journey:$_slug: step 2 follows no step above it, so it is on no path',
+      ]);
+    });
+  });
+
+  group('answerJourneyPath', () {
+    final steps = _mainAndBranch();
+    final thenSteps = [...steps, _step('5x', 5, after: '4', then: '5')];
+
+    test('--path 5 prints that path as --paths prints it', () async {
+      final all = await _paths(steps);
+      final one = await _path(steps, '5');
+
+      final naming = all.text.substring(0, all.text.indexOf('\n') + 1);
+      final start = all.text.indexOf('specstone get journey:$_slug --path 5\n');
+      final next = all.text.indexOf('specstone get ', start + 1);
+      expect(start, greaterThan(0));
+      expect(one.text, '$naming${all.text.substring(start, next)}');
+      expect(one.text, isNot(contains('no path')));
+    });
+
+    test('--path 5-via-5x prints the then: path', () async {
+      final all = await _paths(thenSteps);
+      final one = await _path(thenSteps, '5-via-5x');
+
+      expect(
+        one.text,
+        contains('specstone get journey:$_slug --path 5-via-5x\n'),
+      );
+      expect('path '.allMatches(one.text), hasLength(1));
+      expect(all.text, contains(one.text.split('\n').skip(1).join('\n')));
+    });
+
+    test('a path name the journey lacks is argument_invalid naming its '
+        'paths', () async {
+      await expectLater(
+        _path(steps, '9'),
+        _refused(
+          IndexFaultCode.argumentInvalid,
+          'journey:$_slug has no path 9; its paths: 5, 3x',
+        ),
+      );
+    });
+
+    test('--path --json holds one entry in paths', () async {
+      final all = _pathsJson(await _paths(steps));
+      final one = _pathsJson(await _path(steps, '3x'));
+
+      expect(one, hasLength(1));
+      expect(one.single, all.firstWhere((p) => p['id'] == '3x'));
+    });
+
+    test('a journey with no path names none', () async {
+      await expectLater(
+        _path(<String>[], '1'),
+        _refused(
+          IndexFaultCode.argumentInvalid,
+          'journey:$_slug has no path 1; its paths: none',
+        ),
+      );
+    });
+
+    group('twin journeys', () {
+      final twins = {
+        '.specstone/config.yaml': twinConfig(),
+        '.specstone/templates/journey.yaml': 'id: journey\nper_target: true\n',
+        'docs/prds/flutter/journeys/$_slug/JOURNEY.md': _journey([
+          _step('1', 1),
+          _step('2', 2),
+        ]),
+        'docs/prds/jaspr/journeys/$_slug/JOURNEY.md': _journey([_step('1', 1)]),
+        'flutter_ws/.keep': '',
+        'jaspr_ws/.keep': '',
+      };
+
+      Future<ReadAnswer> twinPath(String pathName) => _answer(
+        [_step('1', 1)],
+        answer: (index, name) => answerJourneyPath(index, name, pathName),
+        extra: twins,
+        without: {_journeyPath},
+      );
+
+      test('print the twin that has the path and skip the other', () async {
+        final answer = await twinPath('2');
+
+        expect(
+          answer.text,
+          contains(
+            'specstone get prds/flutter/journeys/$_slug/JOURNEY.md --path 2\n',
+          ),
+        );
+        expect(answer.text, isNot(contains('jaspr')));
+        expect(answer.json['journeys']! as List, hasLength(1));
+      });
+
+      test('a path no twin has is argument_invalid naming each', () async {
+        await expectLater(
+          twinPath('9'),
+          _refused(
+            IndexFaultCode.argumentInvalid,
+            'prds/flutter/journeys/$_slug/JOURNEY.md has no path 9; '
+            'its paths: 2; '
+            'prds/jaspr/journeys/$_slug/JOURNEY.md has no path 9; '
+            'its paths: 1',
+          ),
+        );
+      });
+    });
+
+    test('a copied journey:<slug>@<hash> names the journey', () async {
+      final plain = await _path(steps, '5');
+      final hashed = await _path(
+        steps,
+        '5',
+        name: 'journey:$_slug@0123456789ab',
+      );
+
+      expect(hashed.text, plain.text);
+    });
   });
 
   group('answerJourneyCode', () {
@@ -475,7 +664,7 @@ void main() {
     const frCode =
         'email_login/check_password:app/lib/login.dart:checkPassword';
     const storyEntry =
-        '  $_story (user_story)\n'
+        '  user_story:$_story\n'
         '  - implements: app/lib/login.dart:SignInPage\n';
     const frName = 'login/email_login/check_password';
     final single = _oneTarget([storyCode, frCode]);
@@ -486,10 +675,10 @@ void main() {
 
       expect(
         answer.text,
-        '==> $_slug (journey) · prds/journeys/$_slug/JOURNEY.md <==\n'
+        '==> journey:$_slug · prds/journeys/$_slug/JOURNEY.md <==\n'
         '${_stepLine('1', 1)}\n$storyEntry'
         '${_stepLine('2', 2)}\n$storyEntry'
-        '  $frName (fr)\n'
+        '  fr:$frName\n'
         '  - implements: app/lib/login.dart:checkPassword\n',
       );
       expect(answer.warnings, isEmpty);
@@ -509,9 +698,9 @@ void main() {
         expect(
           answer.text,
           endsWith(
-            '${_stepLine('1', 1)}\n  $_story (user_story)\n  - none\n'
-            '${_stepLine('2', 2)}\n  $_story (user_story)\n  - none\n'
-            '  $frName (fr)\n  - none\n',
+            '${_stepLine('1', 1)}\n  user_story:$_story\n  - none\n'
+            '${_stepLine('2', 2)}\n  user_story:$_story\n  - none\n'
+            '  fr:$frName\n  - none\n',
           ),
         );
         expect(answer.warnings, isEmpty);
@@ -530,7 +719,7 @@ void main() {
         },
       );
 
-      expect('  $frName (fr)'.allMatches(answer.text), hasLength(2));
+      expect('  fr:$frName'.allMatches(answer.text), hasLength(2));
     });
 
     test(
@@ -554,8 +743,8 @@ void main() {
 
         final order = [
           frName,
-          'login/reset_password/send_link (fr)',
-          'billing/invoice/charge (fr)',
+          'fr:login/reset_password/send_link',
+          'fr:billing/invoice/charge',
         ].map(answer.text.indexOf).toList();
         expect(order, everyElement(isNonNegative));
         expect(order, [...order]..sort());
@@ -583,9 +772,9 @@ void main() {
       expect(
         answer.text,
         endsWith(
-          '  $frName (fr)\n'
+          '  fr:$frName\n'
           '  - implements: app/lib/login.dart:checkPassword\n'
-          '  login/reset_password/send_link (fr)\n'
+          '  fr:login/reset_password/send_link\n'
           '  - implements: app/lib/reset.dart:sendLink\n',
         ),
       );
@@ -620,19 +809,19 @@ void main() {
         'entries and a warning', () async {
       final answer = await _code([
         _step('1', 9),
-        '### 2. Heading 2\nstep: nobody/home S1\n',
+        '### 2. Heading 2\nstep: nobody/home#S1\n',
       ]);
 
       expect(
         answer.text,
         endsWith(
           '${_stepLine('1', 9)}\n'
-          '2. Heading 2 — nobody/home S1\n',
+          '2. Heading 2 — nobody/home#S1\n',
         ),
       );
       expect(answer.warnings, [
-        '$_slug: step 1 names no scenario',
-        '$_slug: step 2 names no scenario',
+        'journey:$_slug: step 1 names no scenario',
+        'journey:$_slug: step 2 names no scenario',
       ]);
     });
 
@@ -648,7 +837,7 @@ void main() {
               {
                 'number': '2',
                 'heading': 'Heading 2',
-                'step': '$_story S2',
+                'step': '$_story#S2',
                 'story': {
                   'name': _story,
                   'implements': ['app/lib/login.dart:SignInPage'],
@@ -679,7 +868,7 @@ void main() {
 
         expect(
           answer.text,
-          endsWith('  $_story (user_story)\n  - flutter: skipped\n'),
+          endsWith('  user_story:$_story\n  - flutter: skipped\n'),
         );
         final step =
             (((answer.json['journeys']! as List).single as Map)['steps']!
@@ -705,8 +894,8 @@ void main() {
         expect(
           answer.text,
           endsWith(
-            '  $_story (user_story)\n  - jaspr: skipped\n'
-            '  $frName (fr)\n  - jaspr: skipped\n',
+            '  user_story:$_story\n  - jaspr: skipped\n'
+            '  fr:$frName\n  - jaspr: skipped\n',
           ),
         );
       });
@@ -733,7 +922,7 @@ void main() {
           plain.text,
           endsWith('  - implements: app/lib/login.dart:SignInPage\n'),
         );
-        expect(skipped.text, endsWith('  $_story (user_story)\n  - skipped\n'));
+        expect(skipped.text, endsWith('  user_story:$_story\n  - skipped\n'));
       });
     });
 
@@ -754,10 +943,10 @@ void main() {
             answer.text,
             endsWith(
               '${_stepLine('2', 2)}\n'
-              '  $_story (user_story)\n'
+              '  user_story:$_story\n'
               '  - flutter: app/lib/login.dart:SignInPage\n'
               '  - jaspr: jaspr_lib/web_login.dart:WebLogin\n'
-              '  $frName (fr)\n'
+              '  fr:$frName\n'
               '  - flutter: app/lib/login.dart:checkPassword\n'
               '  - jaspr: skipped\n',
             ),
@@ -777,9 +966,9 @@ void main() {
           answer.text,
           endsWith(
             '${_stepLine('2', 2)}\n'
-            '  $_story (user_story)\n'
+            '  user_story:$_story\n'
             '  - implements: jaspr_lib/web_login.dart:WebLogin\n'
-            '  $frName (fr)\n'
+            '  fr:$frName\n'
             '  - skipped\n',
           ),
         );
@@ -795,10 +984,10 @@ void main() {
         expect(
           answer.text,
           endsWith(
-            '  $_story (user_story)\n  - flutter: app/lib/login.dart:SignInPage\n',
+            '  user_story:$_story\n  - flutter: app/lib/login.dart:SignInPage\n',
           ),
         );
-        expect(bare.text, endsWith('  $_story (user_story)\n  - none\n'));
+        expect(bare.text, endsWith('  user_story:$_story\n  - none\n'));
       });
 
       test(

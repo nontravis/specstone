@@ -55,16 +55,18 @@ Iterable<Finding> _resolve(
   final pointer = CodePointer(code);
   final path = pointer.path;
   final verdict = context.exactPaths.resolve(context.codeRootOf(target), path);
+  String shown(String path) => context.projectPathOfCode(target, path);
   if (verdict.kind != CodePathKind.file) {
     yield context.finding(
       doc,
       FindingKind.testsUnresolved,
       line: line,
-      message: _unresolvedMessageOf(path, verdict),
+      message: _unresolvedMessageOf(path, verdict, shown),
       keys: {
         'entry': code,
-        if (verdict.kind == CodePathKind.wrongCase)
-          'diskPath': ?verdict.diskPath,
+        if (shown(path) != path) 'codePath': shown(path),
+        if (verdict.kind == CodePathKind.wrongCase && verdict.diskPath != null)
+          'diskPath': shown(verdict.diskPath!),
       },
     );
     return;
@@ -91,20 +93,28 @@ Iterable<Finding> _resolve(
     doc,
     FindingKind.testsUnresolved,
     line: line,
-    message: '$name occurs nowhere in $path',
-    keys: {'entry': code, 'test': name},
+    message: '$name occurs nowhere in ${shown(path)}',
+    keys: {
+      'entry': code,
+      if (shown(path) != path) 'codePath': shown(path),
+      'test': name,
+    },
   );
 }
 
-String _unresolvedMessageOf(String path, CodePathVerdict verdict) =>
-    switch (verdict.kind) {
-      CodePathKind.parentSegment || CodePathKind.wrongCase => codePathMessageOf(
-        CodePathField.implements,
-        path,
-        verdict,
-      ),
-      _ => path.isEmpty ? 'the test path is empty' : '$path is no file',
-    };
+String _unresolvedMessageOf(
+  String path,
+  CodePathVerdict verdict,
+  String Function(String path) shown,
+) => switch (verdict.kind) {
+  CodePathKind.parentSegment || CodePathKind.wrongCase => codePathMessageOf(
+    CodePathField.implements,
+    path,
+    verdict,
+    shown: shown,
+  ),
+  _ => path.isEmpty ? 'the test path is empty' : '${shown(path)} is no file',
+};
 
 /// Returns the text of the test file at [path] under [target]'s code root, or
 /// null when it cannot be read.
@@ -130,7 +140,8 @@ final class _TestTexts {
     String? text;
     if (bytes == null) {
       context.warn(
-        '$path: cannot read the file; tests names in it are not checked',
+        '${context.projectPathOfCode(target, path)}: cannot read the file; '
+        'tests names in it are not checked',
       );
     } else {
       text = const Utf8Decoder(allowMalformed: true).convert(bytes);

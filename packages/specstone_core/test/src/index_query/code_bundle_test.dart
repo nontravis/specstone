@@ -627,19 +627,19 @@ void main() {
     );
 
     for (final head in [
-      '==> login (feature) · $f/FEATURE.md <==',
-      '==> login/email_login (user_story) · $f/us01_email_login/USER_STORY.md <==',
-      '==> login/email_login/validate_credentials (fr) · $f/us01_email_login/fr01_validate_credentials.md <==',
-      '==> login/email_login/login_latency (nf) · $f/us01_email_login/nf01_login_latency.md <==',
-      '==> login (rulebook) · $s/DOMAIN.md <==',
-      '==> login (architecture) · $s/ARCHITECTURE.md <==',
+      '==> feature:login · $f/FEATURE.md <==',
+      '==> user_story:login/email_login · $f/us01_email_login/USER_STORY.md <==',
+      '==> fr:login/email_login/validate_credentials · $f/us01_email_login/fr01_validate_credentials.md <==',
+      '==> nf:login/email_login/login_latency · $f/us01_email_login/nf01_login_latency.md <==',
+      '==> rulebook:login · $s/DOMAIN.md <==',
+      '==> architecture:login · $s/ARCHITECTURE.md <==',
     ]) {
       expect(answer.text, contains(head), reason: head);
       expect(answer.refs!.text, isNot(contains(head)), reason: head);
     }
     expect(
       answer.refs!.text,
-      contains('==> tech_stack (tech_stack) · specs/TECH_STACK.md <=='),
+      contains('==> tech_stack:tech_stack · specs/TECH_STACK.md <=='),
     );
   });
   test('a record in the matched spec folder is no must part, so an oversized one moves to refs', () async {
@@ -1228,7 +1228,7 @@ void main() {
             skillFile: skillText,
           },
         );
-        const head = '==> review (skill) · $skillDoc <==';
+        const head = '==> skill:review · $skillDoc <==';
 
         for (final mode in [BundleMode.implement, BundleMode.design]) {
           final answer = answerCodeContext(
@@ -1574,7 +1574,7 @@ void main() {
     });
     test('the doc stays read-first in implement and design', () async {
       const head =
-          '==> project_architecture (project_architecture) · $architectureDoc <==';
+          '==> project_architecture:project_architecture · $architectureDoc <==';
       final project = await openArchitectureProject([
         'app/lib/src/billing/',
       ], padding: '\n${'word ' * 20000}\n');

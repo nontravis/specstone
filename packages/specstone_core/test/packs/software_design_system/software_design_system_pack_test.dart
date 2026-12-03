@@ -640,6 +640,18 @@ void main() {
       }
     });
 
+    test('a unit-suffixed token name gives no token_value, and a signed value '
+        'still does', () async {
+      final (path, sections) = _plainDocTypes[foundations.first]!;
+      final lines = await flagged(
+        path,
+        'token_value',
+        '## ${sections.first.$2}\n\n| fast | motion-200ms |\n'
+            '| gap | size-16px |\n| nudge | -0.5px |\n| sm | 8-16px |\n',
+      );
+      expect(lines, ['| nudge | -0.5px |', '| sm | 8-16px |']);
+    });
+
     test('a value in one section is flagged and the other section of the '
         'doc stays clean', () async {
       final lines = await flagged(
@@ -864,7 +876,7 @@ void main() {
       );
 
       const path = 'specs/design_system/foundations/MOTION.md';
-      expect(answer.text, startsWith('==> motion (motion) · $path <=='));
+      expect(answer.text, startsWith('==> motion:motion · $path <=='));
       final headers = [
         for (final line in readDoc(root, path).split('\n'))
           if (line.startsWith('## ')) line,

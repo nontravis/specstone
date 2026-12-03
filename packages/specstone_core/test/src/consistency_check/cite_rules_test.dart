@@ -1,11 +1,15 @@
 @Tags(['integration'])
 library;
 
+import 'dart:io';
+
 import 'package:specstone_core/src/consistency_check/finding.dart';
+import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/check_fixture.dart';
 import '../../helpers/cold_node.dart';
+import '../../helpers/index_fixture.dart' show indexWith;
 import '../../helpers/rulebook_fixture.dart';
 import '../../helpers/target_fixture.dart';
 
@@ -69,6 +73,19 @@ void main() {
     expect(finding.waitsFor, WaitsFor.agent);
     expect(finding.keys['value'], 'rulebook:login');
     expect(finding.message, contains('[INV-6]($_fromFeature#invariants)'));
+  });
+
+  test('an api FR trace cell written as a code span is no cite, though get '
+      'reads the text as a name suffix', () async {
+    final findings = await _citeFindings(
+      doc(
+        loginApi,
+        '| email_login/check_password | `signIn` |\n',
+        '| `email_login/check_password` | `signIn` |\n',
+      ),
+    );
+
+    expect(findings, isEmpty);
   });
 
   test('a token shaped like an ID but of no doc type prefix, such as SHA256 '
@@ -158,6 +175,7 @@ void main() {
     const oneLink = '[INV-6]($_fromFeature#invariants)';
     expect(one.single.keys, {
       'value': 'rulebook:login',
+      'doc': 'rulebook:login',
       'targetPath': 'docs/$_domain',
       'fix': oneLink,
     });
@@ -181,15 +199,16 @@ void main() {
     expect(run.single.message, contains(twoLinks));
   });
 
-  test("a cite_unlinked finding of a missing part names the doc's project "
-      'path', () async {
+  test('a cite_unlinked finding of a missing part names the doc as '
+      '<type>:<name>', () async {
     final findings = await _citesInFeature(
       'Users forget; `rulebook:login` INV-99.',
     );
     final keys = findings.single.keys;
     expect(keys['targetPath'], 'docs/$_domain');
+    expect(keys['doc'], 'rulebook:login');
     expect(keys, isNot(contains('fix')));
-    expect(findings.single.message, contains('${keys['targetPath']} lacks'));
+    expect(findings.single.message, contains('${keys['doc']} lacks'));
     expect(findings.single.message, contains('INV-99'));
   });
 
@@ -306,7 +325,8 @@ void main() {
       'bundle output, gives no cite_unlinked, while the same path outside '
       'a span does', () async {
     const header =
-        '`==> login (rulebook) · $_domain#invariants · base 0123456789ab <==`';
+        '`==> rulebook:login#invariants@0123456789ab · '
+        '$_domain#invariants <==`';
     expect(await _citesInFeature('Users forget; $header.'), isEmpty);
 
     final findings = await _citesInFeature('Users forget; see $_domain here.');
@@ -422,8 +442,10 @@ void main() {
       );
       expect(findings, hasLength(1));
       expect(findings.single.keys['value'], 'rulebook:login');
-      expect(findings.single.message, contains(_domain));
-      expect(findings.single.message, contains('lacks section nowhere'));
+      expect(
+        findings.single.message,
+        contains('rulebook:login lacks section nowhere'),
+      );
     },
   );
 
@@ -558,6 +580,66 @@ void main() {
         '[INV-9]($_fromFeature#invariants)',
       ),
     );
+  });
+
+  test('a path span get refuses gives no cite_unlinked, such as space.md '
+      'beside an untyped doc of that file name', () async {
+    const spaceDoc = {
+      'docs/contracts/components/utility/space/space.md': '# Space\n',
+    };
+    expect(
+      await _citeFindings({
+        ...spaceDoc,
+        ...doc(loginFeature, _line, 'Users forget; see `space.md`.'),
+      }),
+      isEmpty,
+    );
+    final index = await indexWith(spaceDoc);
+    expect(
+      () => index.resolve('space.md'),
+      throwsA(
+        isA<IndexFault>().having(
+          (fault) => fault.code,
+          'code',
+          IndexFaultCode.docNotFound,
+        ),
+      ),
+    );
+  });
+
+  test('a name suffix resolve_doc_name reads gives cite_unlinked linking that '
+      'doc', () async {
+    final findings = await _citesInFeature(
+      'Users forget; see `email_login/check_password`.',
+    );
+    expect(findings, hasLength(1));
+    expect(findings.single.keys['value'], 'email_login/check_password');
+    expect(
+      findings.single.message,
+      contains('us01_email_login/fr01_check_password.md'),
+    );
+  });
+
+  test('a check run from a folder inside docs gives the cite findings of a '
+      'run from the project root', () async {
+    final project = await writeCheckProject(
+      extra: {
+        ..._domainFile,
+        'docs/contracts/components/utility/space/space.md': '# Space\n',
+        ...doc(
+          loginFeature,
+          _line,
+          'Users forget; see `DOMAIN.md` and `space.md`.',
+        ),
+      },
+    );
+    final fromRoot = await checkOf(project);
+    final fromDocs = await checkOf(
+      project,
+      workingDirectory: Directory('${project.path}/docs/specs/f01_login'),
+    );
+    expect(spots(fromRoot, FindingKind.citeUnlinked), isEmpty);
+    expect(spots(fromDocs), spots(fromRoot));
   });
 
   test('an untyped doc gives no finding', () async {

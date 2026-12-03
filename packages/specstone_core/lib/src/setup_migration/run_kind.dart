@@ -164,9 +164,11 @@ void requireAgentFilesNotNewer(
   throw MigrateFault(
     MigrateFaultCode.agentFilesNewer,
     'the agent files were written by Specstone $stamp, and this Specstone is '
-    '$running; run specstone upgrade, then run specstone migrate again',
+    '$running; upgrade it',
     file: projectConfigPath,
     key: 'agent_files_version',
+    run: const ['specstone upgrade'],
+    rerun: true,
   );
 }
 

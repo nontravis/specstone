@@ -31,7 +31,7 @@ String _withBlankUnderHeadings(List<String> stepLines) => stepLines
 // Records the confirmed entry of scenario 1 when a step names it, so a valid
 // journey yields no finding of any kind.
 String _frontmatter(List<String> stepLines, List<String> fields) {
-  final entry = stepLines.contains('step: $_story S1')
+  final entry = stepLines.contains('step: $_story#S1')
       ? 'confirmed:\n  - $_story#S1 ${fingerprintOf(loginScenario1)}\n'
       : '';
   final body = '${fields.map((f) => '$f\n').join()}$entry';
@@ -66,21 +66,21 @@ List<Finding> _of(List<Finding> findings, FindingKind kind) => [
 ];
 
 void main() {
-  test('step: login/email_login '
-      'S9 is journey_step_unresolved at its step: line', () async {
-    final found = await _check(['### 1. Sign in', 'step: $_story S9']);
+  test('step: login/email_login#S9 is journey_step_unresolved at its '
+      'step: line', () async {
+    final found = await _check(['### 1. Sign in', 'step: $_story#S9']);
     expect(found, hasLength(1));
     final finding = found.single;
     expect(finding.kind, FindingKind.journeyStepUnresolved);
     expect(finding.path, _journeyPath);
     expect(finding.line, _firstStepLine + 2);
-    expect(finding.message, 'step: $_story S9 names no scenario a story holds');
-    expect(finding.toJson(), containsPair('step', '$_story S9'));
+    expect(finding.message, 'step: $_story#S9 names no scenario a story holds');
+    expect(finding.toJson(), containsPair('step', '$_story#S9'));
   });
 
   test('a step naming no story is journey_step_unresolved', () async {
     // A readable story part that names no story reaches the same branch.
-    for (final step in ['nope/none S1', 'Login/email S1']) {
+    for (final step in ['nope/none#S1', 'Login/email#S1']) {
       final found = await _check(['### 1. Sign in', 'step: $step']);
       expect(_of(found, FindingKind.journeyStepUnresolved).map((f) => f.line), [
         _firstStepLine + 2,
@@ -101,9 +101,9 @@ void main() {
   test('after: 7 in a '
       'journey of steps 1 to 5 is journey_after_unresolved', () async {
     final found = await _check([
-      for (var n = 1; n <= 5; n++) ...['### $n. Step $n', 'step: $_story S1'],
+      for (var n = 1; n <= 5; n++) ...['### $n. Step $n', 'step: $_story#S1'],
       '### 6. Branch',
-      'step: $_story S1',
+      'step: $_story#S1',
       'after: 7',
     ]);
     final after = _of(found, FindingKind.journeyAfterUnresolved);
@@ -116,17 +116,17 @@ void main() {
     final below = {
       'a step written below': [
         '### 1. One',
-        'step: $_story S1',
+        'step: $_story#S1',
         'after: 2',
         '### 2. Two',
-        'step: $_story S1',
+        'step: $_story#S1',
       ],
       'step 3x with after: 4 below it': [
         '### 3x. Branch',
-        'step: $_story S1',
+        'step: $_story#S1',
         'after: 4',
         '### 4. Four',
-        'step: $_story S1',
+        'step: $_story#S1',
       ],
     };
     for (final MapEntry(:key, :value) in below.entries) {
@@ -144,9 +144,9 @@ void main() {
     () async {
       final found = await _check([
         '### 3. First',
-        'step: $_story S1',
+        'step: $_story#S1',
         '### 3. Second',
-        'step: $_story S1',
+        'step: $_story#S1',
       ]);
       expect(found, hasLength(1));
       expect(found.single.kind, FindingKind.journeyStepDuplicate);
@@ -160,11 +160,11 @@ void main() {
       'finding only', () async {
     final found = await _check([
       '### 3. First',
-      'step: $_story S1',
+      'step: $_story#S1',
       '### 3. Second',
-      'step: $_story S1',
+      'step: $_story#S1',
       '### 4. Fourth',
-      'step: $_story S1',
+      'step: $_story#S1',
       'after: 3',
     ]);
     expect(found.map((f) => f.kind), [FindingKind.journeyStepDuplicate]);
@@ -173,10 +173,10 @@ void main() {
   test('a then: naming no step is journey_then_unresolved', () async {
     final found = await _check([
       '### 1. One',
-      'step: $_story S1',
+      'step: $_story#S1',
       'then: 9',
       '### 2. Two',
-      'step: $_story S1',
+      'step: $_story#S1',
     ]);
     expect(found, hasLength(1));
     final finding = found.single;
@@ -190,9 +190,9 @@ void main() {
   test('a then: naming its own step is unresolved', () async {
     final found = await _check([
       '### 1. One',
-      'step: $_story S1',
+      'step: $_story#S1',
       '### 2. Two',
-      'step: $_story S1',
+      'step: $_story#S1',
       'then: 2',
     ]);
     expect(found, hasLength(1));
@@ -217,9 +217,9 @@ void main() {
     for (final MapEntry(key: keyLine, value: message) in cases.entries) {
       final found = await _check([
         '### 1. One',
-        'step: $_story S1',
+        'step: $_story#S1',
         '### 2. Two',
-        'step: $_story S1',
+        'step: $_story#S1',
         keyLine,
       ]);
 
@@ -235,10 +235,10 @@ void main() {
   test('a then: loop is journey_then_loop on each line', () async {
     final found = await _check([
       '### 1. One',
-      'step: $_story S1',
+      'step: $_story#S1',
       'then: 2',
       '### 2. Two',
-      'step: $_story S1',
+      'step: $_story#S1',
       'then: 1',
     ]);
     expect(found.map((f) => f.kind), everyElement(FindingKind.journeyThenLoop));
@@ -254,9 +254,9 @@ void main() {
   });
 
   test('a step: that does not read as '
-      '<story identity> S<N> is journey_step_unresolved', () async {
+      '<story identity>#S<N> is journey_step_unresolved', () async {
     // A lettered scenario number leaves `step.target` null as `login` does.
-    for (final step in ['login', '$_story S1a']) {
+    for (final step in ['login', '$_story#S1a']) {
       final found = await _check(['### 1. Sign in', 'step: $step']);
       expect(found, hasLength(1), reason: step);
       expect(found.single.kind, FindingKind.journeyStepUnresolved);
@@ -265,8 +265,27 @@ void main() {
     }
   });
 
+  test('a spaced step: value is journey_step_unresolved naming the new '
+      'form', () async {
+    const story = '../../features/f01_login/us01_email_login/USER_STORY.md';
+    const link = '[$_story S1]($story#scenario-1--happy-sign-in)';
+    for (final written in ['$_story S1', link]) {
+      final found = _of(
+        await _check(['### 1. Sign in', 'step: $written']),
+        FindingKind.journeyStepUnresolved,
+      );
+      expect(found, hasLength(1), reason: written);
+      expect(found.single.line, _firstStepLine + 2);
+      expect(
+        found.single.message,
+        'step: $_story S1 is the old form; write $_story#S1',
+      );
+      expect(found.single.toJson(), containsPair('step', written));
+    }
+  });
+
   test('an unresolved step: link keeps its text as written', () async {
-    const written = '[$_story S9](../login/email_login.md#scenario-9)';
+    const written = '[$_story#S9](../login/email_login.md#scenario-9)';
     final found = _of(
       await _check(['### 1. Sign in', 'step: $written']),
       FindingKind.journeyStepUnresolved,
@@ -281,7 +300,7 @@ void main() {
 
   test('an approved journey is checked as a draft one is', () async {
     final found = await _check(
-      ['### 1. Sign in', 'step: $_story S9'],
+      ['### 1. Sign in', 'step: $_story#S9'],
       fields: ['status: approved'],
     );
     expect(_of(found, FindingKind.journeyStepUnresolved), hasLength(1));
@@ -294,7 +313,7 @@ void main() {
         extra: {
           'docs/$_journeyPath': _journey([
             '### 1. Sign in',
-            'step: $_story S1',
+            'step: $_story#S1',
           ]),
           'docs/prds/journeys/sign_in/notes.md': '# Notes\n',
         },
@@ -307,7 +326,7 @@ void main() {
   });
 
   group('persona', () {
-    final steps = ['### 1. Sign in', 'step: $_story S1'];
+    final steps = ['### 1. Sign in', 'step: $_story#S1'];
 
     test('a journey with no persona key has '
         'no persona finding', () async {
@@ -316,7 +335,7 @@ void main() {
         '40 steps': [
           for (var n = 1; n <= 40; n++) ...[
             '### $n. Step $n',
-            'step: $_story S1',
+            'step: $_story#S1',
           ],
         ],
       };

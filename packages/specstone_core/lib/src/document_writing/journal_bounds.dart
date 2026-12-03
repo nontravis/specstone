@@ -225,8 +225,9 @@ void requireWritableTarget(
   RootTrust? trust,
   bool mayLeaveProject = false,
 }) {
+  final untrusted = trust?.refusal;
   final reason =
-      trust?.refusal ??
+      untrusted ??
       writeRefusalOf(
         path,
         projectRoot: projectRoot,
@@ -234,7 +235,11 @@ void requireWritableTarget(
         mayLeaveProject: mayLeaveProject,
       );
   if (reason == null) return;
-  throw _writeFault(pathFromProjectRoot(path, projectRoot, docsRoot), reason);
+  throw _writeFault(
+    pathFromProjectRoot(path, projectRoot, docsRoot),
+    reason,
+    run: untrusted == null ? const [] : const [trustCommand],
+  );
 }
 
 /// Throws [RenderFault] `output_not_writable` when a segment of [path] names a
@@ -244,10 +249,15 @@ void requireNotUnderGit(String path) {
   if (segments.any(isGitEntry)) throw _writeFault(path, _underGit);
 }
 
-RenderFault _writeFault(String shown, String reason) => RenderFault(
+RenderFault _writeFault(
+  String shown,
+  String reason, {
+  List<String> run = const [],
+}) => RenderFault(
   RenderFaultCode.outputNotWritable,
   'cannot write $shown: $reason',
   file: shown,
+  run: run,
 );
 
 /// Returns [path] from the project root, `/`-separated, as `docs/...` under

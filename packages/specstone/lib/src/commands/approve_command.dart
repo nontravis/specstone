@@ -144,7 +144,14 @@ class ApproveCommand extends WriteCommand {
       interactive: interactive,
     );
     try {
-      confirmation.refuseIfMissing('approve runs only');
+      confirmation.refuseIfMissing(
+        'approve runs only',
+        run: specstoneCommand([
+          'approve',
+          ...names,
+          if (targetOf(args) case final target?) ...['--target', target],
+        ]),
+      );
     } on SpecstoneFault catch (fault) {
       return failWrite(fault, asJson: false);
     }

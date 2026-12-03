@@ -14,7 +14,15 @@ import 'package:test/test.dart';
 
 import '../../../../specstone_core/test/helpers/check_fixture.dart'
     as check
-    show checkProjectFiles, doc, fr, loginRecord, writeCheckProject;
+    show
+        checkProjectFiles,
+        doc,
+        fingerprintFor,
+        fr,
+        loginFr,
+        loginRecord,
+        loginScenario2,
+        writeCheckProject;
 import '../../../../specstone_core/test/helpers/relative_link.dart';
 import '../../../../specstone_core/test/helpers/target_fixture.dart';
 import '../../../../specstone_core/test/helpers/temp_tree.dart';
@@ -55,17 +63,17 @@ void main() {
     expect(
       await runner.run([
         'set',
-        'user_story:login/email_login#use_case',
-        '--base',
-        '7e11fc4a24d2',
+        'user_story:login/email_login#use_case@7e11fc4a24d2',
       ]),
       75,
     );
     expect(
       err.toString(),
-      '.specstone/trash/journal.json: a migration is unfinished; run '
-      'specstone migrate at an interactive terminal, or with --yes after the '
-      "Owner's ok in the chat, to finish it, then run the command again\n",
+      '.specstone/trash/journal.json: a migration is unfinished; the Owner '
+      'finishes it with migrate, at an interactive terminal, or with --yes '
+      "after the Owner's ok in the chat; the rerun needs the same stdin\n"
+      'run: specstone migrate\n'
+      'run: specstone set user_story:login/email_login#use_case@7e11fc4a24d2\n',
     );
     expect(out.toString(), isEmpty);
   });
@@ -87,14 +95,11 @@ void main() {
       root,
       console: FakeConsole(input: '\n'),
     );
-    expect(
-      await runner.run(['set', target, '--field', 'size', '--base', base]),
-      0,
-    );
+    expect(await runner.run(['set', '$target@$base', '--field', 'size']), 0);
     expect(err.toString(), isEmpty);
     expect(
       out.toString(),
-      '==> login/email_login (user_story) · $story1 · field size · base e3b0c44298fc <==\n',
+      '==> user_story:login/email_login@e3b0c44298fc · $story1 · field size <==\n',
     );
     expect(
       readDoc(root, story1),
@@ -112,16 +117,14 @@ void main() {
     expect(
       await runner.run([
         'set',
-        'user_story:login/email_login#use_case',
-        '--base',
-        '7e11fc4a24d2',
+        'user_story:login/email_login#use_case@7e11fc4a24d2',
       ]),
       0,
     );
     expect(err.toString(), isEmpty);
     expect(
       out.toString(),
-      '==> login/email_login (user_story) · $story1#use_case · base $passkeyBase <==\n',
+      '==> user_story:login/email_login#use_case@$passkeyBase · $story1#use_case <==\n',
     );
     final written = writeRunner(root);
     expect(
@@ -131,7 +134,7 @@ void main() {
       ]),
       0,
     );
-    expect(written.out.toString(), contains('base $passkeyBase'));
+    expect(written.out.toString(), contains('@$passkeyBase · '));
     expect(written.out.toString(), contains('Sign in with a passkey.'));
   });
   test('set --json prints a docs array of one element and warnings', () async {
@@ -147,9 +150,7 @@ void main() {
       expect(
         await runner.run([
           'set',
-          'user_story:login/email_login#use_case',
-          '--base',
-          '7e11fc4a24d2',
+          'user_story:login/email_login#use_case@7e11fc4a24d2',
           ...flags,
           '--json',
         ]),
@@ -183,9 +184,7 @@ void main() {
     expect(
       await runner.run([
         'set',
-        'user_story:login/email_login#use_case',
-        '--base',
-        '000000000000',
+        'user_story:login/email_login#use_case@000000000000',
       ]),
       75,
     );
@@ -195,7 +194,7 @@ void main() {
     );
     expect(
       out.toString(),
-      '==> login/email_login (user_story) · $story1#use_case · base 7e11fc4a24d2 <==\n'
+      '==> user_story:login/email_login#use_case@7e11fc4a24d2 · $story1#use_case <==\n'
       '## Use Case\n\nSign in with an email.\n',
     );
   });
@@ -208,9 +207,7 @@ void main() {
     expect(
       await runner.run([
         'set',
-        'user_story:login/email_login#use_case',
-        '--base',
-        '000000000000',
+        'user_story:login/email_login#use_case@000000000000',
         '--json',
       ]),
       75,
@@ -232,11 +229,9 @@ void main() {
       expect(
         await runner.run([
           'set',
-          'user_story:login/email_login',
+          'user_story:login/email_login@000000000000',
           '--field',
           'draft',
-          '--base',
-          '000000000000',
           '--json',
         ]),
         64,
@@ -253,9 +248,104 @@ void main() {
       });
     },
   );
-  test('a missing target or --base fails before stdin is read', () async {
+  test('--base on any set form is argument_invalid with the D12 message, nothing written', () async {
+    final root = await writeWriteProject();
+    final before = readDoc(root, story1);
+    const target = 'user_story:login/email_login';
+    final file = File('${root.path}/forms.md')..writeAsStringSync('x\n');
     for (final args in [
-      ['set', '--base', '000000000000'],
+      ['set', '$target#use_case', '--base', '7e11fc4a24d2'],
+      ['set', target, '--field', 'size', '--base', '7e11fc4a24d2'],
+      ['set', target, '--title', '--base', '7e11fc4a24d2'],
+      ['set', '$target#use_case', '--base', '7e11fc4a24d2', '--replace'],
+      ['set', '$target#use_case', '--base', '7e11fc4a24d2', '--dry-run'],
+      ['set', '--batch', file.path, '--base', '7e11fc4a24d2'],
+      ['set', '--sync', file.path, '--base', '7e11fc4a24d2'],
+      ['set', target, '--stamp', 'a=b', '--base', '7e11fc4a24d2'],
+      ['set', '--remove-task', 'ENG-42', '--base', '7e11fc4a24d2'],
+      ['set', '--base', 'x'],
+    ]) {
+      final console = _RecordingConsole();
+      final (:runner, :out, :err) = writeRunner(root, console: console);
+
+      expect(await runner.run(args), 64, reason: '$args');
+
+      expect(
+        err.toString(),
+        '--base is gone; append @<hash> to the target, as get prints it\n',
+        reason: '$args',
+      );
+      expect(out.toString(), isEmpty, reason: '$args');
+      expect(console.reads, 0, reason: '$args');
+    }
+    final (:runner, :out, :err) = writeRunner(
+      root,
+      console: FakeConsole(input: 'x\n'),
+    );
+    expect(
+      await runner.run(['set', '$target#use_case', '--base', 'x', '--json']),
+      64,
+    );
+    expect(jsonDecode(err.toString()), {
+      'error': {
+        'code': 'argument_invalid',
+        'message':
+            '--base is gone; append @<hash> to the target, as get prints it',
+      },
+      'warnings': <Object>[],
+    });
+    expect(readDoc(root, story1), before);
+  });
+
+  test('set --field and --title take the base on the target', () async {
+    final root = await writeWriteProject(
+      extra: {
+        'docs/$story1':
+            '---\nstatus: planned\ndraft: true\nsize: 1\nvision:\n  - PV-01\npersona:\n  - buyer\n---\n\n'
+            '# Sign in with email\n\n## Use Case\nSign in with an email.\n\n'
+            '## Acceptance Criteria\n\n### Scenario 1 — [happy] Sign in\n- **Given** a registered email\n',
+      },
+    );
+    const target = 'user_story:login/email_login';
+    final bases = getDoc(root, target)['bases']! as Map;
+    final sizeBase = (bases['fields']! as Map)['size']! as String;
+    final fieldRun = writeRunner(root, console: FakeConsole(input: '\n'));
+    expect(
+      await fieldRun.runner.run([
+        'set',
+        '$target@$sizeBase',
+        '--field',
+        'size',
+      ]),
+      0,
+    );
+    expect(fieldRun.err.toString(), isEmpty);
+    expect(
+      fieldRun.out.toString(),
+      '==> user_story:login/email_login@e3b0c44298fc · $story1 · field size <==\n',
+    );
+    expect(readDoc(root, story1), isNot(contains('size: 1')));
+
+    final titleBase = getDoc(root, target)['bases']! as Map;
+    final titleRun = writeRunner(
+      root,
+      console: FakeConsole(input: 'Sign in\n'),
+    );
+    expect(
+      await titleRun.runner.run([
+        'set',
+        '$target@${titleBase['title']}',
+        '--title',
+      ]),
+      0,
+    );
+    expect(titleRun.err.toString(), isEmpty);
+    expect(readDoc(root, story1), contains('# Sign in\n'));
+  });
+
+  test('a missing target or @<hash> fails before stdin is read', () async {
+    for (final args in [
+      ['set'],
       ['set', 'user_story:login/email_login#use_case'],
     ]) {
       final console = _RecordingConsole();
@@ -284,9 +374,7 @@ void main() {
       expect(
         await runner.run([
           'set',
-          'user_story:login/email_login#use_case',
-          '--base',
-          '7e11fc4a24d2',
+          'user_story:login/email_login#use_case@7e11fc4a24d2',
           '--json',
         ]),
         64,
@@ -301,7 +389,7 @@ void main() {
       });
       final read = writeRunner(root);
       await read.runner.run(['get', 'user_story:login/email_login#use_case']);
-      expect(read.out.toString(), contains('base 7e11fc4a24d2'));
+      expect(read.out.toString(), contains('@7e11fc4a24d2 · '));
     },
   );
   test('set --help says --field reads stdin as a YAML value', () async {
@@ -315,8 +403,8 @@ void main() {
     );
     final text = out.toString().replaceAll(RegExp(r'\s+'), ' ');
     for (final form in [
-      'specstone set <doc address>(#<section key> | #_lead) [--base <hash>] --dry-run [--target <name>] [--json] [--out [<path>]]',
-      'Takes no doc address, --base, --field, --title, or --target; reads no stdin.',
+      'specstone set <doc address>(#<section key> | #_lead)[@<hash>] --dry-run [--target <name>] [--json] [--out [<path>]]',
+      'Takes no doc address, --field, --title, or --target; reads no stdin.',
       'specstone set --remove-task <task id>',
       'Removes every entry of the task',
       'specstone set <doc address> --stamp <entry>=<fingerprint>',
@@ -335,9 +423,8 @@ void main() {
       err.toString(),
       contains(
         'Expected one target, got 2.\n\n'
-        'Usage: specstone set <doc address>(#<section key> | '
-        '--field <field id> | --title) --base <hash> [--target <name>] '
-        '[--json]\n',
+        'Usage: specstone set <doc address>[#<section key>]@<hash> '
+        '[--field <field id> | --title] [--target <name>] [--json]\n',
       ),
     );
   });
@@ -361,11 +448,9 @@ void main() {
         expect(
           await runner.run([
             'set',
-            story,
+            '$story@${fieldBaseAt(root, story, 'vision')}',
             '--field',
             'vision',
-            '--base',
-            fieldBaseAt(root, story, 'vision'),
             '--target',
             'jaspr',
           ]),
@@ -396,9 +481,7 @@ void main() {
         expect(
           await runner.run([
             'set',
-            'architecture:login#components',
-            '--base',
-            emptyBaseHash,
+            'architecture:login#components@$emptyBaseHash',
             ...target,
           ]),
           64,
@@ -434,26 +517,29 @@ void main() {
       );
       expect(readDoc(root, flutterArchitecture), flutterBefore);
     });
-    test('--batch with --target exits 64 as argument_conflict and writes nothing', () async {
-      final root = await writeTwinProject();
-      final before = readDoc(root, jasprArchitecture);
-      final file = File('${root.path}/batch.md')..writeAsStringSync('x\n');
-      final (:runner, :out, :err) = writeRunner(root);
-      expect(
-        await runner.run(['set', '--batch', file.path, '--target', 'jaspr']),
-        64,
-      );
-      expect(
-        err.toString(),
-        '--batch takes no doc address, --base, --field, --title, or --target\n',
-      );
-      expect(readDoc(root, jasprArchitecture), before);
-    });
+    test(
+      '--batch with --target exits 64 as argument_conflict and writes nothing',
+      () async {
+        final root = await writeTwinProject();
+        final before = readDoc(root, jasprArchitecture);
+        final file = File('${root.path}/batch.md')..writeAsStringSync('x\n');
+        final (:runner, :out, :err) = writeRunner(root);
+        expect(
+          await runner.run(['set', '--batch', file.path, '--target', 'jaspr']),
+          64,
+        );
+        expect(
+          err.toString(),
+          '--batch takes no doc address, --field, --title, or --target\n',
+        );
+        expect(readDoc(root, jasprArchitecture), before);
+      },
+    );
   });
 
   group('--remove-task', () {
     const conflict =
-        '--remove-task takes no doc address, --base, --field, --title, or --batch\n';
+        '--remove-task takes no doc address, --field, --title, or --batch\n';
 
     Future<Directory> project() => writeWriteProject(
       extra: {
@@ -488,7 +574,7 @@ void main() {
         out.toString(),
         matches(
           RegExp(
-            r'^==> login \(architecture\) · specs/f01_login/ARCHITECTURE\.md · base [0-9a-f]{12} · removed INV-4:ENG-42, ENG-42 <==\nENG-43 · no refs\n$',
+            r'^==> architecture:login@[0-9a-f]{12} · specs/f01_login/ARCHITECTURE\.md · removed INV-4:ENG-42, ENG-42 <==\nENG-43 · no refs\n$',
           ),
         ),
       );
@@ -521,12 +607,11 @@ void main() {
       ]);
     });
 
-    test('a doc address, --base, --field, --title, or --batch beside it exits 64 as argument_conflict before its value is read, writes nothing, and reads no stdin', () async {
+    test('a doc address, --field, --title, or --batch beside it exits 64 as argument_conflict before its value is read, writes nothing, and reads no stdin', () async {
       final root = await project();
       final before = readDoc(root, loginArch);
       for (final beside in [
         ['architecture:login'],
-        ['--base', 'e3b0c44298fc'],
         ['--field', 'tasks'],
         ['--title'],
         ['--batch', '${root.path}/batch.md'],
@@ -619,11 +704,34 @@ void main() {
       },
     );
 
-    test('set --stamp beside --base, --field, --title, --batch, --remove-task, --replace, or a section key is argument_conflict, reads no stdin', () async {
+    test(
+      'set fr:x --stamp S2=<fingerprint> exits 0 and prints 1 stamped',
+      () async {
+        const frAddress = 'fr:login/email_login/check_password';
+        final current = check.fingerprintFor(check.loginScenario2);
+        final root = await check.writeCheckProject(
+          extra: check.fr('S2 $current', 'S2 0123456789ab'),
+        );
+        final (:runner, :out, :err) = writeRunner(root);
+
+        expect(
+          await runner.run(['set', frAddress, '--stamp', 'S2=$current']),
+          0,
+          reason: err.toString(),
+        );
+
+        expect(out.toString(), '$frAddress: 1 stamped\n');
+        final text = File('${root.path}/docs/${check.loginFr}')
+            .readAsStringSync();
+        expect(text, contains('confirmed:\n  - S2 $current\n'));
+      },
+    );
+
+    test('set --stamp beside @<hash>, --field, --title, --batch, --remove-task, --replace, or a section key is argument_conflict, reads no stdin', () async {
       final root = await project();
       final before = recordText(root);
       for (final (:input, :beside) in [
-        (input: '--base', beside: ['--base', 'e3b0c44298fc']),
+        (input: '@<hash>', beside: <String>[]),
         (input: '--field', beside: ['--field', 'covers']),
         (input: '--title', beside: ['--title']),
         (input: '--batch', beside: ['--batch', '${root.path}/batch.md']),
@@ -633,7 +741,11 @@ void main() {
       ]) {
         final console = _RecordingConsole();
         final (:runner, :out, :err) = writeRunner(root, console: console);
-        final target = input == 'a section key' ? '$address#statuses' : address;
+        final target = switch (input) {
+          'a section key' => '$address#statuses',
+          '@<hash>' => '$address@e3b0c44298fc',
+          _ => address,
+        };
 
         expect(
           await runner.run([
@@ -673,6 +785,7 @@ void main() {
         'refusals': [
           {'entry': covered, 'code': 'stamp_stale'},
         ],
+        'run': ['specstone check $address'],
       });
       expect(recordText(root), before);
     });
@@ -692,7 +805,8 @@ void main() {
       expect(
         run.err,
         'stamp_entry_unknown: no entry of $address reads app/lib/none.dart\n'
-        'stamp_stale: $covered changed after 0123456789ab; judge it again\n',
+        'stamp_stale: $covered changed after 0123456789ab; judge it again\n'
+        'run: specstone check $address\n',
       );
     });
 
@@ -819,7 +933,7 @@ void main() {
         console: FakeConsole(input: stdin),
       );
       expect(
-        await runner.run(['set', target, '--base', base, '--replace']),
+        await runner.run(['set', '$target@$base', '--replace']),
         0,
         reason: err.toString(),
       );
@@ -829,7 +943,7 @@ void main() {
       );
       expect(
         out.toString(),
-        '==> login/email_login (user_story) · $story1#use_case · base ${baseHashOf('\nSign in with a link.\n')} <==\n',
+        '==> user_story:login/email_login#use_case@${baseHashOf('\nSign in with a link.\n')} · $story1#use_case <==\n',
       );
       expect(err.toString(), isEmpty);
     });
@@ -841,27 +955,20 @@ void main() {
         ..writeAsStringSync('x\n');
       const doc = 'user_story:login/email_login';
       for (final args in [
-        [target, '--field', 'vision'],
-        [doc, '--field', 'vision'],
-        [doc, '--title'],
-        [target, '--title'],
-        [target, '--batch', batch.path],
-        ['$doc#_lead'],
-        [doc],
+        ['$target@e3b0c44298fc', '--field', 'vision'],
+        ['$doc@e3b0c44298fc', '--field', 'vision'],
+        ['$doc@e3b0c44298fc', '--title'],
+        ['$target@e3b0c44298fc', '--title'],
+        ['$target@e3b0c44298fc', '--batch', batch.path],
+        ['$doc#_lead@e3b0c44298fc'],
+        ['$doc@e3b0c44298fc'],
       ]) {
         final (:runner, :out, :err) = writeRunner(
           root,
           console: FakeConsole(input: stdin),
         );
         expect(
-          await runner.run([
-            'set',
-            ...args,
-            '--base',
-            'e3b0c44298fc',
-            '--replace',
-            '--json',
-          ]),
+          await runner.run(['set', ...args, '--replace', '--json']),
           64,
           reason: '$args',
         );
@@ -907,16 +1014,17 @@ void main() {
       final root = await writeWriteProject();
       final before = readDoc(root, story1);
       for (final (args, code) in [
-        (<String>['$story#use_case', '--title'], 'argument_conflict'),
-        (<String>[story, '--title', '--field', 'vision'], 'argument_conflict'),
-        (<String>[story], 'argument_missing'),
+        (
+          <String>['$story#use_case@000000000000', '--title'],
+          'argument_conflict',
+        ),
+        (
+          <String>['$story@000000000000', '--title', '--field', 'vision'],
+          'argument_conflict',
+        ),
+        (<String>['$story@000000000000'], 'argument_missing'),
       ]) {
-        final run = await _set(root, [
-          ...args,
-          '--base',
-          '000000000000',
-          '--json',
-        ]);
+        final run = await _set(root, [...args, '--json']);
         expect(run.status, 64, reason: '$args');
         expect(run.out, isEmpty, reason: '$args');
         expect(_error(run)['code'], code, reason: '$args');
@@ -1039,11 +1147,37 @@ void main() {
       expect(dry.out.toString(), isNot(contains('output_not_writable')));
 
       final plain = writeRunner(clone, console: FakeConsole(input: 'x\n'));
-      expect(
-        await plain.runner.run(['set', target, '--base', '7e11fc4a24d2']),
-        73,
-      );
-      expect(plain.err.toString(), contains('run specstone trust'));
+      expect(await plain.runner.run(['set', '$target@7e11fc4a24d2']), 73);
+      expect(plain.err.toString(), endsWith('\nrun: specstone trust\n'));
+    });
+
+    test('a fault with run lines prints them after its message and in the '
+        '--json run array', () async {
+      final base = await writeTree({
+        for (final MapEntry(:key, :value) in writeProject.entries)
+          if (key.startsWith('docs/'))
+            'ext/${key.substring(5)}': value
+          else
+            'src/clone/$key': value,
+      });
+      createRelativeLink('${base.path}/src/clone/docs', '../../ext');
+      final clone = Directory('${base.path}/src/clone');
+      const target = 'user_story:login/email_login#use_case@7e11fc4a24d2';
+
+      final text = writeRunner(clone, console: FakeConsole(input: 'x\n'));
+      expect(await text.runner.run(['set', target]), 73);
+      final lines = text.err.toString().trimRight().split('\n');
+      expect(lines.last, 'run: specstone trust');
+      expect(lines.first, isNot(startsWith('run:')));
+      expect(text.err.toString(), isNot(contains('run specstone')));
+
+      final json = writeRunner(clone, console: FakeConsole(input: 'x\n'));
+      expect(await json.runner.run(['set', target, '--json']), 73);
+      final error =
+          (jsonDecode(json.err.toString()) as Map<String, Object?>)['error']!
+              as Map<String, Object?>;
+      expect(error['run'], ['specstone trust']);
+      expect(error['message'], isNot(contains('run specstone')));
     });
 
     // D17: a dry run checks the docs its refresh would write as the write
@@ -1082,7 +1216,7 @@ void main() {
       expect(json.keys, ['findings', 'rewritten', 'deleted', 'warnings']);
       expect(json['findings'], [containsPair('kind', 'item_over_limit')]);
       expect(json['warnings'], [
-        'prds/GLOSSARY.md: frontmatter is not valid YAML; its values are not indexed',
+        'glossary:glossary: frontmatter is not valid YAML; its values are not indexed',
       ]);
     });
 
@@ -1127,7 +1261,7 @@ void main() {
       );
     }
 
-    test('set --dry-run --base <stale> --out prints the current section, exits 75, '
+    test('set --dry-run <target>@<stale> --out prints the current section, exits 75, '
         'and writes no file', () async {
       final root = await writeWriteProject();
       final before = docBytes(root);
@@ -1139,9 +1273,7 @@ void main() {
       expect(
         await runner.run([
           'set',
-          'user_story:login/email_login#use_case',
-          '--base',
-          '000000000000',
+          'user_story:login/email_login#use_case@000000000000',
           '--dry-run',
           '--out',
           'dry.txt',
@@ -1156,8 +1288,8 @@ void main() {
       expect(docBytes(root), before);
       expect(
         out.toString(),
-        '==> login/email_login (user_story) · $story1#use_case · '
-        'base 7e11fc4a24d2 <==\n'
+        '==> user_story:login/email_login#use_case@7e11fc4a24d2 · '
+        '$story1#use_case <==\n'
         '## Use Case\n\nSign in with an email.\n',
       );
       expect(File('${root.path}/dry.txt').existsSync(), isFalse);
@@ -1189,9 +1321,7 @@ void main() {
       const target = 'user_story:login/email_login#acceptance_criteria';
       final before = readDoc(root, story1);
       final run = await _set(root, [
-        target,
-        '--base',
-        getDoc(root, target)['base']! as String,
+        '$target@${getDoc(root, target)['base']! as String}',
       ], stdin: '[Reset](user_story:login/reset_password)\n');
       expect(run.status, 64);
       expect(run.err, contains('../us03_reset_password/USER_STORY.md'));

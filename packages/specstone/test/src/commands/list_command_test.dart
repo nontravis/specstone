@@ -41,7 +41,7 @@ void main() {
   test('list feature prints the feature line and exits 0', () async {
     final (:runner, :out, :err) = readRunner(await writeReadProject());
     expect(await runner.run(['list', 'feature']), 0);
-    expect(out.toString(), startsWith('login (feature) — Login · planned · '));
+    expect(out.toString(), startsWith('feature:login — Login · planned · '));
     expect(err.toString(), isEmpty);
   });
   test(
@@ -126,9 +126,7 @@ void main() {
       expect(await runner.run(args), 0);
       expect(
         out.toString(),
-        startsWith(
-          'login/email_login/check_password (fr) — Check the password',
-        ),
+        startsWith('fr:login/email_login/check_password — Check the password'),
       );
       expect(
         out.toString().split('\n').where((l) => l.isNotEmpty),
@@ -148,12 +146,12 @@ void main() {
           ),
           'docs/prds/journeys/sign_in/JOURNEY.md':
               '---\nconfirmed:\n  - login/email_login#S1 ${fingerprintFor(loginScenario1)}\n---\n\n'
-              '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n### 1. Open\nstep: login/email_login S1\n',
+              '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n### 1. Open\nstep: login/email_login#S1\n',
         },
       ),
     );
     expect(await runner.run(['list', 'journey', '--suspect']), 0);
-    expect(out.toString(), startsWith('sign_in (journey)'));
+    expect(out.toString(), startsWith('journey:sign_in'));
     expect(out.toString().split('\n').where((l) => l.isNotEmpty), hasLength(1));
   });
 
@@ -173,7 +171,7 @@ void main() {
         await writeCheckProject(extra: files, unstamped: files.keys.toSet()),
       );
       expect(await runner.run(['list', 'rulebook', '--suspect']), 0);
-      expect(out.toString(), startsWith('login (rulebook)'));
+      expect(out.toString(), startsWith('rulebook:login'));
       expect(
         out.toString().split('\n').where((l) => l.isNotEmpty),
         hasLength(1),
@@ -193,7 +191,7 @@ void main() {
       ),
     );
     expect(await api.runner.run(['list', 'api', '--suspect']), 0);
-    expect(api.out.toString(), startsWith('login (api)'));
+    expect(api.out.toString(), startsWith('api:login'));
     final feature = readRunner(await suspectProject());
     expect(await feature.runner.run(['list', 'feature', '--suspect']), 0);
     expect(feature.out.toString(), isEmpty);
@@ -314,7 +312,7 @@ void main() {
       expect(await everywhere.runner.run(['list', 'fr', '--suspect']), 0);
       expect(
         everywhere.out.toString(),
-        startsWith('login/email_login/check_password (fr)'),
+        startsWith('fr:login/email_login/check_password'),
       );
       final scoped = readRunner(project);
       expect(
@@ -436,8 +434,34 @@ void main() {
         out.toString().split('\n').where((l) => l.isNotEmpty),
         hasLength(1),
       );
-      expect(out.toString(), startsWith('login/hide/close (fr) — Close it'));
+      expect(out.toString(), startsWith('fr:login/hide/close — Close it'));
       expect(out.toString(), contains(' · planned · '));
     });
+  });
+  test("list --under <doc>#<key> lists the whole doc's subtree", () async {
+    final project = await writeReadProject();
+    final whole = readRunner(project);
+    expect(
+      await whole.runner.run([
+        'list',
+        'user_story',
+        '--under',
+        'feature:login',
+      ]),
+      0,
+    );
+    expect(whole.out.toString(), isNotEmpty);
+    final part = readRunner(project);
+    expect(
+      await part.runner.run([
+        'list',
+        'user_story',
+        '--under',
+        'feature:login#problem',
+      ]),
+      0,
+      reason: part.err.toString(),
+    );
+    expect(part.out.toString(), whole.out.toString());
   });
 }

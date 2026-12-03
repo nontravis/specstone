@@ -146,6 +146,9 @@ final class _PlanJudge {
 
   DocIndex get _index => session.index;
 
+  /// The index with the docs the plan's `new` lines create, which name them.
+  late final DocIndex _planned = _index.withPlanned(_ahead);
+
   /// Returns the work of the plan.
   ///
   /// Throws the fault of the first line refused, then an item move's fault
@@ -333,7 +336,7 @@ final class _PlanJudge {
     final to = landing.to;
     final created = _created.where((c) => c.docPath == to.docPath).firstOrNull;
     final content = created?.content ?? _index.contentOf(to);
-    requireKeyedRoom(landing, _index.typeOf(to), content, units);
+    requireKeyedRoom(_planned, landing, _index.typeOf(to), content, units);
     _requireFirstLanding(landing);
     _keyed.add(landing);
   }
@@ -400,7 +403,7 @@ final class _PlanJudge {
     if (_landedKeys.add('${landing.to.docPath}#$landed')) return;
     throw IndexFault(
       IndexFaultCode.argumentInvalid,
-      '${landing.to.docPath} already holds $landed',
+      '${_planned.addressOf(landing.to)} already holds $landed',
     );
   }
 
@@ -410,7 +413,9 @@ final class _PlanJudge {
   /// holds none.
   IndexedDoc _keyedSourceOf(PlanLine line, KeyedUnitAddress keyed) {
     final doc = _docNamed(line, keyed.doc.docPart);
-    if (_isCreated(doc)) throw keyedNotFoundOf(doc.docPath, _addressOf(keyed));
+    if (_isCreated(doc)) {
+      throw keyedNotFoundOf(_planned.addressOf(doc), _addressOf(keyed));
+    }
     return doc;
   }
 
@@ -436,7 +441,9 @@ final class _PlanJudge {
   ItemTarget _itemOf(PlanLine line, DocAddress unit, String written) {
     final id = unit.sectionKey!;
     final doc = _docNamed(line, unit.docPart);
-    if (_isCreated(doc)) throw itemNotFoundOf(ItemTarget(doc: doc, id: id));
+    if (_isCreated(doc)) {
+      throw itemNotFoundOf(_planned, ItemTarget(doc: doc, id: id));
+    }
     final isScenario = doc.docTypeId == storyType && isScenarioId(id);
     return ItemTarget(doc: doc, id: isScenario ? scenarioIdByValue(id) : id);
   }
@@ -476,6 +483,7 @@ final class _PlanJudge {
       session,
       group.addresses,
       destination: created?.doc ?? group.destination,
+      names: _planned,
       created: created == null
           ? null
           : CreatedDoc(
@@ -692,9 +700,9 @@ final class _PlanJudge {
     throw _lineFault(
       line,
       typeId == storyType
-          ? '${nameWithType(parent)} holds sub-${parent.docTypeId}s, so it '
-                'takes no story'
-          : '${nameWithType(parent)} holds stories, so it takes no '
+          ? '${printedName(_planned, parent)} holds '
+                'sub-${parent.docTypeId}s, so it takes no story'
+          : '${printedName(_planned, parent)} holds stories, so it takes no '
                 'sub-${parent.docTypeId}',
     );
   }

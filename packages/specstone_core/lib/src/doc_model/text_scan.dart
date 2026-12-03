@@ -17,3 +17,19 @@ TextScan scanText(String text) {
   }
   return TextScan(breaks: breaks, pairs: pairs);
 }
+
+/// Returns the count of lines of [text], blank or not, a final empty line
+/// excluded.
+int lineCountOf(String text) {
+  if (text.isEmpty) return 0;
+  final breaks = scanText(text).breaks;
+  return text.endsWith('\n') ? breaks : breaks + 1;
+}
+
+/// Returns the lines of [lfText] without their `\n` and with no final empty
+/// line.
+List<String> lfLinesOf(String lfText) {
+  final lines = lfText.isEmpty ? <String>[] : lfText.split('\n');
+  if (lines.isNotEmpty && lines.last.isEmpty) lines.removeLast();
+  return lines;
+}

@@ -21,7 +21,7 @@ import '../../helpers/write_fixture.dart' show docFile, readDoc, writeIn;
 const _journeyPath = 'prds/journeys/sign_in/JOURNEY.md';
 const _copy =
     '<!-- specstone:generated scenario_copy (do not edit) -->\n'
-    'step: login/email_login S1\n'
+    'step: login/email_login#S1\n'
     '<!-- specstone:generated end -->\n';
 
 final String _fp1 = fingerprintOf(loginScenario1);
@@ -39,8 +39,8 @@ String _journey() =>
     '---\nconfirmed:\n  - login/email_login#S1 $_fp1\n'
     '  - other/story#S2 $_fp2\n---\n\n'
     '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n'
-    '### 1. Sign in\nstep: login/email_login S1\n$_copy\n'
-    '### 2. Elsewhere\nstep: other/story S2\nafter: 1\n';
+    '### 1. Sign in\nstep: login/email_login#S1\n$_copy\n'
+    '### 2. Elsewhere\nstep: other/story#S2\nafter: 1\n';
 
 Future<Directory> _project() =>
     writeCheckProject(extra: {'docs/$_journeyPath': _journey()});
@@ -116,7 +116,7 @@ void main() {
     );
     expect(answer.json['rewritten'], contains(_journeyPath));
     final text = readDoc(root, _journeyPath);
-    expect(text, contains('### 1. Sign in\n\nstep: login/password_login S1\n'));
+    expect(text, contains('### 1. Sign in\n\nstep: login/password_login#S1\n'));
     expect(text, contains('  - login/password_login#S1 $_fp1\n'));
     expect(
       (await _kindsOf(root, _journeyPath)).intersection(_storyKinds),
@@ -129,8 +129,8 @@ void main() {
     final root = await writeCheckProject(
       extra: {
         'docs/$_journeyPath': _journey().replaceFirst(
-          'step: login/email_login S1\n$_copy',
-          'step: [login/email_login S1](../../features/f01_login/us01_email_login/USER_STORY.md#scenario-1--happy-sign-in)\n$_copy',
+          'step: login/email_login#S1\n$_copy',
+          'step: [login/email_login#S1](../../features/f01_login/us01_email_login/USER_STORY.md#scenario-1--happy-sign-in)\n$_copy',
         ),
       },
     );
@@ -139,7 +139,7 @@ void main() {
     expect(
       text,
       contains(
-        'step: [login/password_login S1](../../features/f01_login/us01_password_login/USER_STORY.md#scenario-1--happy-sign-in)\n',
+        'step: [login/password_login#S1](../../features/f01_login/us01_password_login/USER_STORY.md#scenario-1--happy-sign-in)\n',
       ),
     );
   });
@@ -152,25 +152,25 @@ void main() {
     for (final (name, written, expected) in [
       (
         'a title',
-        '[login/email_login S1]($story$anchor "why")',
-        '[login/password_login S1]($renamed$anchor "why")',
+        '[login/email_login#S1]($story$anchor "why")',
+        '[login/password_login#S1]($renamed$anchor "why")',
       ),
       (
         'an angle destination with a space',
-        '[login/email_login S1](<../x y/USER_STORY.md#a>)',
-        '[login/password_login S1](<../x y/USER_STORY.md#a>)',
+        '[login/email_login#S1](<../x y/USER_STORY.md#a>)',
+        '[login/password_login#S1](<../x y/USER_STORY.md#a>)',
       ),
       (
         'a code span in the text',
-        '[`login/email_login` S1]($story$anchor)',
-        '[`login/password_login` S1]($renamed$anchor)',
+        '[`login/email_login`#S1]($story$anchor)',
+        '[`login/password_login`#S1]($renamed$anchor)',
       ),
     ]) {
       test('rename keeps $name as written', () async {
         final root = await writeCheckProject(
           extra: {
             'docs/$_journeyPath': _journey().replaceFirst(
-              'step: login/email_login S1\n$_copy',
+              'step: login/email_login#S1\n$_copy',
               'step: $written\n$_copy',
             ),
           },
@@ -188,11 +188,11 @@ void main() {
     test('a scenario relabel rewrites $name and keeps its destination', () async {
       const path =
           '../../features/f01_login/us01_email_login/USER_STORY.md#scenario-2--error-wrong-password';
-      final written = '[${open}login/email_login S2$close]($path)';
+      final written = '[${open}login/email_login#S2$close]($path)';
       final root = await writeCheckProject(
         extra: {
           'docs/$_journeyPath': _journey().replaceFirst(
-            'step: other/story S2\n',
+            'step: other/story#S2\n',
             'step: $written\n',
           ),
         },
@@ -214,10 +214,46 @@ void main() {
       );
       expect(
         text,
-        contains('step: [${open}login/email_login S1$close]($path)\n'),
+        contains('step: [${open}login/email_login#S1$close]($path)\n'),
       );
     });
   }
+
+  test('a relabel writes the step value as <story>#S<N>', () async {
+    const link =
+        '../../features/f01_login/us01_email_login/USER_STORY.md#scenario-2--error-wrong-password';
+    final root = await writeCheckProject(
+      extra: {
+        'docs/$_journeyPath': _journey()
+            .replaceFirst(
+              'step: other/story#S2\n',
+              'step:  login/email_login#S2 \n',
+            )
+            .replaceFirst(
+              'step: login/email_login#S1\n$_copy',
+              'step: [login/email_login#S2]($link)\n$_copy',
+            ),
+      },
+    );
+    final text = writeIn(
+      root,
+      (s) => rewriteScenarioSteps(
+        readDoc(root, _journeyPath),
+        docType: s.docTypeAt(_journeyPath)!,
+        relabels: [
+          ScenarioRelabel(
+            fromNumber: 2,
+            targetStory: 'shop/cart',
+            toNumber: 7,
+            isSourceStory: (name) => name == 'login/email_login',
+          ),
+        ],
+      ),
+    );
+    expect(text, contains('step:  shop/cart#S7 \n'));
+    expect(text, contains('step: [shop/cart#S7]($link)\n'));
+    expect(text, isNot(contains('shop/cart S7')));
+  });
 
   test('rename of shop/set_up_cart rewrites its step and its confirmed entry, and the check reports no suspect, unconfirmed, or stale finding', () async {
     String shop(String text) => text
@@ -236,7 +272,7 @@ void main() {
     );
     _rename(root, 'user_story:shop/set_up_cart', 'start_cart');
     final text = readDoc(root, _journeyPath);
-    expect(text, contains('### 1. Sign in\n\nstep: shop/start_cart S1\n'));
+    expect(text, contains('### 1. Sign in\n\nstep: shop/start_cart#S1\n'));
     expect(text, contains('  - shop/start_cart#S1 $_fp1\n'));
     expect(
       (await _kindsOf(root, _journeyPath)).intersection(_storyKinds),
@@ -248,7 +284,7 @@ void main() {
     final root = await _project();
     _rename(root, 'feature:login', 'signin');
     final text = readDoc(root, _journeyPath);
-    expect(text, contains('step: signin/email_login S1\n'));
+    expect(text, contains('step: signin/email_login#S1\n'));
     expect(text, contains('  - signin/email_login#S1 $_fp1\n'));
     expect(
       (await _kindsOf(root, _journeyPath)).intersection(_storyKinds),
@@ -375,8 +411,8 @@ void main() {
         readDoc(root, _journeyPath),
         before
             .replaceFirst(
-              '### 1. Sign in\nstep: login/email_login S1',
-              '### 1. Sign in\nstep: login/password_login S1',
+              '### 1. Sign in\nstep: login/email_login#S1',
+              '### 1. Sign in\nstep: login/password_login#S1',
             )
             .replaceFirst(
               '  - login/email_login#S1 ',
@@ -419,7 +455,7 @@ void main() {
     final root = await _project();
     _rename(root, 'user_story:login/email_login', 'password_login');
     final text = readDoc(root, _journeyPath);
-    expect(text, contains('step: other/story S2\nafter: 1\n'));
+    expect(text, contains('step: other/story#S2\nafter: 1\n'));
     expect(text, contains('  - other/story#S2 $_fp2\n'));
   });
 
@@ -534,8 +570,8 @@ void main() {
         extra: {
           'docs/$_journeyPath':
               '$lead# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n'
-              '### 1. Sign in\nstep: login/email_login S1\n\n'
-              '### 2. Next\nstep: login/email_login S2\nafter: 1\n',
+              '### 1. Sign in\nstep: login/email_login#S1\n\n'
+              '### 2. Next\nstep: login/email_login#S2\nafter: 1\n',
         },
         // The stamp would give the journey the frontmatter the test lacks.
         unstamped: {'docs/$_journeyPath'},
@@ -544,8 +580,8 @@ void main() {
       expect(
         readDoc(root, _journeyPath),
         '$lead# Sign in\n\n## Goal\n\nGet in.\n\n## Flow\n\n## Steps\n\n'
-        '### 1. Sign in\n\nstep: login/password_login S1\n\n'
-        '### 2. Next\n\nstep: login/password_login S2\nafter: 1\n',
+        '### 1. Sign in\n\nstep: login/password_login#S1\n\n'
+        '### 2. Next\n\nstep: login/password_login#S2\nafter: 1\n',
       );
     }
   });

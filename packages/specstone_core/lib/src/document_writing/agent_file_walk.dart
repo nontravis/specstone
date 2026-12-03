@@ -98,8 +98,8 @@ List<String>? _trackedAgentFiles(Directory folder, RunGit runGit) {
 
 MigrateFault _listFailed(ProcessResult listing) => MigrateFault(
   MigrateFaultCode.gitFailed,
-  'git ls-files failed: ${'${listing.stderr}'.trim()}; fix the cause, then '
-  'run the command again',
+  'git ls-files failed: ${'${listing.stderr}'.trim()}; fix the cause',
+  rerun: true,
 );
 
 bool _isFileIn(Directory folder, String path) =>

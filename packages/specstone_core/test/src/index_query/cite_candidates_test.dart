@@ -226,7 +226,7 @@ void main() {
       () {
         final read = _readAll(
           _doc(
-            '`==> login (rulebook) · ../f01_login/DOMAIN.md#invariants · base 01 <==`\n'
+            '`==> rulebook:login#invariants@01 · ../f01_login/DOMAIN.md#invariants <==`\n'
             '`see ../f01_login/DOMAIN.md now` and `lib/src/journeys/`\n'
             '`rulebook:login#invariants`\n'
             'See ../f01_login/DOMAIN.md here.\n',

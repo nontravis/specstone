@@ -258,8 +258,7 @@ void main() {
     final root = await writeWriteProject();
     const target = 'user_story:login/email_login#acceptance_criteria';
     final request = SetRequest.parse(
-      target,
-      base: getDoc(root, target)['base']! as String,
+      '$target@${getDoc(root, target)['base']! as String}',
     );
     final docs = Directory('${root.path}/docs');
     final before = treeBytes(docs);
@@ -351,8 +350,7 @@ void main() {
       final root = await writeWriteProject();
       const target = 'user_story:login/email_login#acceptance_criteria';
       final request = SetRequest.parse(
-        target,
-        base: getDoc(root, target)['base']! as String,
+        '$target@${getDoc(root, target)['base']! as String}',
       );
       final journal = File('${root.path}/${MoveJournal.journalPath}');
       var sawJournal = false;
@@ -634,7 +632,7 @@ void main() {
         Process.runSync('chmod', ['000', file.path]);
         return answerSet(
           s,
-          SetRequest.parse(target, base: base),
+          SetRequest.parse('$target@$base'),
           'New.\n',
           generators: noGenerators,
         );
@@ -775,10 +773,12 @@ void main() {
               .having(
                 (f) => f.message,
                 'message',
-                'a migration is unfinished; run specstone migrate at an '
-                    "interactive terminal, or with --yes after the Owner's ok "
-                    'in the chat, to finish it, then run the command again',
+                'a migration is unfinished; the Owner finishes it with migrate, '
+                    'at an interactive terminal, or with --yes after the '
+                    "Owner's ok in the chat",
               )
+              .having((f) => f.run, 'run', ['specstone migrate'])
+              .having((f) => f.rerun, 'rerun', isTrue)
               .having((f) => f.exitStatus, 'exit', 75)
               .having((f) => f.file, 'file', '.specstone/trash/journal.json'),
         ),

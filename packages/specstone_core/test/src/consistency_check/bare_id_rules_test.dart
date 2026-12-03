@@ -106,8 +106,15 @@ void main() {
     expect(finding.path, loginFr);
     expect(finding.line, lineOfFirst(project, loginFr, 'See E07.'));
     expect(finding.waitsFor, WaitsFor.agent);
-    expect(finding.keys, {'item': 'E07', 'targetPath': 'docs/$loginFr'});
-    expect(finding.message, 'bare ID E07 is no item of docs/$loginFr');
+    expect(finding.keys, {
+      'item': 'E07',
+      'targetPath': 'docs/$loginFr',
+      'doc': 'fr:login/email_login/check_password',
+    });
+    expect(
+      finding.message,
+      'bare ID E07 is no item of fr:login/email_login/check_password',
+    );
   });
 
   test('a bare ID after a doc link names that doc as target when it lacks '
@@ -123,11 +130,11 @@ void main() {
     expect(findings.single.keys, {
       'item': 'INV-9',
       'targetPath': 'docs/$_domain',
+      'doc': 'rulebook:login',
     });
-    expect(findings.single.keys, isNot(contains('target')));
     expect(
       findings.single.message,
-      'bare ID INV-9 is no item of docs/$_domain',
+      'bare ID INV-9 is no item of rulebook:login',
     );
   });
 

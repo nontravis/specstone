@@ -46,18 +46,14 @@ DocAddress? docAddressHrefOf(String target, MergedSet set) {
 }
 
 /// Returns what [address], a link target of the doc at [fromDocPath], names
-/// in [tree]: `tree.named(body, typeId:, fromDocPath:)`, then the section of
-/// its key from `tree.sectionsOf`.
+/// in [tree]: `tree.resolved` of its doc part, as `get` reads it, then the
+/// section of its key from `tree.sectionsOf`.
 AddressHrefFix fixOfAddressHref(
   IndexCiteTree tree,
   String fromDocPath,
   DocAddress address,
 ) {
-  final docs = tree.named(
-    address.body,
-    typeId: address.typeId,
-    fromDocPath: fromDocPath,
-  );
+  final docs = tree.resolved(address.docPart, fromDocPath: fromDocPath);
   if (docs.isEmpty) return AddressHrefUnresolved();
   if (docs.length > 1) {
     return AddressHrefAmbiguous([for (final doc in docs) doc.docPath]);

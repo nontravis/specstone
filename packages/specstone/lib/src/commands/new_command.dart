@@ -15,6 +15,9 @@ class NewCommand extends WriteCommand {
   }
 
   @override
+  bool get readsStdin => true;
+
+  @override
   String get name => 'new';
 
   @override

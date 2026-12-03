@@ -88,13 +88,13 @@ void main() {
     ], workingDirectory: '${tree.path}/ws');
 
     expect(inner.exitCode, 0, reason: '${inner.stdout}\n${inner.stderr}');
-    expect(inner.stdout, isNot(contains('f02_outer')));
+    expect(inner.stdout, isNot(contains('feature:outer')));
     expect(outer.exitCode, 1, reason: '${outer.stdout}\n${outer.stderr}');
-    expect(outer.stdout, contains('f02_outer'));
+    expect(outer.stdout, contains('feature:outer'));
   });
 
   group('with no trust record for a linked code folder', () {
-    const trustHint = 'run specstone trust at a terminal to allow it';
+    const trustHint = 'run: specstone trust';
 
     late Directory home;
 
@@ -212,7 +212,7 @@ void main() {
     expect(
       check.stdout,
       contains(
-        '$_record:6: implements_path_unresolved: lib/a.dart is no file\n',
+        'implementation:login: implements_path_unresolved: code/lib/a.dart is no file\n',
       ),
     );
   });

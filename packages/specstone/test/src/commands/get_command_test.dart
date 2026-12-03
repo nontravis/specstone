@@ -75,10 +75,89 @@ void main() {
     expect(await runner.run(['get', 'login']), 0);
     expect(
       out.toString(),
-      startsWith(
-        '==> login (feature) · prds/features/f01_login/FEATURE.md · base ',
+      matches(
+        RegExp(
+          '^==> feature:login@[0-9a-f]{12} · '
+          r'prds/features/f01_login/FEATURE\.md <==\n',
+        ),
       ),
     );
+  });
+  test("get's naming line opens with <type>:<name>", () async {
+    final (:runner, :out, :err) = readRunner(await writeReadProject());
+    expect(await runner.run(['get', 'login/email_login']), 0);
+    final first = out.toString().split('\n').first;
+    expect(first, startsWith('==> user_story:login/email_login@'));
+    expect(first, isNot(contains(' (user_story)')));
+  });
+  test('get prints <type>:<name>[#<key>]@<hash> · <DocPath>[#<key>]', () async {
+    final (:runner, :out, :err) = readRunner(await writeReadProject());
+    const story = 'prds/features/f01_login/us01_email_login/USER_STORY.md';
+    expect(await runner.run(['get', 'login/email_login']), 0);
+    expect(
+      out.toString().split('\n').first,
+      matches(
+        RegExp(
+          '^==> user_story:login/email_login@[0-9a-f]{12} · '
+          '${RegExp.escape(story)} <==\$',
+        ),
+      ),
+    );
+    out.clear();
+    expect(
+      await runner.run(['get', 'login/email_login#acceptance_criteria']),
+      0,
+    );
+    expect(
+      out.toString().split('\n').first,
+      matches(
+        RegExp(
+          '^==> user_story:login/email_login#acceptance_criteria@[0-9a-f]{12} · '
+          '${RegExp.escape(story)}#acceptance_criteria <==\$',
+        ),
+      ),
+    );
+  });
+  test(
+    'get <doc>#<item ID> --json holds item and section and no base',
+    () async {
+      final (:runner, :out, :err) = readRunner(await writeReadProject());
+      expect(
+        await runner.run([
+          'get',
+          'login/email_login/validate_credentials#E01',
+          '--json',
+        ]),
+        0,
+      );
+      final doc =
+          ((jsonDecode(out.toString()) as Map)['docs']! as List).single as Map;
+      expect(doc['item'], 'E01');
+      expect(doc['section'], 'edge_cases');
+      expect(doc['text'], '1. E01 — A wrong password → refused.\n');
+      expect(doc.containsKey('base'), isFalse);
+      expect(doc.containsKey('bases'), isFalse);
+    },
+  );
+  test('get <doc>#<item ID> with --paths refuses, naming both parts', () async {
+    final (:runner, :out, :err) = readRunner(await writeReadProject());
+    expect(
+      await runner.run([
+        'get',
+        'login/email_login/validate_credentials#E01',
+        '--paths',
+      ]),
+      64,
+    );
+    expect(
+      err.toString(),
+      contains('--paths takes no #<section key> or #<item ID>'),
+    );
+  });
+  test('get --help names a section key or an item ID', () async {
+    final (:runner, :out, :err) = readRunner(await writeReadProject());
+    await runner.run(['get', '--help']);
+    expect(out.toString(), contains('[#<section key>|#<item ID>]'));
   });
   group('several names', () {
     const featurePath = 'prds/features/f01_login/FEATURE.md';
@@ -108,7 +187,10 @@ void main() {
       expect(out.toString(), isEmpty);
       expect(
         err.toString(),
-        'no doc carries the name logn; no doc carries the name nope\n',
+        'no doc carries the name logn; no doc carries the name nope\n'
+        'run: specstone get login feature:login nope\n'
+        'run: specstone get login architecture:login nope\n'
+        'run: specstone search nope\n',
       );
       expect(await runner.run(['get', 'login', 'login#acceptance']), 64);
       expect(out.toString(), isEmpty);
@@ -128,9 +210,57 @@ void main() {
       expect(
         err.toString(),
         'no doc carries the name logn; no doc carries the name nope\n'
-        'no doc named login holds a section with the key acceptance\n',
+        'no doc named login holds a section with the key acceptance\n'
+        'run: specstone get feature:login login#acceptance nope\n'
+        'run: specstone get architecture:login login#acceptance nope\n'
+        'run: specstone search nope\n',
       );
     });
+  });
+  group('a name no doc carries ends the refusal with close docs', () {
+    test('--json holds the command as given for each close doc, its #<key> '
+        'and flags kept, in error.run', () async {
+      final (:runner, :out, :err) = readRunner(await writeReadProject());
+      expect(
+        await runner.run(['get', 'logn#problem@7e11fc4a24d2', '--json']),
+        64,
+      );
+      final error = (jsonDecode(err.toString()) as Map)['error']! as Map;
+      expect(error['code'], 'doc_not_found');
+      expect(error['run'], [
+        'specstone get feature:login#problem@7e11fc4a24d2 --json',
+        'specstone get architecture:login#problem@7e11fc4a24d2 --json',
+      ]);
+    });
+
+    test(
+      'two missed names give each name its lines, in argument order',
+      () async {
+        final (:runner, :out, :err) = readRunner(await writeReadProject());
+        expect(await runner.run(['get', 'logn', 'nope', '--json']), 64);
+        final error = (jsonDecode(err.toString()) as Map)['error']! as Map;
+        expect(error['run'], [
+          'specstone get feature:login nope --json',
+          'specstone get architecture:login nope --json',
+          'specstone search nope',
+        ]);
+      },
+    );
+
+    test(
+      'a folder path names the docs the folder holds, the doc first',
+      () async {
+        final (:runner, :out, :err) = readRunner(await writeReadProject());
+        expect(await runner.run(['get', 'features/f01_login']), 64);
+        expect(
+          err.toString(),
+          startsWith(
+            'no doc carries the name features/f01_login\n'
+            'run: specstone get feature:login\n',
+          ),
+        );
+      },
+    );
   });
   test('no name is argument_missing, exit 64', () async {
     final (:runner, :out, :err) = readRunner(await writeReadProject());
@@ -201,7 +331,7 @@ void main() {
     const journeyDoc = 'docs/prds/journeys/sign_in/JOURNEY.md';
     const journeyText =
         '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
-        '### 1. Open the page\nstep: login/email_login S1\n';
+        '### 1. Open the page\nstep: login/email_login#S1\n';
 
     const storyDoc =
         'docs/prds/features/f01_login/us01_email_login/USER_STORY.md';
@@ -224,6 +354,110 @@ void main() {
         'message': '--code and --paths cannot be given together',
       });
     });
+    const threeSteps =
+        '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
+        '### 1. A\nstep: login/email_login#S1\n'
+        '### 2. B\nstep: login/email_login#S1\n'
+        '### 3. C\nstep: login/email_login#S1\n';
+
+    for (final other in ['--paths', '--code']) {
+      test('--path with $other is argument_conflict, exit 64', () async {
+        final (:runner, :out, :err) = readRunner(await project());
+        expect(
+          await runner.run(['get', 'sign_in', '--path', '1', other, '--json']),
+          64,
+        );
+        expect(out.toString(), isEmpty);
+        expect((jsonDecode(err.toString()) as Map)['error'], {
+          'code': 'argument_conflict',
+          'message': other == '--paths'
+              ? '--path and --paths cannot be given together'
+              : '--code and --path cannot be given together',
+        });
+      });
+    }
+    test('--path with a section key is argument_conflict, exit 64', () async {
+      final (:runner, :out, :err) = readRunner(await project());
+      expect(
+        await runner.run([
+          'get',
+          'journey:sign_in#steps',
+          '--path',
+          '1',
+          '--json',
+        ]),
+        64,
+      );
+      expect((jsonDecode(err.toString()) as Map)['error'], {
+        'code': 'argument_conflict',
+        'message': '--path takes no #<section key> or #<item ID>',
+      });
+    });
+    test('--path with two names is argument_invalid, exit 64', () async {
+      final (:runner, :out, :err) = readRunner(await project());
+      expect(
+        await runner.run([
+          'get',
+          'journey:sign_in',
+          'login',
+          '--path',
+          '1',
+          '--json',
+        ]),
+        64,
+      );
+      expect(out.toString(), isEmpty);
+      expect((jsonDecode(err.toString()) as Map)['error'], {
+        'code': 'argument_invalid',
+        'message': '--path takes one name, got 2',
+      });
+    });
+    test('get journey:sign_in --path 3 prints one path, exit 0', () async {
+      final (:runner, :out, :err) = readRunner(await project(text: threeSteps));
+      expect(await runner.run(['get', 'journey:sign_in', '--path', '3']), 0);
+      expect(
+        out.toString(),
+        startsWith(
+          '==> journey:sign_in · prds/journeys/sign_in/JOURNEY.md <==\n'
+          'specstone get journey:sign_in --path 3\n1. A',
+        ),
+      );
+      expect(err.toString(), isEmpty);
+    });
+    test('get journey:sign_in --path 9 is argument_invalid naming the '
+        'paths, exit 64', () async {
+      final (:runner, :out, :err) = readRunner(await project(text: threeSteps));
+      expect(
+        await runner.run(['get', 'journey:sign_in', '--path', '9', '--json']),
+        64,
+      );
+      expect((jsonDecode(err.toString()) as Map)['error'], {
+        'code': 'argument_invalid',
+        'message': 'journey:sign_in has no path 9; its paths: 3',
+      });
+    });
+    test('get journey:sign_in@<hash> --path 3 prints the path as it is '
+        'now, exit 0', () async {
+      final dir = await project(text: threeSteps);
+      final first = readRunner(dir);
+      expect(await first.runner.run(['get', 'journey:sign_in']), 0);
+      final hash = RegExp('journey:sign_in@([0-9a-f]{12})')
+          .firstMatch(first.out.toString())!
+          .group(1)!;
+      File('${dir.path}/$journeyDoc').writeAsStringSync(
+        threeSteps.replaceFirst('### 3. C', '### 3. Edited heading'),
+      );
+      final now = readRunner(dir);
+      expect(
+        await now.runner.run(['get', 'journey:sign_in@$hash', '--path', '3']),
+        0,
+        reason: now.err.toString(),
+      );
+      expect(now.out.toString(), contains('3. Edited heading'));
+      final plain = readRunner(dir);
+      expect(await plain.runner.run(['get', 'journey:sign_in']), 0);
+      expect(plain.out.toString(), isNot(contains('@$hash')));
+    });
     test('--paths with a section key is argument_conflict, exit 64', () async {
       final (:runner, :out, :err) = readRunner(await project());
       expect(
@@ -232,7 +466,7 @@ void main() {
       );
       expect((jsonDecode(err.toString()) as Map)['error'], {
         'code': 'argument_conflict',
-        'message': '--paths takes no #<section key>',
+        'message': '--paths takes no #<section key> or #<item ID>',
       });
     });
     test(
@@ -253,7 +487,7 @@ void main() {
         expect(out.toString(), isEmpty);
         expect((jsonDecode(err.toString()) as Map)['error'], {
           'code': 'argument_conflict',
-          'message': '--code takes no #<section key>',
+          'message': '--code takes no #<section key> or #<item ID>',
         });
         err.clear();
         expect(
@@ -261,7 +495,10 @@ void main() {
           64,
         );
         expect(out.toString(), isEmpty);
-        expect(err.toString(), '--code takes no #<section key>\n');
+        expect(
+          err.toString(),
+          '--code takes no #<section key> or #<item ID>\n',
+        );
         final reports = Directory(
           [dir.path, '.specstone', 'reports'].join(Platform.pathSeparator),
         );
@@ -291,20 +528,40 @@ void main() {
         expect(
           out.toString(),
           startsWith(
-            '==> sign_in (journey) · prds/journeys/sign_in/JOURNEY.md <==\n'
-            'journey:sign_in path 1\n1. Open the page — login/email_login S1\n'
+            '==> journey:sign_in · prds/journeys/sign_in/JOURNEY.md <==\n'
+            'specstone get journey:sign_in --path 1\n1. Open the page — login/email_login#S1\n'
             '- **Given** an account\n- **Then** the Agent sees home\n',
           ),
         );
         expect(err.toString(), isEmpty);
       },
     );
+    test('get --paths and --code read a journey name with an @<hash> as the '
+        'journey', () async {
+      final dir = await project();
+      for (final option in ['--paths', '--code']) {
+        final plain = readRunner(dir);
+        expect(await plain.runner.run(['get', 'journey:sign_in', option]), 0);
+        final hashed = readRunner(dir);
+        expect(
+          await hashed.runner.run([
+            'get',
+            'journey:sign_in@0123456789ab',
+            option,
+          ]),
+          0,
+          reason: '$option ${hashed.err}',
+        );
+        expect(hashed.out.toString(), plain.out.toString(), reason: option);
+        expect(plain.out.toString(), isNotEmpty, reason: option);
+      }
+    });
     test('get --paths prints a via path', () async {
       const steps =
-          '### 1. A\nstep: login/email_login S1\n'
-          '### 2. B\nstep: login/email_login S1\n'
-          '### 3. C\nstep: login/email_login S1\n'
-          '### 2x. Branch\nstep: login/email_login S1\nafter: 1\nthen: 3\n';
+          '### 1. A\nstep: login/email_login#S1\n'
+          '### 2. B\nstep: login/email_login#S1\n'
+          '### 3. C\nstep: login/email_login#S1\n'
+          '### 2x. Branch\nstep: login/email_login#S1\nafter: 1\nthen: 3\n';
       final (:runner, :out, :err) = readRunner(
         await project(
           text:
@@ -314,10 +571,10 @@ void main() {
       );
       expect(await runner.run(['get', 'sign_in', '--paths']), 0);
       final text = out.toString();
-      expect(text, contains('journey:sign_in path 3\n'));
-      expect(text, contains('journey:sign_in path 3 via 2x\n'));
+      expect(text, contains('specstone get journey:sign_in --path 3\n'));
+      expect(text, contains('specstone get journey:sign_in --path 3-via-2x\n'));
       expect(
-        text.indexOf('path 3 via 2x'),
+        text.indexOf('path 3-via-2x'),
         greaterThan(text.indexOf('path 3\n')),
       );
       expect(err.toString(), isEmpty);
@@ -331,7 +588,7 @@ void main() {
         expect(await runner.run(['get', 'sign_in', '--paths']), 0);
         expect(
           err.toString(),
-          '⚠️ WARNING: sign_in: step 1 names no scenario\n',
+          '⚠️ WARNING: journey:sign_in: step 1 names no scenario\n',
         );
       },
     );
@@ -387,7 +644,7 @@ void main() {
     const journeyDoc = 'docs/prds/journeys/sign_in/JOURNEY.md';
     const journeyText =
         '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
-        '### 1. Open the page\nstep: login/email_login S1\n';
+        '### 1. Open the page\nstep: login/email_login#S1\n';
     const storyDoc =
         'docs/prds/features/f01_login/us01_email_login/USER_STORY.md';
     const storyText =
@@ -407,7 +664,7 @@ void main() {
       final file = File(
         '${project.path}/.specstone/reports/get.feature-login.txt',
       );
-      expect(file.readAsStringSync(), startsWith('==> login (feature) · '));
+      expect(file.readAsStringSync(), startsWith('==> feature:login@'));
       final lines = run.out.toString().trimRight().split('\n');
       expect(lines, hasLength(1));
       expect(lines.single, startsWith('==> get: '));
@@ -529,7 +786,7 @@ void main() {
       );
       expect(
         File('${project.path}/out/login.txt').readAsStringSync(),
-        startsWith('==> login (feature) · '),
+        startsWith('==> feature:login@'),
       );
     });
 
@@ -549,7 +806,7 @@ void main() {
         reason: run.err.toString(),
       );
       final file = File(target);
-      expect(file.readAsStringSync(), startsWith('==> login (feature) · '));
+      expect(file.readAsStringSync(), startsWith('==> feature:login@'));
       expect(run.out.toString(), startsWith('==> get: '));
       expect(run.out.toString(), contains(file.resolveSymbolicLinksSync()));
     });
@@ -611,9 +868,12 @@ void main() {
       );
       expect(
         out.toString(),
-        startsWith(
-          '==> feedback/toast (architecture) · '
-          'specs/jaspr/f02_feedback/f03_toast/ARCHITECTURE.md · base ',
+        matches(
+          RegExp(
+            r'^==> specs/jaspr/f02_feedback/f03_toast/ARCHITECTURE\.md'
+            '@[0-9a-f]{12} · '
+            r'specs/jaspr/f02_feedback/f03_toast/ARCHITECTURE\.md <==\n',
+          ),
         ),
       );
       out.clear();
@@ -664,7 +924,7 @@ void main() {
             extra: {
               'docs/prds/journeys/sign_in/JOURNEY.md':
                   '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
-                  '### 1. Open the page\nstep: feedback/toast S1\n',
+                  '### 1. Open the page\nstep: feedback/toast#S1\n',
             },
           ),
         );
@@ -694,7 +954,7 @@ void main() {
               'path: specs/f{nn}_{slug}/us{nn}_{slug}/USER_STORY.md\n',
           'docs/prds/journeys/sign_in/JOURNEY.md':
               '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
-              '### 1. Open the page\nstep: feedback/toast/show S1\n',
+              '### 1. Open the page\nstep: feedback/toast/show#S1\n',
           'docs/specs/flutter/f02_feedback/f03_toast/us01_show/USER_STORY.md':
               '# Show toast\n\n## Acceptance Criteria\n'
               '### Scenario 1 — [happy] Show\n- **Then** the Agent sees it '
@@ -714,7 +974,7 @@ void main() {
       expect(
         out.toString(),
         allOf(
-          contains('1. Open the page — feedback/toast/show S1'),
+          contains('1. Open the page — feedback/toast/show#S1'),
           contains('- **Then** the Agent sees it on jaspr'),
           isNot(contains('on flutter')),
         ),
@@ -729,7 +989,7 @@ void main() {
               'path: specs/f{nn}_{slug}/us{nn}_{slug}/USER_STORY.md\n',
           'docs/prds/journeys/sign_in/JOURNEY.md':
               '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
-              '### 1. Open the page\nstep: feedback/toast/show S1\n',
+              '### 1. Open the page\nstep: feedback/toast/show#S1\n',
           'docs/specs/flutter/f02_feedback/f03_toast/us01_show/USER_STORY.md':
               '# Show toast\n\n## Acceptance Criteria\n'
               '### Scenario 1 — [happy] Show\n- **Then** the Agent sees it '
@@ -746,7 +1006,7 @@ void main() {
       expect(
         out.toString(),
         allOf(
-          contains('1. Open the page — feedback/toast/show S1'),
+          contains('1. Open the page — feedback/toast/show#S1'),
           contains('- **Then** the Agent sees it on flutter'),
         ),
       );

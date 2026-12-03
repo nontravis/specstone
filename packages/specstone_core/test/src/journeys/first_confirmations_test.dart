@@ -50,7 +50,7 @@ String _label(int n) => '$_story#S$n';
 String _entry(int n) => '  - ${_label(n)} ${fingerprintOf(_blockOf(n))}\n';
 
 String _step(int number, int scenario) =>
-    '### $number. Step $number\nstep: $_story S$scenario\n';
+    '### $number. Step $number\nstep: $_story#S$scenario\n';
 
 String _body(List<String> steps) =>
     '# Sign in\n\n## Goal\nReach the home page.\n\n## Flow\n\n'
@@ -170,7 +170,7 @@ void main() {
 
     expect(text, contains(_entry(1)));
     expect(text, contains(_entry(2)));
-    expect(text, isNot(contains('#S9')));
+    expect(text, isNot(contains('${_label(9)} ')));
     expect(_count(text, generatedOpenMarker(scenarioCopyKind)), 2);
     expect(
       (await _check(root)).map((f) => f.kind),
@@ -223,7 +223,7 @@ void main() {
       final root = await _project();
       const held = '  - $_story#S01 aaaaaaaaaaaa\n';
 
-      for (final step in [_step(1, 1), '### 1. Step 1\nstep: $_story S01\n']) {
+      for (final step in [_step(1, 1), '### 1. Step 1\nstep: $_story#S01\n']) {
         final text = _new(
           root,
           text: '---\nconfirmed:\n$held---\n\n${_body([step])}',
@@ -243,8 +243,8 @@ void main() {
     const stdin =
         '---\npersona:\n  - owner\n---\n\n# Sign in\n\n## Goal\n\n'
         'Reach the home page.\n\n## Flow\n\n\n## Steps\n\n'
-        '### 1. Step 1\n\nstep: $_story S1\n\n'
-        '### 2. Step 2\n\nstep: $_story S2\n';
+        '### 1. Step 1\n\nstep: $_story#S1\n\n'
+        '### 2. Step 2\n\nstep: $_story#S2\n';
 
     final text = _new(root, text: stdin);
 

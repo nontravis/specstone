@@ -466,7 +466,7 @@ void main() {
 
   group('rows in the form the mode reads', () {
     const formOff =
-        'per-edge-case row; run specstone migrate to fold it into one row per FR';
+        "per-edge-case row; the Owner's migrate folds it into one row per FR";
     const formEdgeCase =
         'per-FR row under verification_coverage edge_case; write one row per edge case';
 
@@ -617,6 +617,27 @@ void main() {
             ], everyElement(readsFr ? WaitsFor.owner : WaitsFor.agent));
             expect(findings.first.keys, {'row': refused});
             expect(findings.last.keys, {'row': '$refused 3f9a1c0b7e2d'});
+          },
+        );
+
+        test(
+          'a refused-form matrix row ends with run: specstone migrate',
+          () async {
+            final readsFr = mode.readsForm == RowForm.perFr;
+            final refused = readsFr
+                ? '- $_fr E01: `no such name`'
+                : '- $_fr: `no such name`';
+            final record = _record(
+              statuses: const ['$_fr:implemented'],
+              rows: [refused],
+            );
+
+            final finding = _matrix(await run(record)).single;
+
+            expect(finding.run, readsFr ? ['specstone migrate'] : isEmpty);
+            if (readsFr) {
+              expect(finding.textLines.last, '    run: specstone migrate');
+            }
           },
         );
 

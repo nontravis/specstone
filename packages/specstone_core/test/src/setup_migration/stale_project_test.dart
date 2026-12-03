@@ -13,14 +13,14 @@ import '../../helpers/temp_tree.dart';
 
 const _lead = "specstone: this project's agent files";
 const _older =
-    '$_lead are older than specstone $specstoneVersion; run specstone migrate';
+    '$_lead are older than specstone $specstoneVersion\nrun: specstone migrate';
 const _differ =
-    '$_lead differ from what specstone $specstoneVersion writes; run '
-    'specstone migrate';
+    '$_lead differ from what specstone $specstoneVersion writes\n'
+    'run: specstone migrate';
 final String _above = versionAbove(specstoneVersion);
 final _newer =
     '$_lead come from specstone $_above, newer than this specstone '
-    '$specstoneVersion; run specstone upgrade';
+    '$specstoneVersion\nrun: specstone upgrade';
 const _staleAgentMd = {'.specstone/AGENT.md': 'old\n'};
 
 Future<Directory> _project({
@@ -80,14 +80,14 @@ void main() {
         '2.2.1',
         'upgrade',
         '$_lead come from specstone 2.3.0-dev.39, newer than this specstone '
-            '2.2.1; run specstone upgrade',
+            '2.2.1\nrun: specstone upgrade',
       ),
       (
         '2.2.1',
         '2.3.0-dev.39',
         'differ',
-        '$_lead differ from what specstone 2.3.0-dev.39 writes; run '
-            'specstone migrate',
+        '$_lead differ from what specstone 2.3.0-dev.39 writes\n'
+            'run: specstone migrate',
       ),
     ]) {
       test('$stamp against $running takes the $form form', () async {
@@ -99,6 +99,15 @@ void main() {
         expect(staleProjectLine(root, runningVersion: running), line);
       });
     }
+  });
+
+  test('a stale project line ends with its run line', () async {
+    final root = await _project(files: _staleAgentMd);
+
+    final lines = _line(root)!.split('\n');
+
+    expect(lines.last, 'run: specstone migrate');
+    expect(lines.first, isNot(contains('run specstone')));
   });
 
   group('one line for every stale file', () {
@@ -121,7 +130,7 @@ void main() {
       final line = _line(root);
 
       expect(line, _older);
-      expect(line, isNot(contains('\n')));
+      expect('\n'.allMatches(line!), hasLength(1), reason: 'notice, run line');
     });
 
     test('a stale root file beside a stale repository top gives one '
@@ -138,7 +147,7 @@ void main() {
       final line = _line(root);
 
       expect(line, _older);
-      expect(line, isNot(contains('\n')));
+      expect('\n'.allMatches(line!), hasLength(1), reason: 'notice, run line');
     });
   });
 
@@ -217,12 +226,12 @@ void main() {
 
     expect(
       staleProjectLine(root, runningVersion: '2.0.0'),
-      '$_lead are older than specstone 2.0.0; run specstone migrate',
+      '$_lead are older than specstone 2.0.0\nrun: specstone migrate',
     );
     expect(
       staleProjectLine(root, runningVersion: '1.0.0'),
-      '$_lead come from specstone 1.5.0, newer than this specstone 1.0.0; '
-      'run specstone upgrade',
+      '$_lead come from specstone 1.5.0, newer than this specstone 1.0.0\n'
+      'run: specstone upgrade',
     );
   });
 

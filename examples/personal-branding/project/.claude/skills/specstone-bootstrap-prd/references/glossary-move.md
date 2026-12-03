@@ -12,7 +12,7 @@ stop there: its `terms` section stays empty, and no entry moves.
 
 Read the glossary doc with `specstone get glossary:glossary --json` first. Unless its title already reads
 `Domain glossary`, the one `specstone guide glossary` names, pipe `Domain glossary`, with no `#`, to
-`specstone set glossary:glossary --title --base <hash>`, `docs[0].bases.title` its base. A glossary doc already there
+`specstone set glossary:glossary@<hash> --title`, `docs[0].bases.title` its base. A glossary doc already there
 takes the same retitle, empty or holding entries. Then take PROJECT's glossary entries in turn. An entry is one
 top-level item of the section with its nested items; its term is the text of its leading `**…**` span, trimmed,
 compared with case ignored. An item with no leading bold span has no term and always moves.
@@ -21,7 +21,7 @@ compared with case ignored. An item with no leading bold span has no term and al
   its finding. List it once under open questions.
 - **Moved:** write each other entry verbatim but for its links and joined lines, never shortened. An entry written over
   several lines has its own lines joined into one, words unchanged, so it meets the `terms` section's `max_item_lines`.
-  Pipe the `terms` section's whole body to `specstone set glossary:glossary#terms --base <hash>`, the base `get` prints
+  Pipe the `terms` section's whole body to `specstone set glossary:glossary#terms@<hash>`, the base `get` prints
   for it (the base of empty text for a section the doc lacks): first the entries it already held, verbatim and in
   place, then the moved ones in PROJECT's order. An empty glossary doc takes the same path. An entry over 300
   characters gets `item_over_limit` there and waits as the procedure's size row says. One off the `terms` template form

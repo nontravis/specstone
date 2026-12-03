@@ -44,22 +44,29 @@ const _rules = RelinkRules(
   ],
 );
 
-/// The targets of the tests, the architecture doc holding [slugs].
+/// Returns a doc text whose `##` headings give [slugs].
+String _lfOf(List<String> slugs) =>
+    '# Doc\n\n${[for (final slug in slugs) '## ${slug.replaceAll('-', ' ')}\n'].join('\n')}';
+
+/// The targets of the tests, the architecture doc holding [slugs], or [lf].
 RelinkTargets _targets({
   List<String> slugs = const ['data', 'technical-diagram'],
+  String? lf,
 }) => RelinkTargets({
   _architecturePath: RelinkDoc(
     typeId: 'architecture',
     name: 'login',
+    lf: lf ?? _lfOf(slugs),
     headingSlugs: slugs,
     sectionHeaders: const {
       'data': 'Data',
       'technical_diagram': 'Technical diagram',
     },
   ),
-  _apiPath: const RelinkDoc(
+  _apiPath: RelinkDoc(
     typeId: 'api',
     name: 'signup',
+    lf: '# Doc\n',
     headingSlugs: [],
     sectionHeaders: {},
   ),
@@ -70,11 +77,12 @@ String _relinked(
   String line, {
   String docPath = _apiPath,
   List<String> slugs = const ['data', 'technical-diagram'],
+  String? lf,
 }) => relinkLinks(
   '# Doc\n\n$line\n',
   docPath,
   rules: _rules,
-  targets: _targets(slugs: slugs),
+  targets: _targets(slugs: slugs, lf: lf),
 ).lf.substring('# Doc\n\n'.length).trimRight();
 
 void main() {
@@ -161,6 +169,29 @@ void main() {
       expect(
         at('[domain:login#flows]($self)', slugs: const ['data']),
         'architecture:login#technical_diagram',
+      );
+    });
+
+    test("a folded self link whose mapped heading repeats an earlier heading's takes its suffixed anchor", () {
+      expect(
+        _relinked(
+          '[domain:login#flows](ARCHITECTURE.md)',
+          docPath: _architecturePath,
+          slugs: const ['data', 'technical-diagram', 'technical-diagram-1'],
+          lf: '# Doc\n\n## Data\n\n### Technical diagram\n\n## Technical diagram\n',
+        ),
+        '[architecture:login#technical_diagram](#technical-diagram-1)',
+      );
+    });
+
+    test('a folded self link takes its mapped heading in a doc whose heading lines do not pair', () {
+      expect(
+        _relinked(
+          '[domain:login#flows](ARCHITECTURE.md)',
+          docPath: _architecturePath,
+          lf: '# Doc\n\nNotes\n-----\n\n## Data\n\n## Technical diagram\n',
+        ),
+        '[architecture:login#technical_diagram](#technical-diagram)',
       );
     });
 
@@ -259,6 +290,27 @@ void main() {
         );
       },
     );
+
+    test("a renamed section whose new slug repeats an earlier heading's takes its suffixed anchor", () {
+      expect(
+        _relinked(
+          '[x](../f01_login/ARCHITECTURE.md#component-diagram)',
+          slugs: const ['data', 'technical-diagram', 'technical-diagram-1'],
+          lf: '# Doc\n\n## Data\n\n### Technical diagram\n\n## Technical diagram\n',
+        ),
+        '[x](../f01_login/ARCHITECTURE.md#technical-diagram-1)',
+      );
+    });
+
+    test('a renamed section takes its anchor in a doc whose heading lines do not pair', () {
+      expect(
+        _relinked(
+          '[x](../f01_login/ARCHITECTURE.md#component-diagram)',
+          lf: '# Doc\n\nNotes\n-----\n\n## Data\n\n## Technical diagram\n',
+        ),
+        '[x](../f01_login/ARCHITECTURE.md#technical-diagram)',
+      );
+    });
   });
 
   group('relink_merged_docs bounds', () {
@@ -313,9 +365,10 @@ void main() {
 
     test('a dropped anchor the target holds as an html id stays', () {
       final targets = RelinkTargets({
-        _architecturePath: const RelinkDoc(
+        _architecturePath: RelinkDoc(
           typeId: 'architecture',
           name: 'login',
+          lf: '# Doc\n\n## Data\n',
           headingSlugs: ['data'],
           sectionHeaders: {'data': 'Data'},
           htmlIds: {'concerns'},
@@ -328,9 +381,10 @@ void main() {
 
     test('a drop or rename of another doc type leaves the anchor of a doc it does not name', () {
       final targets = RelinkTargets({
-        _apiPath: const RelinkDoc(
+        _apiPath: RelinkDoc(
           typeId: 'api',
           name: 'signup',
+          lf: '# Doc\n\n## Technical diagram\n',
           headingSlugs: ['technical-diagram'],
           sectionHeaders: {},
         ),
@@ -384,9 +438,10 @@ void main() {
         renames: [],
       );
       final targets = RelinkTargets({
-        'specs/ARCHITECTURE.md': const RelinkDoc(
+        'specs/ARCHITECTURE.md': RelinkDoc(
           typeId: 'project_architecture',
           name: 'project_architecture',
+          lf: '# Doc\n\n## Data\n',
           headingSlugs: ['data'],
           sectionHeaders: {'data': 'Data'},
         ),

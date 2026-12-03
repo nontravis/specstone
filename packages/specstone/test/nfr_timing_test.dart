@@ -209,6 +209,22 @@ void main() {
     );
   });
 
+  test('specstone get of a name no doc carries, ending with its close docs, '
+      'answers within 500 ms in the fastest of five calls', () {
+    const call = ['get', 'feature_1/stroy_1'];
+    timed(call, exitCodes: {64}); // warm-up: the index is current after it
+    final best = bestOf(
+      timingRuns,
+      () => timed(call, exitCodes: {64}),
+      label: 'get miss calls',
+      metric: timingMetric,
+      scale: scale,
+    );
+    expectWithinBound(best, const Duration(milliseconds: 500));
+    // ignore: avoid_print, the gate reports the measured miss time.
+    print('diagnostic: get miss call ${best.inMilliseconds} ms');
+  });
+
   test('specstone context --out, over a bundles folder of $_savedBundleCount '
       'small files, answers within 500 ms in the fastest of five calls', () {
     const call = [
@@ -291,7 +307,7 @@ void main() {
       workingDirectory: project.path,
       environment: home,
     );
-    expect(stale.stderr.toString(), contains('run specstone migrate'));
+    expect(stale.stderr.toString(), contains('run: specstone migrate'));
     expectWithinBound(
       bestOf(
         timingRuns,
@@ -315,7 +331,7 @@ void main() {
     expect(first.exitCode, 0, reason: '${first.stderr}');
     expect(first.stdout.toString(), contains('  · cited by '));
     expect(
-      '  · cited by feature_1/story_2/req_1 (fr) '.allMatches(
+      '  · cited by fr:feature_1/story_2/req_1#statement'.allMatches(
         first.stdout.toString(),
       ),
       hasLength(denseCiteCount),
@@ -581,11 +597,11 @@ void main() {
       first.stdout.toString(),
       allOf(
         contains(
-          '==> feature_1/story_1/req_1 (fr) · '
+          '==> fr:feature_1/story_1/req_1 · '
           'prds/features/f01_feature_1/us01_story_1/fr01_req_1.md#edge_cases '
           '· item E01 · cited <==\n- **E01** Baseline text.\n',
         ),
-        contains('- feature_1/story_1/req_1 (fr) · cited edge_cases [E01]'),
+        contains('- fr:feature_1/story_1/req_1 · cited edge_cases [E01]'),
       ),
     );
     expectWithinBound(
@@ -756,7 +772,7 @@ void main() {
     expect(suspects, hasLength(1));
     expect(
       suspects.single,
-      startsWith('.specstone/records/f01_feature_1/IMPLEMENTATION.md:'),
+      startsWith('implementation:feature_1: code_suspect: '),
     );
     expectWithinBound(
       bestOf(
@@ -790,8 +806,8 @@ void main() {
       run.stdout.toString(),
       matches(
         RegExp(
-          r'\.specstone/records/f01_feature_1/IMPLEMENTATION\.md:\d+: '
-          'implements_path_unresolved',
+          '^implementation:feature_1: implements_path_unresolved',
+          multiLine: true,
         ),
       ),
     );

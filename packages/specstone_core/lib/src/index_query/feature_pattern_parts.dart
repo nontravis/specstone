@@ -46,24 +46,28 @@ List<FeaturePatternPart> featurePatternParts(
 }
 
 /// Returns [part] as its text block: the naming line
-/// `==> <id> (feature pattern) · <name> <==`, then its body.
-String featurePatternBlock(FeaturePatternPart part) =>
-    '==> ${featurePatternListName(part.pattern.id)} · ${part.lister.name} <==\n'
+/// `==> <id> (feature pattern) · <address of its lister> <==`, then its body.
+String featurePatternBlock(DocIndex index, FeaturePatternPart part) =>
+    '==> ${featurePatternListName(part.pattern.id)} · '
+    '${featurePatternDocAddress(index, part.lister)} <==\n'
     '${part.pattern.renderBody(part.items).trimRight()}';
 
 /// Returns the list name of the part for pattern [id]: the id, then
 /// ` (feature pattern)`.
 String featurePatternListName(String id) => '$id (feature pattern)';
 
-/// Returns the typed address `<doc type>:<name>` of [lister], the doc that
-/// lists a feature pattern part.
-String featurePatternDocAddress(IndexedDoc lister) =>
-    '${lister.docTypeId}:${lister.name}';
+/// Returns the address of [lister] in [index], the doc that lists a feature
+/// pattern part: `<doc type>:<name>`, or its DocPath when that names two docs.
+String featurePatternDocAddress(DocIndex index, IndexedDoc lister) =>
+    index.addressOf(lister);
 
 /// Returns [part] as its `--json` entry.
-Map<String, Object> featurePatternJson(FeaturePatternPart part) => {
+Map<String, Object> featurePatternJson(
+  DocIndex index,
+  FeaturePatternPart part,
+) => {
   'id': part.pattern.id,
-  'doc': featurePatternDocAddress(part.lister),
+  'doc': featurePatternDocAddress(index, part.lister),
   'description': part.pattern.description,
   'items': [
     for (final item in part.items) {'id': item.id, 'text': item.text},

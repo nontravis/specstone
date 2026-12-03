@@ -112,6 +112,8 @@ bool isItemAddress(DocIndex index, String address) {
 /// A scenario target `S<N>` of a story rides the same plan; each edge case
 /// and scenario keeps its ID until [numberByPosition] numbers every landing
 /// of the call. [created] holds [destination] when the call creates it.
+/// [names] names [destination] in a fault and defaults to the session's
+/// index; a plan that creates docs passes the index that holds them.
 /// Throws [WriteFault] `item_not_found` or an [IndexFault] before any lock;
 /// one refused item refuses the call.
 List<ItemLanding> planItemLandings(
@@ -119,11 +121,13 @@ List<ItemLanding> planItemLandings(
   List<String> addresses, {
   required IndexedDoc destination,
   CreatedDoc? created,
+  DocIndex? names,
   String? codeTarget,
 }) => _landingsIn(
-  session,
+  session.index,
   _sourcesOf(session, addresses, codeTarget),
   destination,
+  (names ?? session.index).addressOf(destination),
   created,
 );
 
@@ -136,12 +140,12 @@ List<ItemTarget> _sourcesOf(
 ]);
 
 List<ItemLanding> _landingsIn(
-  WriteSession session,
+  DocIndex index,
   List<ItemTarget> sources,
   IndexedDoc destination,
+  String destinationName,
   CreatedDoc? created,
 ) {
-  final index = session.index;
   final located = [for (final source in sources) locateItem(index, source)];
   final moving = [
     for (final item in located)
@@ -149,16 +153,17 @@ List<ItemLanding> _landingsIn(
   ];
   if (moving.isEmpty) return const [];
   for (final item in moving) {
-    _requireSection(index, destination, item);
+    _requireSection(index, destination, destinationName, item);
   }
   _requireChains(
     index,
     destination,
+    destinationName,
     moving,
     created?.chain ?? overrideChainOf(index, destination),
   );
   requireRulesTravel(index, moving);
-  return _landings(index, destination, moving, created);
+  return _landings(index, destination, destinationName, moving, created);
 }
 
 ItemTarget _targetOf(WriteSession session, String address, String? codeTarget) {
@@ -236,18 +241,23 @@ LocatedItem locateItem(DocIndex index, ItemTarget target) {
     );
     if (holds) return LocatedItem(target, at, section.key, prefix);
   }
-  throw itemNotFoundOf(target);
+  throw itemNotFoundOf(index, target);
 }
 
 /// Returns the fault for a source doc that holds no item [target] names.
-WriteFault itemNotFoundOf(ItemTarget target) => WriteFault(
+WriteFault itemNotFoundOf(DocIndex index, ItemTarget target) => WriteFault(
   WriteFaultCode.itemNotFound,
-  '${target.doc.docPath} holds no ${target.id}',
+  '${index.addressOf(target.doc)} holds no ${target.id}',
 );
 
 /// Throws [IndexFault] `argument_invalid` when [destination]'s doc type gives
 /// [item] no section, a scenario taking a story alone.
-void _requireSection(DocIndex index, IndexedDoc destination, LocatedItem item) {
+void _requireSection(
+  DocIndex index,
+  IndexedDoc destination,
+  String destinationName,
+  LocatedItem item,
+) {
   final type = index.typeOf(destination);
   final holds =
       type != null &&
@@ -258,7 +268,8 @@ void _requireSection(DocIndex index, IndexedDoc destination, LocatedItem item) {
   if (holds) return;
   throw IndexFault(
     IndexFaultCode.argumentInvalid,
-    '${destination.docPath} has no ${item.key} section for ${item.prefix} '
+    '$destinationName has no ${item.key} section for '
+    '${item.prefix} '
     'items',
   );
 }
@@ -280,6 +291,15 @@ final class OverrideCite {
   String get entryLabel => '${upstream.docTypeId}:${upstream.name}#$itemId';
 }
 
+/// Returns the `<doc address>#<item ID>` that [item], an [ItemTarget] or an
+/// [OverrideCite], names.
+String _itemAddressOf(DocIndex index, Object item) => switch (item) {
+  ItemTarget(:final doc, :final id) => '${index.addressOf(doc)}#$id',
+  OverrideCite(:final upstream, :final itemId) =>
+    '${index.addressOf(upstream)}#$itemId',
+  _ => throw ArgumentError.value(item, 'item', 'names no item'),
+};
+
 /// Refuses a move that leaves an `Overrides:` line outside its chain.
 ///
 /// Throws [IndexFault] `argument_invalid`: first for a line that links a moved
@@ -288,6 +308,7 @@ final class OverrideCite {
 void _requireChains(
   DocIndex index,
   IndexedDoc destination,
+  String destinationName,
   List<LocatedItem> moving,
   Set<String> destinationChain,
 ) {
@@ -308,8 +329,8 @@ void _requireChains(
       }
       throw IndexFault(
         IndexFaultCode.argumentInvalid,
-        '${doc.docPath} overrides ${cite.address}; '
-        '${destination.docPath} sits outside its chain',
+        '${index.addressOf(doc)} overrides ${_itemAddressOf(index, cite)}; '
+        '$destinationName sits outside its chain',
       );
     }
   }
@@ -321,9 +342,9 @@ void _requireChains(
     if (destinationChain.contains(holder)) continue;
     throw IndexFault(
       IndexFaultCode.argumentInvalid,
-      '${_keyOf(line.item.target.doc.docPath, line.item.target.id)} '
-      'overrides ${cite.address}, outside the chain of '
-      '${destination.docPath}',
+      '${_itemAddressOf(index, line.item.target)} '
+      'overrides ${_itemAddressOf(index, cite)}, outside the chain of '
+      '$destinationName',
     );
   }
 }
@@ -413,6 +434,7 @@ OverrideCite? _citeAt(
 List<ItemLanding> _landings(
   DocIndex index,
   IndexedDoc destination,
+  String destinationName,
   List<LocatedItem> moving,
   CreatedDoc? created,
 ) {
@@ -426,7 +448,7 @@ List<ItemLanding> _landings(
       item.key,
       () => _idsIn(content, type, item.key, item.prefix),
     );
-    _takeNested(index, item, destination, held, retired);
+    _takeNested(index, item, destinationName, held, retired);
     landings.add(
       ItemLanding(
         from: item.target,
@@ -441,14 +463,14 @@ List<ItemLanding> _landings(
 }
 
 /// Adds to [taken] the ID of each item nested in [item], which lands with it
-/// in [destination].
+/// in the doc [destinationName] names.
 ///
 /// Throws [IndexFault] `argument_invalid` for a nested ID that [taken] holds
 /// or [retired] lists.
 void _takeNested(
   DocIndex index,
   LocatedItem item,
-  IndexedDoc destination,
+  String destinationName,
   List<IdRead> taken,
   Set<String> retired,
 ) {
@@ -459,8 +481,8 @@ void _takeNested(
     if (isHeld) {
       throw IndexFault(
         IndexFaultCode.argumentInvalid,
-        '${destination.docPath} already holds or retired $id, nested in '
-        '${_keyOf(item.target.doc.docPath, item.target.id)}',
+        '$destinationName already holds or retired $id, '
+        'nested in ${_itemAddressOf(index, item.target)}',
       );
     }
     if (readItemId(id, item.prefix) case final read?) taken.add(read);

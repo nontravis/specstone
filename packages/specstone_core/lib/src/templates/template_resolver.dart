@@ -298,10 +298,10 @@ final class TemplateResolver {
     if (compare < 0) {
       throw TemplateFault(
         FaultCode.packPinOlder,
-        'Pack $name is pinned at $pin, and this Specstone carries $carried. '
-        'Run: specstone migrate --dry-run',
+        'Pack $name is pinned at $pin, and this Specstone carries $carried',
         file: projectConfigPath,
         key: 'packs.$name',
+        run: const ['specstone migrate --dry-run'],
       );
     }
     if (compare > 0) throw pinNewerFault(name, pin, carried);
@@ -474,6 +474,7 @@ final class TemplateResolver {
     _checkGeneratorKinds(loadOrder);
     _checkRecordTargets(packs);
     _checkBulletLineTargets(packs, layerLists);
+    _checkJourneyStepRefTargets(packs, layerLists);
     _checkMarkRetrimTargets(packs, layerLists);
     _checkRegenerateKinds(packs);
     _checkDropSectionTargets(packs, layerLists);
@@ -572,6 +573,17 @@ final class TemplateResolver {
   ) {
     for (final ParsedPack(:pack) in packs) {
       pack.manifest.checkBulletLineTargets(layerLists);
+    }
+  }
+
+  /// Throws `unknown_value` for the first `journey_step_refs` doc type no layer
+  /// of [layerLists] defines.
+  void _checkJourneyStepRefTargets(
+    List<ParsedPack> packs,
+    Map<String, DocTypeLayers> layerLists,
+  ) {
+    for (final ParsedPack(:pack) in packs) {
+      pack.manifest.checkJourneyStepRefTargets(layerLists);
     }
   }
 

@@ -11,6 +11,7 @@ CitedBy citedBy(
   docPath: docPath,
   name: name,
   docType: docType,
+  address: '$docType:$name',
   byItem: byItem,
   bySection: bySection,
 );
@@ -41,6 +42,19 @@ void main() {
       expect(
         citedBy('a', 'fr', 'E01', 'statement'),
         isNot(citedBy('a', 'fr', 'E01', 'statement', docPath: 'b.md')),
+      );
+      expect(
+        citedBy('a', 'fr', 'E01', 'statement'),
+        isNot(
+          const CitedBy(
+            docPath: 'a.md',
+            name: 'a',
+            docType: 'fr',
+            address: 'a.md',
+            byItem: 'E01',
+            bySection: 'statement',
+          ),
+        ),
       );
       expect(
         citedBy('a', 'fr', 'E01', 'statement').hashCode,

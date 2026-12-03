@@ -593,7 +593,7 @@ TextEdit _docEdit(
         ),
   ]..sort((a, b) => b.at.compareTo(a.at));
   return (lfText) {
-    requireUnchanged(doc, expected, lfText);
+    requireUnchanged(index.addressOf(doc), expected, lfText);
     final read = (body ?? lfText).split('\n');
     final lines = _withSlotMarks(read, slots);
     for (final change in changes) {
@@ -611,17 +611,17 @@ TextEdit _docEdit(
     }
     text = _withoutEntries(doc.docPath, text, drops);
     text = _withEntries(doc.docPath, text, adds, type);
-    text = _withRetired(doc.docPath, text, leaving);
+    text = _withRetired(index.addressOf(doc), text, leaving);
     return leaving.isEmpty && landing.isEmpty ? text : markDraft(text, type);
   };
 }
 
-/// Returns [lfText], the text of the doc at [docPath], with the ID of each
-/// item of [leaving] that is no edge case or scenario, and of each item
+/// Returns [lfText], the text of the doc [docAddress] names, with the ID of
+/// each item of [leaving] that is no edge case or scenario, and of each item
 /// nested in it, added to its `retired_ids`.
 ///
 /// Throws as [RetiredIds.writeInto] does.
-String _withRetired(String docPath, String lfText, List<_Cut> leaving) {
+String _withRetired(String docAddress, String lfText, List<_Cut> leaving) {
   final retired = [
     for (final cut in leaving) ...[
       if (!cut.landing.isPositional) cut.landing.from.id,
@@ -631,7 +631,7 @@ String _withRetired(String docPath, String lfText, List<_Cut> leaving) {
   if (retired.isEmpty) return lfText;
   return RetiredIds.readFrom(lfText)
       .grownBy(retired)
-      .writeInto(lfText, docPath: docPath);
+      .writeInto(lfText, docAddress: docAddress);
 }
 
 // MARK: - Position numbers
@@ -792,12 +792,12 @@ MergedDocType _typeOf(DocIndex index, IndexedDoc doc) =>
     index.typeOf(doc) ?? (throw StateError('${doc.docPath} has no doc type'));
 
 /// Throws [RenderFault] `output_not_writable` when [lfText] is not the
-/// [expected] text [doc] held when the move was planned.
-void requireUnchanged(IndexedDoc doc, String expected, String lfText) {
+/// [expected] text the doc [docAddress] names held when the move was planned.
+void requireUnchanged(String docAddress, String expected, String lfText) {
   if (lfText == expected) return;
   throw RenderFault(
     RenderFaultCode.outputNotWritable,
-    'cannot write ${doc.docPath}: changed since the move was planned',
+    'cannot write $docAddress: changed since the move was planned',
   );
 }
 

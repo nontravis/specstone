@@ -432,8 +432,8 @@ void main() {
           'shop/cart/add_item',
           summary: false,
         );
-        expect(answer.text, isNot(contains('==> reviewer (agent) · ')));
-        expect(answer.refs!.text, contains('==> reviewer (agent) · '));
+        expect(answer.text, isNot(contains('==> agent:reviewer · ')));
+        expect(answer.refs!.text, contains('==> agent:reviewer · '));
       },
     );
 

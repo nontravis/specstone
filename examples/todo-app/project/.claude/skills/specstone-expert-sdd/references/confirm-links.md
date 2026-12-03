@@ -3,23 +3,23 @@
 Rule 4 and rule 7 of `specstone-expert-sdd`. Save each `check` here to its own file, searched, never read whole:
 `<role>` your caller's role, `<folder>` and `XXXXXX` the project gate's.
 
+A `run:` line under a finding that ends `(waits for the Owner)` is the Owner's to run: show it, never run it
+(`specstone approve`, the matrix `specstone migrate`, `specstone trust`).
+
 ## Traced links (rule 4)
 
 - Writing a doc whose type carries the `confirmed` field, which `specstone guide <type> --json` shows: run
   `specstone check <target> --out "<folder>/reports/check.<role>.<XXXXXX>.txt"` to save each traced link's upstream
-  block and fingerprint.
-- Read the block, then write the `confirmed` entries with `specstone set <target> --field confirmed --base <hash>`.
-- Take `<hash>` from `docs[0].bases.fields.confirmed` of `specstone get <target> --json`, never from a `check`
-  fingerprint.
-- A `suspect` link: re-read its upstream block and confirm again the same way.
+  block, fingerprint, and `run:` line.
+- Read the block, then run the `run:` line under the link's finding; it records the fingerprint in `confirmed`.
+- A `suspect` link: re-read its upstream block and run its `run:` line again.
 - Say in the approval request what changed upstream; under `auto`, the approved list names it.
 
 ## Override lines (rule 4)
 
 - Record one `overrides` entry per item each `Overrides:` line overrides: `<doc type>:<name>#<ID> <fingerprint>`.
-- Run the same `check --out` for each fingerprint, then write
-  `specstone set <target> --field overrides --base <hash>`, `<hash>` from `docs[0].bases.fields.overrides` of
-  `specstone get <target> --json`.
+- Run the same `check --out`, read each rule, then run the `run:` line under the line's finding; it records the
+  fingerprint in `overrides`.
 - Until the entry matches, `check` reports the line `unconfirmed`; in a draft it stays `unconfirmed` and waits for the
   Owner's approval.
 

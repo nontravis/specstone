@@ -1,4 +1,5 @@
 import 'package:specstone_core/src/doc_model/code_spans.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/doc_model/task_ref.dart';
 import 'package:specstone_core/src/document_writing/write_fault.dart';
 import 'package:specstone_core/src/fault.dart';
@@ -217,6 +218,8 @@ final class SyncRefusal {
     required this.code,
     required this.exitStatus,
     required this.message,
+    this.checkDoc,
+    this.misses = const [],
   });
 
   /// Returns the `argument_invalid` refusal of line [line].
@@ -239,10 +242,18 @@ final class SyncRefusal {
 
   /// Plain human text with no location prefix.
   final String message;
+
+  /// The doc of a stale line, as the line wrote it; null for any other
+  /// refusal.
+  final String? checkDoc;
+
+  /// The names the line named that no doc carries; empty for any other
+  /// refusal.
+  final List<NameMiss> misses;
 }
 
 /// The one fault a refused `set --sync` raises, holding every refused line.
-final class SyncFault implements SpecstoneFault {
+final class SyncFault implements SpecstoneFault, RunsCommands {
   /// Returns the fault of the file at [path] whose [refusals], at least one,
   /// were refused.
   new(this.path, this.refusals)
@@ -256,6 +267,19 @@ final class SyncFault implements SpecstoneFault {
 
   /// The refused lines in file order.
   final List<SyncRefusal> refusals;
+
+  /// One `check` of each doc a stale line judged, to read what changed, then
+  /// the `get` command of each close doc of a name no doc carries.
+  @override
+  List<String> get run => {
+    for (final doc in {for (final refusal in refusals) ?refusal.checkDoc})
+      specstoneCommand(['check', doc]),
+    for (final refusal in refusals)
+      for (final miss in refusal.misses) ...miss.getCommands,
+  }.toList();
+
+  @override
+  bool get rerun => false;
 
   /// 64 when any refusal exits 64, else 75.
   @override

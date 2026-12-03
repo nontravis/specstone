@@ -62,10 +62,11 @@ Once every step 4 `specstone guide` run exits 0 and shows every drafted doc-type
 `specstone check --out "<folder>/reports/check.done.<XXXXXX>.txt"`: `<folder>` is the path step 1 kept, `XXXXXX`
 six `a-z0-9` characters, picked again while that file exists.
 
-- **0 or 1:** search the file by path, never reading it whole, and route:
+- **0 or 1:** search the file, never reading it whole, and route by each finding's doc folder (a
+  text line names a typed doc as `<type>:<name>`, its type telling the folder, or its DocPath when a same-named twin exists):
   - **Findings outside the folders below:** show the Owner those findings and the check file's path, and stop,
     before following any skill below.
-  - **Findings under `prds/` or `measurements/`:** follow the `specstone-bootstrap-prd` skill.
-  - **Findings under `specs/`:** follow the `specstone-bootstrap-spec` skill.
+  - **Findings on docs under `prds/` or `measurements/`:** follow the `specstone-bootstrap-prd` skill.
+  - **Findings on docs under `specs/`:** follow the `specstone-bootstrap-spec` skill.
   - **None:** report the change done.
 - **Any other exit:** report the CLI's error and stop.

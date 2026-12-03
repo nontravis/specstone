@@ -1,9 +1,14 @@
+// The test titles and expected texts are plan literals kept as written.
+// ignore_for_file: lines_longer_than_80_chars
+
 import 'package:specstone_core/src/consistency_check/check_report.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/rendering/render_fault.dart';
 import 'package:specstone_core/src/templates/template_fault.dart';
 import 'package:test/test.dart';
+
+import '../../helpers/check_fixture.dart';
 
 void main() {
   test('consistency_check: snake_case kinds, no error code', () {
@@ -325,6 +330,34 @@ void main() {
     ]);
   });
 
+  test('a finding prints each run command as an indented run: line, and '
+      '--json holds them under run', () {
+    final finding = Finding(
+      kind: FindingKind.suspect,
+      path: 'prds/a.md',
+      line: 3,
+      message: 'read it',
+      keys: {'text': 'block', 'fingerprint': '9a1c03be55d2'},
+      run: ['specstone set fr:a --stamp S2=9a1c03be55d2'],
+    );
+    expect(finding.textLines, [
+      'prds/a.md:3: suspect: read it',
+      '    block',
+      '    fingerprint 9a1c03be55d2',
+      '    run: specstone set fr:a --stamp S2=9a1c03be55d2',
+    ]);
+    expect(finding.toJson()['run'], [
+      'specstone set fr:a --stamp S2=9a1c03be55d2',
+    ]);
+    final bare = Finding(
+      kind: FindingKind.suspect,
+      path: 'prds/a.md',
+      line: 3,
+      message: 'read it',
+    );
+    expect(bare.toJson().containsKey('run'), isFalse);
+  });
+
   test('a '
       'reference_malformed finding keeps its own text key off the printed '
       'lines', () {
@@ -506,5 +539,77 @@ void main() {
     final report = CheckReport(findings: [finding], warnings: const ['w']);
     expect(report.text, 'prds/d01_context.md:1: untyped_doc: m\n1 finding\n');
     expect(report.json['warnings'], ['w']);
+  });
+
+  test("a doc finding's line opens with <type>:<name>#<section key>, and a field finding with <type>:<name> alone", () async {
+    final report = await checkOf(
+      await writeCheckProject(
+        extra: {
+          ...doc(
+            loginFeature,
+            'Users forget passwords.',
+            'Users forget passwords; see [reset](us02_reset_password/USER_STORY.md).',
+          ),
+          ...doc(
+            loginStory,
+            'goals:\n  - PG-01\n',
+            'goals:\n  - PG-01\npersona:\n  - buyer\n',
+          ),
+        },
+      ),
+    );
+
+    final lines = {for (final f in report.findings) f.kind: f.textLine};
+
+    expect(
+      lines[FindingKind.linkUnresolved],
+      'feature:login#problem: link_unresolved: link target us02_reset_password/USER_STORY.md is no doc',
+    );
+    expect(
+      lines[FindingKind.docRefUnresolved],
+      'user_story:login/email_login: doc_ref_unresolved: persona value buyer names no doc',
+    );
+    final json = report.findings
+        .singleWhere((f) => f.kind == FindingKind.linkUnresolved)
+        .toJson();
+    expect(json['path'], loginFeature);
+    expect(json['line'], 14);
+  });
+
+  test(
+    'a record finding opens with implementation:<name>#<section key>',
+    () async {
+      final report = await checkOf(
+        await writeCheckProject(
+          extra: {
+            loginRecord:
+                "---\nstatuses:\n  - 'email_login:implemented'\n---\n\n"
+                '# Login implementation\n\nSee [gone](gone.md).\n',
+          },
+          unstamped: {loginRecord},
+        ),
+      );
+
+      expect(
+        report.findings
+            .singleWhere((f) => f.kind == FindingKind.linkUnresolved)
+            .textLine,
+        'implementation:login#_lead: link_unresolved: '
+        'link target gone.md is no doc',
+      );
+    },
+  );
+
+  test('a finding on an agent file keeps its path and line', () async {
+    final report = await checkOf(
+      await writeCheckProject(extra: {'.specstone/AGENT.md': 'hand edit\n'}),
+    );
+
+    expect(
+      report.findings
+          .singleWhere((f) => f.kind == FindingKind.agentBlockStale)
+          .textLine,
+      startsWith('.specstone/AGENT.md:1: agent_block_stale: '),
+    );
   });
 }

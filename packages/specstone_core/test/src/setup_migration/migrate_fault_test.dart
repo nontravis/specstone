@@ -176,4 +176,34 @@ void main() {
       });
     });
   });
+
+  group('the commands a fault asks the reader to run', () {
+    test('toText and toJson never hold a command', () {
+      final fault = MigrateFault(
+        MigrateFaultCode.gitFailed,
+        'git commit failed: x',
+        run: ['specstone migrate'],
+      );
+
+      expect(fault.toText(), 'git commit failed: x');
+      expect(fault.toJson(), {
+        'error': {'code': 'git_failed', 'message': 'git commit failed: x'},
+      });
+    });
+
+    test('copyWith keeps run and rerun while it replaces the rest', () {
+      final fault = MigrateFault(
+        MigrateFaultCode.gitWorkTreeRequired,
+        'a',
+        run: ['specstone migrate'],
+        rerun: true,
+      );
+
+      final copy = fault.copyWith(message: 'a; git cannot start: x');
+
+      expect(copy.message, 'a; git cannot start: x');
+      expect(copy.run, ['specstone migrate']);
+      expect(copy.rerun, isTrue);
+    });
+  });
 }

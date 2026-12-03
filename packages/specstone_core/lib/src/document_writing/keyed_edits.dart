@@ -116,7 +116,7 @@ TextEdit _writeEdit(
   AnchorMoves moves, {
   required MergedDocType? draftType,
 }) => (lfText) {
-  requireUnchanged(read.doc, read.text, lfText);
+  requireUnchanged(read.address, read.text, lfText);
   final followed = withFollowedAnchors(written, read.docPath, moves) ?? written;
   final text = draftType == null ? followed : markDraft(followed, draftType);
   return text == lfText ? null : text;
@@ -144,12 +144,13 @@ Iterable<IndexedDoc> _linkersOf(
 
 /// One doc as planned: its text, lines, units, and heading anchors.
 final class _Read {
-  new(this.doc, this.text, this.units, this.anchors);
+  new(this.doc, this.address, this.text, this.units, this.anchors);
 
   factory of(WriteSession session, KeyedDoc keyed) {
     final content = _contentOf(session, keyed.doc, keyed.text);
     return _Read(
       keyed.doc,
+      session.index.addressOf(keyed.doc),
       keyed.text,
       keyedUnitsOf(content, _typeOf(session.index, keyed.doc)),
       headingAnchorsByLine(content),
@@ -157,6 +158,9 @@ final class _Read {
   }
 
   final IndexedDoc doc;
+
+  /// The address of [doc], as a message names it.
+  final String address;
   final String text;
   final List<KeyedUnit> units;
 
@@ -167,15 +171,15 @@ final class _Read {
 
   late final List<String> lines = text.split('\n');
 
-  /// Returns the units [address] names.
+  /// Returns the units [unitAddress] names.
   ///
   /// Throws `WriteFault` `item_not_found` when it holds none.
-  List<KeyedUnit> unitsOf(String address) {
+  List<KeyedUnit> unitsOf(String unitAddress) {
     final named = [
       for (final unit in units)
-        if (unit.address == address) unit,
+        if (unit.address == unitAddress) unit,
     ];
-    if (named.isEmpty) throw keyedNotFoundOf(docPath, address);
+    if (named.isEmpty) throw keyedNotFoundOf(address, unitAddress);
     return named;
   }
 }
@@ -354,7 +358,8 @@ final class _Writer {
           _entriesLabelled(read.docPath, result, landedKey).isNotEmpty) {
         throw IndexFault(
           IndexFaultCode.argumentInvalid,
-          '${to.docPath} already holds a $_confirmedKey entry for $landedKey',
+          '${read.address} already holds a $_confirmedKey entry for '
+          '$landedKey',
         );
       }
       result = _withEntries(read.docPath, result, [

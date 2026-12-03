@@ -758,8 +758,8 @@ void main() {
                   allOf(
                     startsWith('cannot write $personaPath: the docs folder '),
                     endsWith(
-                      'lies outside the project; run specstone trust at a '
-                      'terminal to allow it',
+                      'lies outside the project; the Owner allows it at a '
+                      'terminal',
                     ),
                   ),
                 ),

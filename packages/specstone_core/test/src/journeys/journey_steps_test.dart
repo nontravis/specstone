@@ -44,7 +44,7 @@ void main() {
         '### 4. Fourth',
         '### 5. Fifth',
         '### 3x. Branch',
-        'step: a/b S1',
+        'step: a/b#S1',
         'after: 2',
       ]);
 
@@ -62,7 +62,7 @@ void main() {
         '### 2. Two',
         '### 3. Three',
         '### 3x. Branch',
-        'step: a/b S1',
+        'step: a/b#S1',
         'after: 2',
         '### 4. Four',
         '### 5. Five',
@@ -77,7 +77,7 @@ void main() {
       final withAfter = _read([
         '### 1. A',
         '### 2. B',
-        'step: a/b S1',
+        'step: a/b#S1',
         'after: 1',
       ]);
       final without = _read(['### 1. A', '### 2. B']);
@@ -89,7 +89,7 @@ void main() {
 
     test('an after: naming no step, or a step below, is '
         'unresolved and its step is on no path', () {
-      final none = _read(['### 1. A', '### 2. B', 'step: a/b S1', 'after: 7']);
+      final none = _read(['### 1. A', '### 2. B', 'step: a/b#S1', 'after: 7']);
       expect(none.unresolvedAfterIndexes, [1]);
       expect(none.offPathIndexes, [1]);
       expect(_stepIndexes(none), [
@@ -100,7 +100,7 @@ void main() {
       final below = _read([
         '### 1. A',
         '### 3x. Branch',
-        'step: a/b S1',
+        'step: a/b#S1',
         'after: 4',
         '### 4. D',
       ]);
@@ -118,7 +118,7 @@ void main() {
         '### 3. First three',
         '### 3. Second three',
         '### 4. Four',
-        'step: a/b S1',
+        'step: a/b#S1',
         'after: 3',
       ]);
 
@@ -129,7 +129,7 @@ void main() {
 
     test('an after: on the first step names no step above '
         'it', () {
-      final steps = _read(['### 1. A', 'step: a/b S1', 'after: 1', '### 2. B']);
+      final steps = _read(['### 1. A', 'step: a/b#S1', 'after: 1', '### 2. B']);
 
       expect(steps.unresolvedAfterIndexes, [0]);
       expect(_stepIndexes(steps), [
@@ -151,7 +151,7 @@ void main() {
     });
 
     test('text above the first heading is no step', () {
-      final steps = _read(['step: a/b S1', 'after: 1', '### 1. A']);
+      final steps = _read(['step: a/b#S1', 'after: 1', '### 1. A']);
 
       expect(_numbers(steps), ['1']);
       expect(steps.steps.single.stepValue, isNull);
@@ -167,7 +167,7 @@ void main() {
         '### 3. C',
         '### 2x. Branch',
         'after: 1',
-        'step: a/b S1',
+        'step: a/b#S1',
       ]);
 
       expect(steps.followedIndex(3), 0);
@@ -178,7 +178,7 @@ void main() {
       ]);
     });
 
-    test('then: 3 on 2x gives the path 5 via 2x', () {
+    test('then: 3 on 2x gives the path 5-via-2x', () {
       final steps = _read([..._main, '### 2x. Branch', 'after: 1', 'then: 3']);
 
       expect(steps.steps[5].thenValue, '3');
@@ -406,11 +406,11 @@ void main() {
   });
 
   group('step lines', () {
-    test('step: setup_migration/set_up_new_project S1 reads '
+    test('step: setup_migration/set_up_new_project#S1 reads '
         'as that story and Scenario 1', () {
       final step = _read([
         '### 1. Set up',
-        'step: setup_migration/set_up_new_project S1',
+        'step: setup_migration/set_up_new_project#S1',
       ]).steps.single;
 
       expect(step.target!.identity, 'setup_migration/set_up_new_project');
@@ -423,19 +423,20 @@ void main() {
       expect(step.stepIndex, 1);
     });
 
-    test('a value that does not read as <story identity> '
-        'S<N> gives no target', () {
+    test('a value that does not read as <story identity>#S<N> gives no '
+        'target', () {
       expect(readStepTarget('login'), isNull);
       expect(readStepTarget('login/email_login'), isNull);
-      expect(readStepTarget('login S'), isNull);
+      expect(readStepTarget('login#S'), isNull);
       expect(readStepTarget('login/email  S1'), isNull);
-      expect(readStepTarget('login S99999999999999999999'), isNull);
-      expect(readStepTarget('setup_migration/set_up_new_project S1a'), isNull);
-      expect(readStepTarget('login/email S2')!.label, 'login/email#S2');
+      expect(readStepTarget('login/email S2'), isNull);
+      expect(readStepTarget('login#S99999999999999999999'), isNull);
+      expect(readStepTarget('setup_migration/set_up_new_project#S1a'), isNull);
+      expect(readStepTarget('login/email#S2')!.label, 'login/email#S2');
     });
 
     test('a step number keeps its letters', () {
-      final steps = _read(['### 3x. Branch', 'step: a/b S1']).steps;
+      final steps = _read(['### 3x. Branch', 'step: a/b#S1']).steps;
 
       expect(steps.single.number, '3x');
       expect(steps.single.target!.label, 'a/b#S1');
@@ -446,11 +447,11 @@ void main() {
         '### 1. A',
         'Some prose about the step.',
         '- a bullet',
-        'step: a/b S1',
+        'step: a/b#S1',
         'more prose with step: inside',
         'after: 1',
         '### 2. B',
-        'step: a/b S2',
+        'step: a/b#S2',
         'after: 1',
       ]);
 
@@ -474,47 +475,46 @@ void main() {
     });
 
     test('anchorIndex is the lowest key line, else heading', () {
-      final steps = _read(['### 1. A', 'step: a/b S1', 'after: 1']).steps;
+      final steps = _read(['### 1. A', 'step: a/b#S1', 'after: 1']).steps;
       expect(steps.single.anchorIndex, 1 + 1);
 
-      final afterAbove = _read(['### 1. A', 'after: 1', 'step: a/b S1']);
+      final afterAbove = _read(['### 1. A', 'after: 1', 'step: a/b#S1']);
       expect(afterAbove.steps.single.anchorIndex, 1 + 1);
 
-      final stepOnly = _read(['### 1. A', 'step: a/b S1']).steps.single;
+      final stepOnly = _read(['### 1. A', 'step: a/b#S1']).steps.single;
       expect(stepOnly.anchorIndex, 1);
 
-      final thenLast = _read(['### 1. A', 'step: a/b S1', 'then: 2']);
+      final thenLast = _read(['### 1. A', 'step: a/b#S1', 'then: 2']);
       expect(thenLast.steps.single.anchorIndex, 1 + 1);
 
       final bare = _read(['### 1. A']).steps.single;
       expect(bare.anchorIndex, 0);
     });
 
-    test('two spaces before S1 do not read, a trailing space '
-        'does', () {
-      final two = _read(['### 1. A', 'step: a/b  S1']).steps.single;
-      expect(two.target, isNull);
-      expect(two.stepValue, 'a/b  S1');
+    test('a spaced value does not read, a trailing space does', () {
+      final spaced = _read(['### 1. A', 'step: a/b S1']).steps.single;
+      expect(spaced.target, isNull);
+      expect(spaced.stepValue, 'a/b S1');
 
-      final trailing = _read(['### 1. A', 'step: a/b S1 ']).steps.single;
-      expect(trailing.stepValue, 'a/b S1');
+      final trailing = _read(['### 1. A', 'step: a/b#S1 ']).steps.single;
+      expect(trailing.stepValue, 'a/b#S1');
       expect(trailing.target!.label, 'a/b#S1');
     });
 
     test('a step: link names the scenario its text names', () {
       final step = _read([
         '### 1. A',
-        'step: [a/b S2](../other/c.md#scenario-9)',
+        'step: [a/b#S2](../other/c.md#scenario-9)',
       ]).steps.single;
 
-      expect(step.stepWritten, '[a/b S2](../other/c.md#scenario-9)');
-      expect(step.stepValue, 'a/b S2');
+      expect(step.stepWritten, '[a/b#S2](../other/c.md#scenario-9)');
+      expect(step.stepValue, 'a/b#S2');
       expect(step.stepDestination, '../other/c.md#scenario-9');
       expect(step.target!.label, 'a/b#S2');
     });
 
     test('the first after: line counts in any order', () {
-      final steps = _read(['### 1. A', 'after: 9', 'step: a/b S1', 'after: 1'])
+      final steps = _read(['### 1. A', 'after: 9', 'step: a/b#S1', 'after: 1'])
           .steps;
 
       expect(steps.single.afterIndex, 1);
@@ -530,7 +530,7 @@ void main() {
     });
 
     test('a step: line in a code fence is not read', () {
-      final steps = _read(['### 1. A', '```', 'step: a/b S1', '```']);
+      final steps = _read(['### 1. A', '```', 'step: a/b#S1', '```']);
 
       expect(steps.steps.single.stepValue, isNull);
     });
@@ -538,10 +538,10 @@ void main() {
     test('the lines of a scenario_copy block are skipped', () {
       final lines = [
         '### 1. A',
-        'step: a/b S1',
+        'step: a/b#S1',
         '<!-- specstone:generated scenario_copy (do not edit) -->',
         '### 9. Inside',
-        'step: x/y S2',
+        'step: x/y#S2',
         'after: 1',
         '<!-- specstone:generated end -->',
         '### 2. B',
@@ -549,7 +549,7 @@ void main() {
 
       final skipped = _read(lines, blockKinds: {scenarioCopyKind});
       expect(_numbers(skipped), ['1', '2']);
-      expect(skipped.steps.first.stepValue, 'a/b S1');
+      expect(skipped.steps.first.stepValue, 'a/b#S1');
       expect(skipped.steps.first.afterValue, isNull);
 
       final read = _read(lines);
@@ -561,10 +561,10 @@ void main() {
       final lines = [
         '---',
         '### 1. A',
-        'step: a/b S1',
+        'step: a/b#S1',
         '<!-- specstone:generated scenario_copy (do not edit) -->',
         '### 9. Inside',
-        'step: x/y S2',
+        'step: x/y#S2',
         'after: 1',
         '<!-- specstone:generated end -->',
         '---',

@@ -309,7 +309,7 @@ List<List<int>> _currentBytes(WriteSession session, List<IndexedDoc> drafts) {
     final read = session.readDocBytes(doc.docPath);
     read == null ? gone.add(doc) : bytes.add(read);
   }
-  if (gone.isNotEmpty) throw changedSinceHashed(gone);
+  if (gone.isNotEmpty) throw changedSinceHashed(session.index, gone);
   return bytes;
 }
 

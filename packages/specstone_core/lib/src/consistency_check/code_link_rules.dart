@@ -11,6 +11,7 @@ import 'package:specstone_core/src/consistency_check/models/doc_lines.dart';
 import 'package:specstone_core/src/consistency_check/models/file_fingerprint.dart';
 import 'package:specstone_core/src/consistency_check/models/yaml_entry.dart';
 import 'package:specstone_core/src/consistency_check/record_doc.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/index_query/code_root_files.dart'
     show isEmptyCodeEntry, normalCodeEntry;
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
@@ -131,36 +132,52 @@ Iterable<Finding> checkCodeLinks(
   for (final link in links) {
     final current = _currentOf(context, link);
     if (current == null) continue;
+    final codePath = _projectPathOf(context, link);
+    final entry = CodeLinkEntry(link.value).pointer;
     final finding = switch (_stateOf(link.recorded, current)) {
       _Unconfirmed() => context.finding(
         doc,
         FindingKind.codeUnconfirmed,
         line: link.line,
-        message: '${link.path} records no fingerprint',
-        keys: {
-          'entry': link.pointer,
-          'codePath': link.path,
-          'fingerprint': current,
-        },
+        message: '$codePath records no fingerprint',
+        keys: {'entry': entry, 'codePath': codePath, 'fingerprint': current},
+        run: [_stampOf(context, doc, entry, current)],
       ),
       _Suspect(:final recorded) => context.finding(
         doc,
         FindingKind.codeSuspect,
         line: link.line,
         message:
-            '${link.path} changed since its fingerprint $recorded was recorded',
+            '$codePath changed since its fingerprint $recorded was recorded',
         keys: {
-          'entry': link.pointer,
-          'codePath': link.path,
+          'entry': entry,
+          'codePath': codePath,
           'recorded': recorded,
           'fingerprint': current,
         },
+        run: [_stampOf(context, doc, entry, current)],
       ),
       _Clean() => null,
     };
     if (finding != null) yield finding;
   }
 }
+
+// A `root: project` link has no target: its path already reads from the
+// project root.
+String _projectPathOf(CheckContext context, CodeLink link) {
+  final target = link.target;
+  return target == null
+      ? link.path
+      : context.projectPathOfCode(target, link.path);
+}
+
+String _stampOf(
+  CheckContext context,
+  IndexedDoc doc,
+  String entry,
+  String current,
+) => stampCommand(context.index.addressOf(doc), entry, current);
 
 /// Returns the current fingerprint of [link]'s code, read from its root
 /// through the run's shared reads; null when it cannot be read.
@@ -209,8 +226,9 @@ String? _readCurrentOf(
         : context.codeBytesOf(target, file, reason: reason),
     cache: context.codeFiles,
     onUnlistable: (folder) => context.warn(
-      '$folder: cannot list the folder; files under it are not checked for '
-      'covers or fingerprints',
+      '${target == null ? folder : context.projectPathOfCode(target, folder)}: '
+      'cannot list the folder; files under it are not checked for covers or '
+      'fingerprints',
     ),
   );
 }

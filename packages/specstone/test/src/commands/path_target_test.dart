@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:specstone_core/src/doc_model/doc_splice.dart';
@@ -82,7 +83,9 @@ void main() {
       expect(await _run(root, ['get', '.specstone/config.yaml']), (
         status: 64,
         out: '',
-        err: 'no doc carries the name .specstone/config.yaml\n',
+        err:
+            'no doc carries the name .specstone/config.yaml\n'
+            'run: specstone search config.yaml\n',
       ));
     });
   });
@@ -93,14 +96,12 @@ void main() {
       expect(
         await _run(root, [
           'set',
-          '$story1#use_case',
-          '--base',
-          '7e11fc4a24d2',
+          '$story1#use_case@7e11fc4a24d2',
         ], console: FakeConsole(input: 'Sign in with a passkey.\n')),
         (
           status: 0,
           out:
-              '==> login/email_login (user_story) · $story1#use_case · base ${baseHashOf('\nSign in with a passkey.\n')} <==\n',
+              '==> user_story:login/email_login#use_case@${baseHashOf('\nSign in with a passkey.\n')} · $story1#use_case <==\n',
           err: '',
         ),
       );
@@ -113,14 +114,12 @@ void main() {
       expect(
         await _run(_folder(root, 'docs/prds/features/f01_login/'), [
           'set',
-          'us01_email_login/USER_STORY.md#use_case',
-          '--base',
-          '7e11fc4a24d2',
+          'us01_email_login/USER_STORY.md#use_case@7e11fc4a24d2',
         ], console: FakeConsole(input: 'Sign in with a passkey.\n')),
         (
           status: 0,
           out:
-              '==> login/email_login (user_story) · $story1#use_case · base ${baseHashOf('\nSign in with a passkey.\n')} <==\n',
+              '==> user_story:login/email_login#use_case@${baseHashOf('\nSign in with a passkey.\n')} · $story1#use_case <==\n',
           err: '',
         ),
       );
@@ -165,7 +164,7 @@ void main() {
         ], console: FakeConsole(stdinIsTerminal: true)),
         (
           status: 0,
-          out: '==> login/recover_account (user_story) · $newStory <==\n',
+          out: '==> user_story:login/recover_account · $newStory <==\n',
           err: '',
         ),
       );
@@ -186,7 +185,9 @@ void main() {
         (
           status: 64,
           out: '',
-          err: 'no feature doc carries the name $persona\n',
+          err:
+              'no feature doc carries the name $persona\n'
+              'run: specstone list feature\n',
         ),
       );
     });
@@ -195,9 +196,7 @@ void main() {
       final root = await writeWriteProject();
       final run = await _run(root, [
         'set',
-        'login/email_login#use_case',
-        '--base',
-        '7e11fc4a24d2',
+        'login/email_login#use_case@7e11fc4a24d2',
       ], console: FakeConsole(input: 'Sign in with a passkey.\n'));
       expect(run.status, 0);
       expect(readDoc(root, story1), contains('Sign in with a passkey.'));
@@ -208,12 +207,14 @@ void main() {
       final before = _docsText(root);
       final run = await _run(root, [
         'set',
-        'nobody_here#use_case',
-        '--base',
-        '7e11fc4a24d2',
+        'nobody_here#use_case@7e11fc4a24d2',
       ], console: FakeConsole(input: 'x\n'));
       expect(run.status, 64);
-      expect(run.err, 'no doc carries the name nobody_here\n');
+      expect(
+        run.err,
+        'no doc carries the name nobody_here\n'
+        'run: specstone search nobody_here\n',
+      );
       expect(_docsText(root), before);
     });
 
@@ -249,6 +250,106 @@ void main() {
       }
     });
 
+    group('a whole-doc write with a suffix on its target prints the command '
+        'again on the whole doc', () {
+      for (final (command, args, line) in [
+        (
+          'delete',
+          ['delete', 'feature:login#problem'],
+          'run: specstone delete feature:login\n',
+        ),
+        (
+          'rename',
+          ['rename', 'feature:login#problem', '--to', 'signin'],
+          'run: specstone rename feature:login --to signin\n',
+        ),
+        (
+          'reorder',
+          ['reorder', 'feature:login@0123456789ab', '--to', '1'],
+          'run: specstone reorder feature:login --to 1\n',
+        ),
+      ]) {
+        test(
+          '$command with a #<section key> or an @<hash> on its target prints '
+          'the command again on the whole doc',
+          () async {
+            final root = await writeWriteProject();
+            final before = _docsText(root);
+            final run = await _run(
+              root,
+              args,
+              console: FakeConsole(input: 'x\n'),
+            );
+            expect(run.status, 64);
+            expect(run.out, isEmpty);
+            expect(run.err, contains('takes no #<section key> or @<hash>'));
+            expect(run.err, endsWith(line));
+            expect(_docsText(root), before);
+          },
+        );
+      }
+
+      test(
+        'move with a #<section key> on its target prints no run line',
+        () async {
+          final root = await writeWriteProject();
+          final run = await _run(root, [
+            'move',
+            'user_story:login/email_login#use_case',
+            '--under',
+            'feature:signup',
+          ], console: FakeConsole(input: 'x\n'));
+          expect(run.status, 64);
+          expect(run.err, contains('takes no #<section key>'));
+          expect(run.err, isNot(contains('run:')));
+        },
+      );
+
+      test('move --under <doc>#<key> or <doc>@<hash> prints the move again '
+          'with the whole-doc value', () async {
+        for (final under in [
+          'feature:signup#problem',
+          'feature:signup@0123456789ab',
+        ]) {
+          final root = await writeWriteProject();
+          final before = _docsText(root);
+          final run = await _run(root, [
+            'move',
+            'user_story:login/email_login',
+            '--under',
+            under,
+          ], console: FakeConsole(input: 'x\n'));
+          expect(run.status, 64, reason: under);
+          expect(run.err, contains('takes no #<section key> or @<hash>'));
+          expect(
+            run.err,
+            endsWith(
+              'run: specstone move user_story:login/email_login --under '
+              'feature:signup\n',
+            ),
+            reason: under,
+          );
+          expect(_docsText(root), before);
+        }
+      });
+
+      test(
+        "delete --json puts the run line in the error's run array",
+        () async {
+          final root = await writeWriteProject();
+          final run = await _run(root, [
+            'delete',
+            'feature:login#problem',
+            '--json',
+          ], console: FakeConsole(input: 'x\n'));
+          expect(run.status, 64);
+          final error = (jsonDecode(run.err) as Map)['error'] as Map;
+          expect(error['code'], 'argument_invalid');
+          expect(error['run'], ['specstone delete feature:login --json']);
+        },
+      );
+    });
+
     test('rename with an @<hash> on the target is refused', () async {
       final root = await writeWriteProject();
       final before = _docsText(root);
@@ -275,7 +376,11 @@ void main() {
         ], console: FakeConsole(input: 'x\n'));
         expect(run.status, 64);
         expect(run.out, isEmpty);
-        expect(run.err, 'no doc carries the name nosuch\n');
+        expect(
+          run.err,
+          'no doc carries the name nosuch\n'
+          'run: specstone search nosuch\n',
+        );
         expect(_docsText(root), before);
       },
     );
@@ -283,7 +388,7 @@ void main() {
     group('a bare name 2 docs carry refuses, exit 64, nothing written', () {
       const listed = 'login names 2 docs: feature:login, architecture:login\n';
       for (final (command, args) in [
-        ('set', ['set', 'login#problem', '--base', '7e11fc4a24d2']),
+        ('set', ['set', 'login#problem@7e11fc4a24d2']),
         ('delete', ['delete', 'login']),
         ('reorder', ['reorder', 'login', '--to', '1']),
         ('rename', ['rename', 'login', '--to', 'signin']),
@@ -305,6 +410,40 @@ void main() {
         });
       }
     });
+  });
+
+  group('a name no doc carries ends the refusal with the command as given '
+      'for each close doc', () {
+    late Directory root;
+    setUp(() async => root = await writeWriteProject());
+
+    test(
+      'context on a folder path swaps in the doc the folder holds',
+      () async {
+        final run = await _run(root, [
+          'context',
+          'features/f01_login',
+          '--for',
+          'query',
+        ]);
+        expect(run.status, 64);
+        expect(
+          run.err,
+          startsWith(
+            'no doc carries the name features/f01_login\n'
+            'run: specstone context feature:login --for query\n',
+          ),
+        );
+      },
+    );
+
+    for (final command in ['check', 'refs', 'structure']) {
+      test('$command swaps its own target for a typo', () async {
+        final run = await _run(root, [command, 'feature:lgin']);
+        expect(run.status, 64);
+        expect(run.err, contains('run: specstone $command feature:login\n'));
+      });
+    }
   });
 }
 

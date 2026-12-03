@@ -129,6 +129,8 @@ final Map<String, _StepParser> _stepParsers = {
   'relink_merged_docs': (map, i, j, file) =>
       _parseRelinkMergedDocs(map, i, j, file: file),
   'bullet_lines': (map, i, j, file) => _parseBulletLines(map, i, j, file: file),
+  'journey_step_refs': (map, i, j, file) =>
+      _parseJourneyStepRefs(map, i, j, file: file),
   'drop_shared_lines': (map, i, j, file) =>
       _parseDropSharedLines(map, i, j, file: file),
   'mark_retrim': (map, i, j, file) => _parseMarkRetrim(map, i, j, file: file),
@@ -320,6 +322,25 @@ BulletLines _parseBulletLines(
     docType: requireValue<String>(map, 'doc_type', file: file, prefix: prefix),
     section: requireValue<String>(map, 'section', file: file, prefix: prefix),
     prefixes: prefixes,
+  );
+}
+
+JourneyStepRefs _parseJourneyStepRefs(
+  YamlMap map,
+  int i,
+  int j, {
+  required String file,
+}) {
+  final prefix = 'migrations[$i].steps[$j].journey_step_refs.';
+  checkKeys(
+    map,
+    formatKeysAt(packFileFormat, 'migrations.steps.journey_step_refs'),
+    file: file,
+    format: 'journey_step_refs step',
+    prefix: prefix,
+  );
+  return JourneyStepRefs(
+    docType: requireValue<String>(map, 'doc_type', file: file, prefix: prefix),
   );
 }
 

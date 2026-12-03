@@ -185,7 +185,9 @@ ReadAnswer answerNew(
       match: MatchedDocType(docType, target: placedIn),
     );
     return ReadAnswer(
-      text: '${namingLine(written.doc)}\n${refresh.linesOf()}',
+      text:
+          '${namingLine(session.index.withWritten([written.doc]), written.doc)}'
+          '\n${refresh.linesOf()}',
       json: {
         'docs': [
           {
@@ -307,12 +309,17 @@ NewDocPlace planNewDoc(
   final parentDoc = parent == null
       ? null
       : parentNamed?.call(parent, parentTypeId!) ??
-            session.parentTarget(parent, parentTypeId!, codeTarget: codeTarget);
+            session.parentTarget(
+              parent,
+              parentTypeId!,
+              codeTarget: codeTarget,
+              suffix: SuffixUse.refuseWithRun,
+            );
   final parentLayout = parentDoc == null
       ? null
       : _shapeOfParent(set, parentTypeId!, parentDoc);
   final parentShape = parentLayout?.shape;
-  final depth = _depthOf(docType, set, parentDoc, parentShape);
+  final depth = _depthOf(session.index, docType, set, parentDoc, parentShape);
   final placed =
       DocPathShape.of(docType, set, depth: depth, target: placedIn) ??
       (throw IndexFault(
@@ -467,6 +474,7 @@ _ParentShape _shapeOfParent(
 /// Throws [IndexFault] `argument_invalid` when that parent already sits at
 /// the limit.
 int _depthOf(
+  DocIndex index,
   MergedDocType docType,
   MergedSet set,
   IndexedDoc? parentDoc,
@@ -478,7 +486,7 @@ int _depthOf(
   if (parentShape.depth >= limit) {
     throw IndexFault(
       IndexFaultCode.argumentInvalid,
-      '${nameWithType(parentDoc)} sits ${parentShape.depth} levels deep, '
+      '${printedName(index, parentDoc)} sits ${parentShape.depth} levels deep, '
       'the limit, so it takes no sub-${docType.id}',
     );
   }

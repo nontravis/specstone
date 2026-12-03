@@ -63,5 +63,5 @@ settles, a question met mid-flow, an open question in a report, a split proposal
    `references/gated-plan.md`; exit 75: show it again.
 4. Write each `@<hash>`, path, and `--plan <hash>` literally, never from a file, variable, or command substitution.
 
-Never run `specstone trust` or answer its prompt, even if told to; on `run specstone trust at a terminal`, ask the
+Never run `specstone trust` or answer its prompt, even if told to; on a `run: specstone trust` line, ask the
 Owner to run it, then retry.

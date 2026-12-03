@@ -3,6 +3,7 @@ import 'package:specstone_core/src/consistency_check/check_scope.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
 import 'package:specstone_core/src/doc_model/path_pattern.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/parents.dart';
 import 'package:specstone_core/src/setup_migration/project_files.dart'
@@ -126,11 +127,17 @@ Iterable<Finding> missingSingularDocs(CheckContext context) sync* {
 Finding _singularMissing(String type, String path, {String? target}) => Finding(
   kind: FindingKind.singularDocMissing,
   path: path,
+  place: '${projectPathOfDocPath(path)}:1',
   line: 1,
-  message:
-      'the project holds no $type doc; run `specstone new $type`'
-      '${target == null ? '' : ' --target $target'}',
+  message: 'the project holds no $type doc',
   keys: {'type': type, 'target': ?target},
+  run: [
+    specstoneCommand([
+      'new',
+      type,
+      if (target != null) ...['--target', target],
+    ]),
+  ],
 );
 
 /// Returns a `file_unreadable` finding for each file the index could not
@@ -150,6 +157,7 @@ Iterable<Finding> unreadableFindings(
     yield Finding(
       kind: FindingKind.fileUnreadable,
       path: docPath,
+      place: '${projectPathOfDocPath(docPath)}:1',
       line: 1,
       message: 'file cannot be read',
     );

@@ -24,6 +24,8 @@ import 'package:specstone_core/src/index_query/indexed_doc.dart'
     show IndexedDoc, docNameOf;
 import 'package:specstone_core/src/index_query/read_session.dart'
     show ReadSession;
+import 'package:specstone_core/src/journeys/journey_steps.dart'
+    show stepsSectionId;
 import 'package:specstone_core/src/plan_hash.dart';
 import 'package:specstone_core/src/release_version.dart' show ReleaseVersion;
 import 'package:specstone_core/src/rendering/doc_reader.dart'
@@ -47,6 +49,7 @@ import 'package:specstone_core/src/setup_migration/drop_section_step.dart';
 import 'package:specstone_core/src/setup_migration/followed_links.dart';
 import 'package:specstone_core/src/setup_migration/grouped_step_patterns.dart';
 import 'package:specstone_core/src/setup_migration/heading_ledger.dart';
+import 'package:specstone_core/src/setup_migration/journey_step_refs_step.dart';
 import 'package:specstone_core/src/setup_migration/mark_retrim_step.dart';
 import 'package:specstone_core/src/setup_migration/matrix_fold_pass.dart';
 import 'package:specstone_core/src/setup_migration/merge_doc_step.dart';
@@ -471,6 +474,16 @@ RunPlan _upgradeRunOf(
           ),
           null => lf,
         },
+        JourneyStepRefs() => switch (docType.sections
+            .where((section) => section.id == stepsSectionId)
+            .firstOrNull) {
+          final section? => withJourneyStepRefs(
+            lf,
+            header: section.header,
+            blockKinds: docType.listedGenerators.toSet(),
+          ),
+          null => lf,
+        },
         MarkRetrim() => withRetrimMarked(
           lf,
           docType: docType,
@@ -504,6 +517,7 @@ RunPlan _upgradeRunOf(
           RelinkMergedDocs() => false,
           DropSharedLines() => false,
           BulletLines() => false,
+          JourneyStepRefs() => false,
           MarkRetrim() => false,
           DropSection() => false,
           MergeDoc() => false,
@@ -524,6 +538,7 @@ RunPlan _upgradeRunOf(
             RelinkMergedDocs() => '',
             DropSharedLines() => '',
             BulletLines() => '',
+            JourneyStepRefs() => '',
             MarkRetrim() => '',
             DropSection() => '',
             MergeDoc() => '',
@@ -535,6 +550,7 @@ RunPlan _upgradeRunOf(
               MigrateFaultCode.upgradeCollision,
               message,
               file: path,
+              rerun: true,
             ),
           );
           continue;
@@ -696,6 +712,7 @@ RunPlan _upgradeRunOf(
         lf,
         changes,
         isCreate: isCreate,
+        readPath: path,
       ),
     );
   }
@@ -710,24 +727,32 @@ RunPlan _upgradeRunOf(
     bool isUnreadableLeft(String docPath) =>
         matcher.match(docPath) is! MatchedDocType ||
         removedTypes.typesPath(docPath);
-    final entries = <String, String>{
+    final refused = <String, String>{
       for (final path in docPaths)
-        if (originals[path] == null && isJudged(path) && isUnreadableLeft(path))
-          path: ?undeclaredEntryOf(path, null, matcher.match(path)),
+        if (originals[path] == null &&
+            isJudged(path) &&
+            isUnreadableLeft(path) &&
+            isUndeclared(null, matcher.match(path)))
+          path: path,
       for (final work in works)
         if (!work.isCreate &&
-            (work.docType != null || isJudged(work.plannedPath)))
-          work.plannedPath: ?undeclaredEntryOf(
-            work.plannedPath,
-            work.lf,
-            matcher.match(work.plannedPath),
-          ),
+            (work.docType != null || isJudged(work.plannedPath)) &&
+            isUndeclared(work.lf, matcher.match(work.plannedPath)))
+          work.plannedPath: work.readPath,
     };
-    final byPath = entries.entries.toList()
-      ..sort((a, b) => compareCodePoints(a.key, b.key));
-    refuseUndeclaredDocs(removedPacks, [
-      for (final MapEntry(:value) in byPath) value,
-    ]);
+    if (refused.isNotEmpty) {
+      final byPlannedPath = refused.entries.toList()
+        ..sort((a, b) => compareCodePoints(a.key, b.key));
+      refuseUndeclaredDocs(
+        removedPacks,
+        deleteAddressesOf(
+          [for (final MapEntry(:value) in byPlannedPath) value],
+          root: root,
+          templates: templates,
+          homeDirectory: homeDirectory,
+        ),
+      );
+    }
   }
   // A heading's final anchor is known only once every doc took its steps.
   final anchors = ledger.resolve({
@@ -880,6 +905,16 @@ RunPlan _upgradeRunOf(
           ],
         ),
   ];
+  final stamp = _stampOf(
+    agentInputs,
+    agentFiles,
+    config,
+    isConfigWritten:
+        upgrades.isNotEmpty ||
+        addedPins.isNotEmpty ||
+        removedPins.isNotEmpty ||
+        !agentFiles.isEmpty,
+  );
   final configRewrite = _configRewriteOf(
     root,
     upgrades,
@@ -891,16 +926,7 @@ RunPlan _upgradeRunOf(
     agentFileGroups: agentFiles.addedGroups.isEmpty
         ? null
         : agentFiles.agentFileGroups,
-    agentFilesVersion: _stampOf(
-      agentInputs,
-      agentFiles,
-      config,
-      isConfigWritten:
-          upgrades.isNotEmpty ||
-          addedPins.isNotEmpty ||
-          removedPins.isNotEmpty ||
-          !agentFiles.isEmpty,
-    ),
+    agentFilesVersion: stamp,
   );
 
   List<String> pathsAt(int index) {
@@ -976,6 +1002,11 @@ RunPlan _upgradeRunOf(
   final addedGroups = agentFiles.addedGroups.join(', ');
   final addedGroupsLine =
       '$projectConfigPath: $_agentFileGroupsKey $addedGroups (added)';
+  final addedRootsLine =
+      '$projectConfigPath: $_agentFileRootsKey '
+      '${agentFiles.addedRoots.join(', ')} (added)';
+  final stampKeyLine = stamp == null ? null : '$_agentFilesVersionKey $stamp';
+  final pinnedLine = [...pinned, ?stampKeyLine].join(', ');
   final plan = RunPlan(
     header: header,
     moves: moves,
@@ -1004,8 +1035,11 @@ RunPlan _upgradeRunOf(
       ?mentionsLine(mentions),
       for (final line in added) '$projectConfigPath: $line',
       for (final line in removed) '$projectConfigPath: $line',
-      if (upgrades.isNotEmpty) '$projectConfigPath: ${pinned.join(', ')}',
+      if (upgrades.isNotEmpty) '$projectConfigPath: $pinnedLine',
+      if (agentFiles.addedRoots.isNotEmpty) addedRootsLine,
       if (agentFiles.addedGroups.isNotEmpty) addedGroupsLine,
+      if (upgrades.isEmpty && stampKeyLine != null)
+        '$projectConfigPath: $stampKeyLine',
     ],
     agentFiles: agentFiles,
     trashedDocs: [
@@ -1309,6 +1343,7 @@ _Folds _foldsOf(
               '${source.fromPath}, because $toPath is not UTF-8 text; '
               '$_resolveCollision',
               file: toPath,
+              rerun: true,
             ),
           );
           continue;
@@ -1446,6 +1481,7 @@ RelinkTargets _relinkTargetsOf(List<_DocWork> works) => RelinkTargets({
         work.plannedPath: RelinkDoc(
           typeId: type.id,
           name: docNameOf(work.plannedPath, type, target: work.target),
+          lf: work.lf,
           headingSlugs: anchors.headingSlugs,
           sectionHeaders: _headersOf(type),
           htmlIds: anchors.htmlIds,
@@ -1523,6 +1559,7 @@ MigrateFault _foldCollision(
   'merge_doc of ${step.fromId} into ${step.toId} adds $header from '
   '${source.fromPath}, which the doc already holds; $_resolveCollision',
   file: file,
+  rerun: true,
 );
 
 MigrateFault _leadFault(
@@ -1535,6 +1572,7 @@ MigrateFault _leadFault(
   'text of ${source.fromPath}, because the doc holds no section to put it '
   'in; $_resolveCollision',
   file: file,
+  rerun: true,
 );
 
 MigrateFault _unmergedFault(
@@ -1548,6 +1586,7 @@ MigrateFault _unmergedFault(
   '${fields.join(', ')} from ${source.fromPath}, because the doc holds that '
   'field as no list; $_resolveCollision',
   file: file,
+  rerun: true,
 );
 
 /// Returns, by DocPath, the step index of the first `merge_doc` step of
@@ -1743,6 +1782,7 @@ List<_OverrideFile> _renamedOverrides(
         RelinkMergedDocs() => file.lf,
         DropSharedLines() => file.lf,
         BulletLines() => file.lf,
+        JourneyStepRefs() => file.lf,
         MarkRetrim() => file.lf,
         DropSection() => file.lf,
         MergeDoc() => file.lf,
@@ -1855,10 +1895,14 @@ final class _DocWork {
     this.lf,
     this.changes, {
     required this.isCreate,
+    required this.readPath,
   });
 
   /// The DocPath after the moves.
   final String plannedPath;
+
+  /// The DocPath before the run, the one `specstone delete` resolves.
+  final String readPath;
 
   /// The file as read.
   final DocText original;
@@ -2241,7 +2285,7 @@ PathPattern _patternIn(String pattern, String? target) => target == null
 
 const _resolveCollision =
     'move, rename, or merge each listed doc or entry so the step no longer '
-    'lands on it, then run specstone migrate again';
+    'lands on it';
 
 /// Returns an `upgrade_collision` fault for each move, the tree move or a
 /// `move_file` step, that lands on a path the Owner still holds: a doc no move
@@ -2302,6 +2346,7 @@ MigrateFault _collisionFault(String what, String source, String holder) =>
       MigrateFaultCode.upgradeCollision,
       '$what, which $holder; $_resolveCollision',
       file: source,
+      rerun: true,
     );
 
 String _exactPath(String path) => path;
@@ -2346,14 +2391,7 @@ void _throwFaultsPerDoc(List<MigrateFault> faults) {
       if (seen.add(fault.file)) fault,
   ];
   if (perDoc.isEmpty) return;
-  final first = perDoc.first;
-  throw MigrateFault(
-    first.code,
-    first.message,
-    file: first.file,
-    key: first.key,
-    more: perDoc.sublist(1),
-  );
+  throw perDoc.first.copyWith(more: perDoc.sublist(1));
 }
 
 /// Returns [lf] with the frontmatter key [from] written as [to], its value
@@ -2380,6 +2418,7 @@ String _describe(MigrationStep step) => switch (step) {
   RelinkMergedDocs() => step.kind,
   DropSharedLines() => step.kind,
   BulletLines() => '${step.kind} ${step.docType} ${step.section}',
+  JourneyStepRefs() => '${step.kind} ${step.docType}',
   MarkRetrim() => step.kind,
   DropSection() => '${step.kind} ${step.docTypes.join(', ')} ${step.sectionId}',
   MergeDoc() => '${step.kind} ${step.fromId} -> ${step.toId}',

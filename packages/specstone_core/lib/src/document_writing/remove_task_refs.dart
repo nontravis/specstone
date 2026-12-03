@@ -8,6 +8,7 @@ import 'package:specstone_core/src/document_writing/locked_doc_texts.dart';
 import 'package:specstone_core/src/document_writing/set_doc.dart'
     show checkFieldWrite;
 import 'package:specstone_core/src/document_writing/write_session.dart';
+import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart';
@@ -50,7 +51,7 @@ ReadAnswer answerRemoveTasks(
   return session.locked(() {
     final texts = LockedDocTexts(session);
     final removals = removalsOf(session, texts, named, codeTarget);
-    return _answerOf(removals, writeChangedDocs(session, texts));
+    return _answerOf(session.index, removals, writeChangedDocs(session, texts));
   });
 }
 
@@ -217,7 +218,11 @@ _SplitEntries _split(List<Object?> items, Set<String> named) {
 
 /// Returns the answer of a `--remove-task` that [removals] planned and
 /// [written] wrote, each removal's doc among [written].
-ReadAnswer _answerOf(TaskRemovals removals, List<WrittenDoc> written) {
+ReadAnswer _answerOf(
+  DocIndex index,
+  TaskRemovals removals,
+  List<WrittenDoc> written,
+) {
   final bases = {for (final doc in written) doc.doc.docPath: doc.base};
   final text = StringBuffer();
   final docs = <Map<String, Object>>[];
@@ -226,7 +231,7 @@ ReadAnswer _answerOf(TaskRemovals removals, List<WrittenDoc> written) {
     final base =
         bases[doc.docPath] ??
         (throw StateError('${doc.docPath} lost entries but was not written'));
-    text.writeln(namingLine(doc, base: base, removed: removal.removed));
+    text.writeln(namingLine(index, doc, base: base, removed: removal.removed));
     docs.add({
       'path': doc.docPath,
       'name': doc.name,

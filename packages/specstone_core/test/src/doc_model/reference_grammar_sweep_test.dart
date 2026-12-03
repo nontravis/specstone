@@ -20,6 +20,12 @@ final _allowed = <_Allowed>[
     r"""RegExp(r'[/\\:#@<>"|?*\u0000-\u001f\u007f]'""",
     'Maps file-name-unsafe characters to `-`, reads no reference.',
   ),
+  // Shell quoting.
+  _core(
+    'doc_model/run_line.dart',
+    r"""RegExp(r'^[\w@%+=:,./#-]+$'""",
+    'The characters a shell word needs no quotes for, reads no reference.',
+  ),
   // Markdown syntax: heading, table, blockquote, and definition shapes.
   _core(
     'consistency_check/fr_trace_rows.dart',

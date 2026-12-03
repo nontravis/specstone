@@ -109,6 +109,37 @@ void main() {
     binary = await buildSpecstone();
   });
 
+  test("a suspect finding's run line exits 0 when run as printed", () async {
+    final edited = loginScenario2.replaceFirst('wrong password', 'wrong pass');
+    final root = await writeCheckProject(
+      extra: doc(loginStory, loginScenario2, edited),
+    );
+    final before = writeRunner(root);
+    expect(await before.runner.run(['check']), 1);
+    final printed = before.out
+        .toString()
+        .split('\n')
+        .singleWhere((line) => line.startsWith('    run: '))
+        .substring('    run: '.length);
+    expect(printed, startsWith('specstone set '));
+
+    final stamp = writeRunner(root);
+    final arguments = printed.split(' ').skip(1).toList();
+    expect(await stamp.runner.run(arguments), 0, reason: stamp.err.toString());
+
+    // The stamp leaves the FR a draft, so its link now waits for the Owner.
+    final after = writeRunner(root);
+    expect(await after.runner.run(['check']), 1);
+    expect(after.out.toString(), isNot(contains(': suspect: ')));
+    expect(after.out.toString(), contains('(waits for the Owner)'));
+    expect(
+      after.out.toString(),
+      contains(
+        '    run: specstone approve fr:login/email_login/check_password',
+      ),
+    );
+  });
+
   test('a clean project prints 0 findings and exits 0', () async {
     final (:runner, :out, :err) = readRunner(await writeCheckProject());
     expect(await runner.run(['check']), 0);
@@ -153,7 +184,7 @@ void main() {
     expect(await runner.run(['check']), 1);
     expect(
       out.toString(),
-      '$loginFr:5: field_value_mismatch: verify_method is maybe; it takes test, analysis, inspection, or '
+      'fr:login/email_login/check_password: field_value_mismatch: verify_method is maybe; it takes test, analysis, inspection, or '
       'demonstration\n1 finding\n',
     );
   });
@@ -326,7 +357,7 @@ void main() {
       final lines = out.toString().trimRight().split('\n');
       final findingLines = [
         for (final line in lines)
-          if (RegExp(r'^\S+:\d+: ').hasMatch(line)) line,
+          if (RegExp(r'^\S+: [a-z_]+: ').hasMatch(line)) line,
       ];
       expect(findingLines, hasLength(1), reason: out.toString());
       expect(findingLines.single, contains(': code_suspect: '));
@@ -390,17 +421,27 @@ void main() {
     },
   );
 
-  test('a #<section key> or an @<hash> after a name is argument_invalid, exit 64, with the stated message and no finding', () async {
-    for (final target in ['login#problem', 'feature:login@0123456789ab']) {
-      final (:runner, :out, :err) = readRunner(await writeCheckProject());
-      expect(await runner.run(['check', target]), 64, reason: target);
-      expect(
-        err.toString(),
-        '$target: this command takes no #<section key> or @<hash>\n',
-      );
-      expect(out.toString(), isEmpty, reason: target);
-    }
-  });
+  test(
+    'a #<section key> or an @<hash> after a name checks the whole doc',
+    () async {
+      final project = await writeCheckProject();
+      for (final (whole, target) in [
+        ('login', 'login#problem'),
+        ('feature:login', 'feature:login@0123456789ab'),
+      ]) {
+        final plain = readRunner(project);
+        final plainStatus = await plain.runner.run(['check', whole]);
+        final part = readRunner(project);
+        expect(
+          await part.runner.run(['check', target]),
+          plainStatus,
+          reason: target,
+        );
+        expect(part.out.toString(), plain.out.toString(), reason: target);
+        expect(part.err.toString(), plain.err.toString(), reason: target);
+      }
+    },
+  );
 
   test('an unknown option prints the usage on stderr and exits 64', () async {
     final (:runner, :out, :err) = readRunner(await writeCheckProject());
@@ -449,7 +490,11 @@ void main() {
   test('a name no doc carries refuses, exit 64, no finding', () async {
     final (:runner, :out, :err) = readRunner(await writeCheckProject());
     expect(await runner.run(['check', 'login/emial_login']), 64);
-    expect(err.toString(), 'no doc carries the name login/emial_login\n');
+    expect(
+      err.toString(),
+      'no doc carries the name login/emial_login\n'
+      'run: specstone check user_story:login/email_login\n',
+    );
     expect(out.toString(), isEmpty);
   });
 
@@ -530,31 +575,34 @@ void main() {
     },
   );
 
-  test('check names the drifted file and its fix, and format clears it', () async {
-    final project = await writeCheckProject(
-      extra: fr(
-        'A wrong password must not sign in.\n',
-        'A wrong password must not sign in.\n\n| Case       | Result  |\n|------------|---------|\n| wrong      | refused |\n',
-      ),
-    );
-    final drifted = readRunner(project);
-    expect(await drifted.runner.run(['check']), 1);
-    expect(
-      drifted.out.toString(),
-      '$loginFr:1: format_drift: the file differs from what `specstone format` writes; run '
-      '`specstone format $loginFr`\n1 finding\n',
-    );
+  test(
+    'check names the drifted file and its fix, and format clears it',
+    () async {
+      final project = await writeCheckProject(
+        extra: fr(
+          'A wrong password must not sign in.\n',
+          'A wrong password must not sign in.\n\n| Case       | Result  |\n|------------|---------|\n| wrong      | refused |\n',
+        ),
+      );
+      final drifted = readRunner(project);
+      expect(await drifted.runner.run(['check']), 1);
+      expect(
+        drifted.out.toString(),
+        'fr:login/email_login/check_password: format_drift: the file differs from what `specstone format` writes\n'
+        '    run: specstone format $loginFr\n1 finding\n',
+      );
 
-    final printedFix = RegExp('`specstone format ([^`]+)`')
-        .firstMatch(drifted.out.toString())!
-        .group(1)!;
-    final formatted = readRunner(project);
-    expect(await formatted.runner.run(['format', printedFix]), 0);
+      final printedFix = RegExp(r'run: specstone format (\S+)')
+          .firstMatch(drifted.out.toString())!
+          .group(1)!;
+      final formatted = readRunner(project);
+      expect(await formatted.runner.run(['format', printedFix]), 0);
 
-    final clean = readRunner(project);
-    expect(await clean.runner.run(['check']), 0);
-    expect(clean.out.toString(), '0 findings\n');
-  });
+      final clean = readRunner(project);
+      expect(await clean.runner.run(['check']), 0);
+      expect(clean.out.toString(), '0 findings\n');
+    },
+  );
 
   test('check names a stale generated block at its marker, for the Agent, and format clears it', () async {
     // D5: the finding sits at the opening marker, waits for the Agent, and names the fix.
@@ -564,8 +612,8 @@ void main() {
       ]),
     );
     const staleLine =
-        'prds/FEATURES.md:9: generated_block_stale: generated block feature_catalog is stale; '
-        'run specstone format prds/FEATURES.md';
+        'features:features#features: generated_block_stale: generated block feature_catalog is stale\n'
+        '    run: specstone format prds/FEATURES.md';
 
     final text = readRunner(project);
     expect(await text.runner.run(['check']), 1);
@@ -582,8 +630,9 @@ void main() {
       'path': 'prds/FEATURES.md',
       'name': 'features',
       'line': 9,
-      'message': 'generated block feature_catalog is stale; run specstone format prds/FEATURES.md',
+      'message': 'generated block feature_catalog is stale',
       'waitsFor': 'agent',
+      'run': ['specstone format prds/FEATURES.md'],
     });
 
     expect(
@@ -604,14 +653,7 @@ void main() {
       console: FakeConsole(input: '[login, login]\n'),
     );
     expect(
-      await runner.run([
-        'set',
-        'feature:login',
-        '--field',
-        'depends_on',
-        '--base',
-        base,
-      ]),
+      await runner.run(['set', 'feature:login@$base', '--field', 'depends_on']),
       0,
       reason: err.toString(),
     );
@@ -768,7 +810,7 @@ void main() {
       final storyLine = out
           .toString()
           .split('\n')
-          .singleWhere((l) => l.contains('(user_story)'));
+          .singleWhere((l) => l.trimLeft().startsWith('user_story:'));
       expect(storyLine, contains(' · skipped · '));
       expect(storyLine, isNot(contains('planned')));
     });
@@ -814,8 +856,8 @@ void main() {
       expect(
         result.stdout,
         'repeat: "$clause"\n'
-        '$loginFr:${lineOf(project, loginFr, 'E01')}: login/email_login/check_password E01\n'
-        '$loginNf:${lineOf(project, loginNf, 'The system shall hold')}: login/email_login/sign_in_time —\n'
+        'fr:login/email_login/check_password#edge_cases: E01\n'
+        'nf:login/email_login/sign_in_time#statement: —\n'
         '1 repeat group\n',
       );
     });
@@ -1300,7 +1342,7 @@ void main() {
       },
     );
 
-    test('check reads the record: a clean record is 0 findings, a broken one names its DocPath', () async {
+    test('check reads the record: a clean record is 0 findings, a broken one names its address', () async {
       final clean = await recordProject();
       final ok = await runSpecstone(binary, [
         'check',
@@ -1321,7 +1363,8 @@ void main() {
         'check',
       ], workingDirectory: broken.path);
       expect(bad.exitCode, 1, reason: '${bad.stdout}\n${bad.stderr}');
-      expect(bad.stdout, contains('$record:'));
+      expect(bad.stdout, contains('implementation:login'));
+      expect(bad.stdout, isNot(contains(record)));
     });
 
     test('context and get reach the record by its address', () async {
@@ -1362,11 +1405,9 @@ void main() {
         expect(
           await runner.run([
             'set',
-            'implementation:login',
+            'implementation:login@$base',
             '--field',
             'statuses',
-            '--base',
-            base,
           ]),
           0,
           reason: err.toString(),
@@ -1450,9 +1491,7 @@ void main() {
       ], workingDirectory: misplaced.path);
       expect(
         check.stdout,
-        contains(
-          '.specstone/records/f01_login/IMPLEMENTATION.md:1: untyped_doc',
-        ),
+        contains('.specstone/records/f01_login/IMPLEMENTATION.md: untyped_doc'),
       );
     });
   });
@@ -1488,9 +1527,9 @@ void main() {
       final text = readRunner(project);
       expect(await text.runner.run(['check']), 1);
       expect(text.out.toString().split('\n').where((l) => l.contains(': matrix_')), [
-        '$loginRecord:12: matrix_test_unresolved: refuses a blank password occurs in no test file of $item',
-        '$loginRecord:13: matrix_skip_conflict: $item#E01 has a skip row beside another row; line 12 holds the other',
-        '$loginRecord:14: matrix_row_malformed: ${rows[2]} is no matrix row; write "- <item> <edge case>: `<test name>`" or "- <item> <edge case> skipped: <reason>"',
+        'implementation:login#verification_matrix: matrix_test_unresolved: refuses a blank password occurs in no test file of $item',
+        'implementation:login#verification_matrix: matrix_skip_conflict: $item#E01 has a skip row beside another row; line 12 holds the other',
+        'implementation:login#verification_matrix: matrix_row_malformed: ${rows[2]} is no matrix row; write "- <item> <edge case>: `<test name>`" or "- <item> <edge case> skipped: <reason>"',
       ]);
 
       final json = readRunner(project);
@@ -1574,7 +1613,7 @@ void main() {
         for (final line in out.split('\n')) {
           if (!line.startsWith('    ')) {
             isRecordFinding =
-                line.startsWith('$loginRecord:') &&
+                line.startsWith('implementation:login#verification_matrix: ') &&
                 (line.contains(': suspect: ') ||
                     line.contains(': unconfirmed: '));
           }
@@ -1590,11 +1629,12 @@ void main() {
 
         const message =
             '$item#E01 changed after it was confirmed, recorded $older; '
-            'read E01 of docs/$loginFr below, then record $item#E01 with the fingerprint after it';
+            'read E01 of fr:login/email_login/check_password below';
         expect(suspectLines(out.toString()), [
-          '$loginRecord:12: suspect: $message',
+          'implementation:login#verification_matrix: suspect: $message',
           '    $edgeCase',
           '    fingerprint $current',
+          '    run: specstone set implementation:login --stamp $item#E01=$current',
         ]);
         expect(suspectLines(out.toString()).first, isNot(endsWith('Owner)')));
       });
@@ -1694,7 +1734,7 @@ void main() {
       expect(
         first.stdout,
         contains(
-          '$loginArchitecture:$_refusedDocLine: diagram_parse_failed: Parse error on line 3:',
+          'architecture:login#technical_diagram: diagram_parse_failed: Parse error on line 3:',
         ),
       );
       expect(rerun.exitCode, 1, reason: '${rerun.stdout}\n${rerun.stderr}');
@@ -1725,7 +1765,7 @@ void main() {
       expect(next.exitCode, 1, reason: '${next.stdout}\n${next.stderr}');
       expect(
         next.stdout,
-        contains('$loginArchitecture:$_refusedDocLine: diagram_parse_failed:'),
+        contains('architecture:login#technical_diagram: diagram_parse_failed:'),
       );
     }, skip: noNode);
 
@@ -1746,7 +1786,7 @@ void main() {
         expect(
           run.stdout,
           contains(
-            '$loginArchitecture:$_refusedDocLine: diagram_parse_failed: Parse error on line 3:',
+            'architecture:login#technical_diagram: diagram_parse_failed: Parse error on line 3:',
           ),
         );
         expect(
@@ -1773,16 +1813,13 @@ void main() {
       const message =
           'Mermaid parse timed out after 1 s; raise check.mermaid_parse_timeout_seconds in the project config';
       expect(
-        run.stdout,
-        contains(
-          '$loginArchitecture:${_refusedDocLine - 3}: diagram_parse_timed_out: $message',
-        ),
-      );
-      expect(
-        run.stdout,
-        contains(
-          '$loginArchitecture:${_refusedDocLine - 8}: diagram_parse_timed_out: $message',
-        ),
+        RegExp(
+          RegExp.escape(
+            'architecture:login#technical_diagram: diagram_parse_timed_out: '
+            '$message',
+          ),
+        ).allMatches(run.stdout as String),
+        hasLength(2),
       );
       expect(run.stderr, isNot(contains('Mermaid parse skipped')));
     }, skip: Platform.isWindows ? 'the node shim is a POSIX script' : null);

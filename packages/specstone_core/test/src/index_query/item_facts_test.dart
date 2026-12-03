@@ -416,7 +416,7 @@ void main() {
     test('the lines of a closed generated block in a section are no item, '
         'and the section still counts them', () {
       final text =
-          '# Shop\n\n## Steps\n\n### 1. Start\nstep: a/b S1\n'
+          '# Shop\n\n## Steps\n\n### 1. Start\nstep: a/b#S1\n'
           '$open\n$copied\n- **When** go\n$generatedEndMarker\n';
 
       final parsed = parse(_journeyPath, text);

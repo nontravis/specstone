@@ -1,5 +1,7 @@
 import 'package:specstone_core/src/doc_model/doc_anchors.dart'
     show headingSlugOf;
+import 'package:specstone_core/src/doc_model/doc_link.dart'
+    show DocTarget, resolveDocLink;
 import 'package:specstone_core/src/doc_model/markdown_lines.dart'
     show atxHeadingOf;
 import 'package:specstone_core/src/doc_model/models/id_read.dart';
@@ -13,14 +15,14 @@ import 'package:specstone_core/src/doc_model/reference_grammar.dart'
 import 'package:specstone_core/src/document_writing/moved_paths.dart'
     show relativeDocHref;
 import 'package:specstone_core/src/index_query/doc_index.dart';
-import 'package:specstone_core/src/index_query/doc_mentions.dart'
-    show docNamedBy, namesakesIn;
+import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/models/cite_candidate.dart';
 import 'package:specstone_core/src/index_query/models/cite_doc.dart';
 import 'package:specstone_core/src/index_query/models/cite_item.dart';
 import 'package:specstone_core/src/index_query/models/cite_section.dart';
 import 'package:specstone_core/src/index_query/models/line_facts.dart';
+import 'package:specstone_core/src/templates/template_fault.dart';
 
 // MARK: - Results
 
@@ -80,22 +82,20 @@ final class CiteNoDoc extends CiteResolution {
 /// Returns what [candidate], written in the doc at [citingDocPath], names in
 /// [tree].
 ///
-/// A Name names every doc that carries it, bare or `<doc type>:<Name>`; a
-/// path names the doc [docNamedBy] picks. Of several docs, the `#key` or the
-/// item IDs must pick exactly one.
+/// The text names the docs [DocIndex.resolve] gives it, as `get` reads it: a
+/// Name, a DocPath, or a Name suffix. A path that gives none names the doc a
+/// folder-relative path from [citingDocPath] reaches. Of several docs, the
+/// `#key` or the item IDs must pick exactly one.
 CiteResolution resolveCite(
   IndexCiteTree tree,
   String citingDocPath,
   CiteCandidate candidate,
 ) {
   final address = readDocAddress(candidate.written);
-  final docs = address.isName
-      ? tree.named(
-          address.body,
-          typeId: address.typeId,
-          fromDocPath: citingDocPath,
-        )
-      : [?_docAtPath(tree, citingDocPath, candidate.written)];
+  var docs = tree.resolved(address.docPart, fromDocPath: citingDocPath);
+  if (docs.isEmpty && !address.isName) {
+    docs = [?tree.reachedFrom(candidate.written, fromDocPath: citingDocPath)];
+  }
   if (docs.isEmpty) return const CiteNoDoc();
   final links = [
     for (final doc in docs)
@@ -140,12 +140,6 @@ List<String> citeLinkMarkdown(String citingDocPath, CiteLink link) {
     for (final CiteItem(:itemId, :anchor) in link.items)
       '[$itemId](${destination(anchor)})',
   ];
-}
-
-CiteDoc? _docAtPath(IndexCiteTree tree, String citingDocPath, String written) {
-  final fileName = written.substring(written.lastIndexOf('/') + 1);
-  final docPath = docNamedBy(written, citingDocPath, tree.namesakes(fileName));
-  return docPath == null ? null : tree.at(docPath);
 }
 
 /// The text a path cite's link takes: `<doc type>:<Name>`, or the Name of
@@ -221,41 +215,42 @@ final class IndexCiteTree {
   final DocContent Function(IndexedDoc doc) _contentOf;
   final _sections = <String, List<CiteSection>>{};
 
-  late final Map<String, List<IndexedDoc>> _byName = () {
-    final byName = <String, List<IndexedDoc>>{};
-    for (final doc in _index.docs) {
-      (byName[doc.name] ??= []).add(doc);
-    }
-    return byName;
-  }();
-
-  /// Returns the docs [name] names, of the doc type [typeId] when not null,
-  /// that the doc at [fromDocPath] reaches, in tree order.
-  List<CiteDoc> named(
-    String name, {
-    required String? typeId,
-    required String fromDocPath,
-  }) {
-    final docs = typeId == null
-        ? _byName[name] ?? const <IndexedDoc>[]
-        : _index.ofTypeNamed(typeId, name);
+  /// Returns the docs [docPart] names as `get` reads it, the citing doc at
+  /// [fromDocPath] reading its own target's twin.
+  ///
+  /// A text [DocIndex.resolve] refuses names no doc; a path never reads
+  /// against the working directory.
+  List<CiteDoc> resolved(String docPart, {required String fromDocPath}) {
     final own = _index.hasTwins ? _index.at(fromDocPath)?.target : null;
-    return [
-      for (final doc in docs)
-        if (doc.inTarget(own)) _citeDocOf(doc),
-    ];
+    try {
+      return [
+        for (final doc in _index.resolve(
+          docPart,
+          codeTarget: own,
+          fromWorkingDirectory: false,
+        ))
+          _citeDocOf(doc),
+      ];
+    } on IndexFault {
+      return const [];
+    } on TemplateFault {
+      return const [];
+    }
   }
+
+  /// Returns the doc the folder-relative path [written] in the doc at
+  /// [fromDocPath] reaches, as a link would, or null when it reaches none.
+  CiteDoc? reachedFrom(String written, {required String fromDocPath}) =>
+      switch (resolveDocLink(written, fromDocPath)) {
+        DocTarget(:final docPath) => at(docPath),
+        _ => null,
+      };
 
   /// Returns the doc at [docPath], or null when the index holds none there.
   CiteDoc? at(String docPath) => switch (_index.at(docPath)) {
     final doc? => _citeDocOf(doc),
     null => null,
   };
-
-  /// Returns the DocPaths whose file name is [fileName], each with its
-  /// segments, as `namesakesByFileName` groups them.
-  Map<String, List<String>> namesakes(String fileName) =>
-      namesakesIn(_index)[fileName] ?? const {};
 
   /// Returns the sections of the doc at [docPath], in file order.
   List<CiteSection> sectionsOf(String docPath) =>

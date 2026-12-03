@@ -65,12 +65,7 @@ class MigrateCommand extends SpecstoneCommand {
     final dryRun = args.flag('dry-run');
     final yes = args.flag('yes');
     final planHash = args.option('plan');
-    checkPlanFlags(
-      yes: yes,
-      planHash: planHash,
-      planCommand: 'specstone migrate',
-      dryRun: dryRun,
-    );
+    checkPlanFlags(yes: yes, planHash: planHash, dryRun: dryRun);
     final added = args.multiOption('add');
     if (!added.every(isPackName)) {
       usageException('--add takes a pack name in kebab-case');

@@ -104,7 +104,7 @@ Map<String, List<int>> _docBytes(Directory root) => {
 String _namingLine(Directory root, String address) {
   final doc = getDoc(root, address);
   final base = doc['base'];
-  return '==> ${doc['name']} (${doc['docType']}) · ${doc['path']} · base $base <==\n';
+  return '==> ${doc['docType']}:${doc['name']}@$base · ${doc['path']} <==\n';
 }
 
 /// The address a waiting line names [docPath] by.
@@ -380,6 +380,7 @@ void main() {
     expect(refusal.line, 2);
     expect(refusal.code, 'stamp_stale');
     expect(refusal.message, '$_login changed after $_old; judge it again');
+    expect(fault.run, ['specstone check $_arch']);
     expect(_docBytes(root), before);
   });
 

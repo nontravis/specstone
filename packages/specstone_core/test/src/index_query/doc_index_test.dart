@@ -82,6 +82,96 @@ void main() {
       }
     },
   );
+  test('SuffixUse.wholeDoc resolves a #<section key> or an @<hash> to the doc '
+      'before it', () {
+    for (final address in [
+      'feature:login#problem',
+      'login#problem',
+      'feature:login@7e11fc4a24d2',
+      'feature:login#problem@7e11fc4a24d2',
+    ]) {
+      expect(
+        paths(index.resolve(address, suffix: SuffixUse.wholeDoc)),
+        paths(index.resolve(address.split(RegExp('[#@]')).first)),
+        reason: address,
+      );
+    }
+    expect(
+      () => index.resolve('nosuch#problem', suffix: SuffixUse.wholeDoc),
+      throwsA(
+        isA<IndexFault>().having(
+          (f) => f.code,
+          'code',
+          IndexFaultCode.docNotFound,
+        ),
+      ),
+    );
+  });
+  test('SuffixUse.refuseWithRun refuses and names the refused suffix', () {
+    for (final (address, suffix) in [
+      ('feature:login#problem', '#problem'),
+      ('login#problem@7e11fc4a24d2', '#problem@7e11fc4a24d2'),
+      ('feature:login@7e11fc4a24d2', '@7e11fc4a24d2'),
+    ]) {
+      expect(
+        () => index.resolve(address, suffix: SuffixUse.refuseWithRun),
+        throwsA(
+          isA<IndexFault>()
+              .having((f) => f.code, 'code', IndexFaultCode.argumentInvalid)
+              .having((f) => f.message, 'message', contains(address))
+              .having((f) => f.refusedSuffix, 'refusedSuffix', suffix),
+        ),
+        reason: address,
+      );
+    }
+    expect(
+      () => index.resolve('feature:login#problem'),
+      throwsA(
+        isA<IndexFault>().having((f) => f.refusedSuffix, 'refusedSuffix', null),
+      ),
+    );
+  });
+  test('withoutBase drops a trailing @<hash> unless the whole text names a '
+      'doc', () async {
+    expect(index.withoutBase('login@7e11fc4a24d2'), 'login');
+    expect(
+      index.withoutBase('feature:login#problem@7e11fc4a24d2'),
+      'feature:login#problem',
+    );
+    expect(index.withoutBase('login#problem'), 'login#problem');
+    expect(index.withoutBase('login@7E11FC4A24D2'), 'login@7E11FC4A24D2');
+    final root = await writeLoginProject();
+    File('${root.path}/docs/notes/a@7e11fc4a24d2.md')
+      ..createSync(recursive: true)
+      ..writeAsStringSync('# Note\n');
+    final session = openSession(root);
+    addTearDown(session.close);
+    final names = session.index;
+    expect(
+      names.withoutBase('notes/a@7e11fc4a24d2.md'),
+      'notes/a@7e11fc4a24d2.md',
+    );
+  });
+  test(
+    'a doc path holding # or @ resolves whole under every SuffixUse',
+    () async {
+      final root = await writeLoginProject();
+      for (final name in ['c#_tips.md', 'a@7e11fc4a24d2.md']) {
+        File('${root.path}/docs/notes/$name')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('# Note\n');
+      }
+      final session = openSession(root);
+      addTearDown(session.close);
+      for (final use in SuffixUse.values) {
+        for (final address in ['notes/c#_tips.md', 'notes/a@7e11fc4a24d2.md']) {
+          expect(paths(session.index.resolve(address, suffix: use)), [
+            address,
+          ], reason: '$use $address');
+        }
+      }
+    },
+  );
   test('ofTypeNamed reads the docs of one type and Name from the index map, in '
       'tree order', () async {
     expect(paths(index.ofTypeNamed('feature', 'login')), [
@@ -972,6 +1062,139 @@ void main() {
         () => tree.resolve('zoom', codeTarget: 'flutter'),
         faultWith(IndexFaultCode.docNotFound),
       );
+    });
+  });
+
+  group('a doc_not_found names the close docs', () {
+    NameMiss missFor(DocIndex from, String address, {String? codeTarget}) {
+      try {
+        from.resolve(address, codeTarget: codeTarget);
+      } on IndexFault catch (fault) {
+        expect(fault.code, IndexFaultCode.docNotFound, reason: address);
+        return fault.misses.single;
+      }
+      throw StateError('$address resolved');
+    }
+
+    for (final (typed, close) in [
+      // A typo on the whole name, in tree order past the cap of 3.
+      ('logn', ['feature:login', 'api:login', 'architecture:login']),
+      // A typed name keeps its doc type, and a sole close doc is still a line.
+      ('feature:logn', ['feature:login']),
+      // Two letters swapped is one edit.
+      ('lgoin', ['feature:login', 'api:login', 'architecture:login']),
+      // A typo on the last segment.
+      ('login/email_logn', ['user_story:login/email_login']),
+      // A segment prefix: the shorter names first.
+      (
+        'email',
+        [
+          'user_story:login/email_login',
+          'nf:login/email_login/login_latency',
+          'fr:login/email_login/lock_after_failures',
+        ],
+      ),
+      ('password', ['reference:password_rules']),
+      // A folder under the docs root, as `docs/`, a trailing `/`, or neither:
+      // the doc the folder holds, then the docs below it.
+      for (final folder in [
+        'prds/features/f02_signup',
+        'prds/features/f02_signup/',
+        'docs/prds/features/f02_signup',
+        'features/f02_signup',
+        './prds/features/f02_signup',
+      ])
+        (
+          folder,
+          [
+            'feature:signup',
+            'user_story:signup/create_account',
+            'fr:signup/create_account/store_account',
+          ],
+        ),
+    ]) {
+      test('$typed gives $close, and resolves nothing', () {
+        final miss = missFor(index, typed);
+        expect(miss.given, typed);
+        expect(miss.closeAddresses, close);
+      });
+    }
+
+    for (final (typed, command) in [
+      ('zzzzzz', 'specstone search zzzzzz'),
+      ('login/zzzzzz', 'specstone search zzzzzz'),
+      ('fr:zzzzzz', 'specstone list fr'),
+      ('zz', 'specstone structure'),
+    ]) {
+      test('$typed with no close doc runs $command', () {
+        final miss = missFor(index, typed);
+        expect(miss.closeAddresses, isEmpty);
+        expect(miss.fallback, command);
+        expect(miss.getCommands, [command]);
+      });
+    }
+
+    test('a close doc becomes one get command each', () {
+      expect(missFor(index, 'feature:logn').getCommands, [
+        'specstone get feature:login',
+      ]);
+    });
+
+    test(
+      'a folder path from the working directory names the docs it holds',
+      () async {
+        final root = await writeLoginProject();
+        final session = openSession(
+          root,
+          workingDirectory: Directory('${root.path}/docs/specs'),
+        );
+        addTearDown(session.close);
+        expect(
+          missFor(session.index, '../prds/features/f02_signup/').closeAddresses,
+          [
+            'feature:signup',
+            'user_story:signup/create_account',
+            'fr:signup/create_account/store_account',
+          ],
+        );
+      },
+    );
+
+    test('a caught miss reads no close doc until a command asks', () {
+      final miss = missFor(index, 'logn');
+      expect(miss.isRead, isFalse);
+      expect(miss.closeAddresses, isNotEmpty);
+      expect(miss.isRead, isTrue);
+    });
+
+    test('a parent value as typed keeps its text and takes the type of the '
+        'parent', () {
+      final miss = index.missOf('logn', typeId: 'feature');
+      expect(miss.given, 'logn');
+      expect(miss.closeAddresses, ['feature:login']);
+    });
+
+    test('a code target keeps its docs and the shared docs, and rides on '
+        'the fallback', () async {
+      final root = await writeTree({
+        '.specstone/templates/architecture.yaml':
+            'id: architecture\nper_target: true\n',
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}targets:\n'
+            '  flutter:\n    code_root: flutter_lib\n'
+            '  jaspr:\n    code_root: jaspr_lib\n',
+        'flutter_lib/.keep': '',
+        'jaspr_lib/.keep': '',
+        'docs/specs/jaspr/f01_shop/f02_zoom/ARCHITECTURE.md':
+            '# Zoom architecture\n',
+      });
+      final session = openSession(root);
+      addTearDown(session.close);
+      final jaspr = missFor(session.index, 'zoon', codeTarget: 'jaspr');
+      expect(jaspr.closeAddresses, hasLength(1));
+      final flutter = missFor(session.index, 'zoon', codeTarget: 'flutter');
+      expect(flutter.closeAddresses, isEmpty);
+      expect(flutter.fallback, 'specstone search zoon --target flutter');
     });
   });
 }

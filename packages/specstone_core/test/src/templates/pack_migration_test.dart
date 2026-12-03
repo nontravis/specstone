@@ -346,6 +346,21 @@ void main() {
     expect(step.touches('feature'), isFalse);
   });
 
+  test('a journey_step_refs step parses with its doc type', () {
+    final step = parseMigrationsOf('''
+- from: 1.34.0
+  steps:
+    - journey_step_refs: {doc_type: journey}
+''').single.steps.single;
+
+    expect(step, isA<JourneyStepRefs>());
+    step as JourneyStepRefs;
+    expect(step.kind, 'journey_step_refs');
+    expect(step.docType, 'journey');
+    expect(step.touches('journey'), isTrue);
+    expect(step.touches('feature'), isFalse);
+  });
+
   test('a bullet_lines step missing a key is missing_key', () {
     for (final key in ['doc_type', 'section', 'prefixes']) {
       final keys = {

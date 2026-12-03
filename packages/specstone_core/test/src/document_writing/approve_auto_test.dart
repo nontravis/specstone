@@ -741,8 +741,9 @@ void main() {
               (f) => f.message,
               'message',
               'changed since their hash was taken: $_fr; '
-                  'read each again and approve it with its new hash',
-            ),
+                  'approve each with its new hash',
+            )
+            .having((f) => f.run, 'run', isEmpty),
       ),
     );
     expect(readDoc(root, check.loginStory), storyBefore);

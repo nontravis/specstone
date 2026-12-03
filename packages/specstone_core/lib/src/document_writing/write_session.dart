@@ -313,10 +313,12 @@ final class WriteSession {
     String address, {
     String? codeTarget,
     List<IndexedDoc> planned = const [],
+    SuffixUse suffix = SuffixUse.refuse,
   }) => typedTargetOf(
     index.withPlanned(planned),
     address,
     codeTarget: codeTarget,
+    suffix: suffix,
   );
 
   /// Returns the one doc of [parentTypeId] among the docs [value] names.
@@ -332,6 +334,7 @@ final class WriteSession {
     String parentTypeId, {
     String? codeTarget,
     List<IndexedDoc> planned = const [],
+    SuffixUse suffix = SuffixUse.refuse,
   }) {
     final names = index.withPlanned(planned);
     final List<IndexedDoc> named;
@@ -340,16 +343,19 @@ final class WriteSession {
       named = names.resolve(
         hasTypePrefix ? value : '$parentTypeId:$value',
         codeTarget: codeTarget,
+        suffix: suffix,
       );
     } on IndexFault catch (fault) {
       if (fault.code != IndexFaultCode.docNotFound) rethrow;
-      throw _noParent(parentTypeId, value);
+      throw _noParent(names, parentTypeId, value, codeTarget);
     }
     final parents = [
       for (final doc in named)
         if (doc.docTypeId == parentTypeId) doc,
     ];
-    if (parents.isEmpty) throw _noParent(parentTypeId, value);
+    if (parents.isEmpty) {
+      throw _noParent(names, parentTypeId, value, codeTarget);
+    }
     if (parents.length > 1) {
       throw IndexFault(
         IndexFaultCode.argumentInvalid,
@@ -579,9 +585,11 @@ void refuseMigratePending(
       MoveJournal.requireRecorded(folder, homeDirectory: homeDirectory);
       throw WriteFault(
         WriteFaultCode.migratePending,
-        'a migration is unfinished; run specstone migrate '
-        '$ownerConfirmationWays, to finish it, then run the command again',
+        'a migration is unfinished; the Owner finishes it with migrate, '
+        '$ownerConfirmationWays',
         file: MoveJournal.journalPath,
+        run: ['specstone migrate'],
+        rerun: true,
       );
     }
     if (File.fromUri(folder.uri.resolve(projectConfigPath)).existsSync()) {
@@ -646,9 +654,15 @@ RenderFault cannotRead(String path, FileSystemException error) => RenderFault(
   'cannot read $path: ${error.osError?.message ?? error.message}',
 );
 
-IndexFault _noParent(String parentTypeId, String value) => IndexFault(
+IndexFault _noParent(
+  DocIndex names,
+  String parentTypeId,
+  String value,
+  String? codeTarget,
+) => IndexFault(
   IndexFaultCode.docNotFound,
   'no $parentTypeId doc carries the name $value',
+  misses: [names.missOf(value, typeId: parentTypeId, codeTarget: codeTarget)],
 );
 
 /// Returns the one typed doc [address] names among the docs of [names].
@@ -658,8 +672,13 @@ IndexFault _noParent(String parentTypeId, String value) => IndexFault(
 /// `argument_invalid` for an address that names 2 or more docs, listing each
 /// as `<doc type>:<name>` or its DocPath, or whose end 2 or more names share;
 /// `doc_not_found` when it names none; a `TemplateFault` passes through.
-IndexedDoc typedTargetOf(DocIndex names, String address, {String? codeTarget}) {
-  final found = names.resolve(address, codeTarget: codeTarget);
+IndexedDoc typedTargetOf(
+  DocIndex names,
+  String address, {
+  String? codeTarget,
+  SuffixUse suffix = SuffixUse.refuse,
+}) {
+  final found = names.resolve(address, codeTarget: codeTarget, suffix: suffix);
   final typed = [
     for (final doc in found)
       if (doc.docTypeId != null) doc,

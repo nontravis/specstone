@@ -65,7 +65,7 @@ Map<String, String> _thenHolds(String tail) => edit(loginStory, [
 Future<String> _copiedThen(String tail) async {
   final f = await _open([
     '### 1. Start',
-    'step: $_story S1',
+    'step: $_story#S1',
   ], extra: _thenHolds(tail));
   return _copy(f).single.text.split('\n').last;
 }
@@ -83,7 +83,7 @@ void main() {
         '### 4. Fourth',
         '### 5. Fifth',
         '### 3x. Branch',
-        'step: $_story S1',
+        'step: $_story#S1',
         'after: 2',
       ]);
 
@@ -127,9 +127,9 @@ void main() {
     test('a step naming no scenario is still drawn', () async {
       final f = await _open([
         '### 1. Start',
-        'step: $_story S9',
+        'step: $_story#S9',
         '### 2. Next',
-        'step: no/such_story S1',
+        'step: no/such_story#S1',
         'after: 1',
       ]);
 
@@ -145,7 +145,7 @@ void main() {
       final f = await _open([
         '### 1. Start',
         '### 2. Next',
-        'step: $_story S1',
+        'step: $_story#S1',
         'after: 7',
       ]);
 
@@ -160,7 +160,7 @@ void main() {
       final f = await _open([
         '### 1. Start',
         '### 2. Next',
-        'step: $_story S1',
+        'step: $_story#S1',
         'after: 7',
         '### 3. Last',
       ]);
@@ -248,9 +248,9 @@ void main() {
       () async {
         final f = await _open([
           '### 1. Start',
-          'step: $_story S1',
+          'step: $_story#S1',
           '### 2. Next',
-          'step: $_story S2',
+          'step: $_story#S2',
           'after: 1',
         ]);
 
@@ -277,11 +277,11 @@ void main() {
         '### 1. Start',
         '### 2. Next',
         'then: 9',
-        'step: $_story S1',
+        'step: $_story#S1',
         'after: 1',
         '### 3. Third',
         'after: 1',
-        'step: $_story S2',
+        'step: $_story#S2',
       ]);
 
       expect(_copy(f).map(_below), [4, 7]);
@@ -290,7 +290,7 @@ void main() {
     test('a Then line that wraps onto a second line is '
         'copied whole', () async {
       final f = await _open(
-        ['### 1. Start', 'step: $_story S1'],
+        ['### 1. Start', 'step: $_story#S1'],
         extra: edit(loginStory, [
           (
             '- **Then** the Agent sees the home page',
@@ -306,7 +306,7 @@ void main() {
     });
 
     test('S9 of a two-scenario story gets no block', () async {
-      final f = await _open(['### 1. Start', 'step: $_story S9']);
+      final f = await _open(['### 1. Start', 'step: $_story#S9']);
 
       expect(_copy(f), isEmpty);
     });
@@ -314,9 +314,9 @@ void main() {
     test('two steps naming one scenario get a block each', () async {
       final f = await _open([
         '### 1. Start',
-        'step: $_story S1',
+        'step: $_story#S1',
         '### 2. Again',
-        'step: $_story S1',
+        'step: $_story#S1',
       ]);
 
       final blocks = _copy(f);
@@ -329,7 +329,7 @@ void main() {
 
     test('S1 copies Scenario 1, not Scenario 10', () async {
       final f = await _open(
-        ['### 1. Start', 'step: $_story S1'],
+        ['### 1. Start', 'step: $_story#S1'],
         extra: edit(loginStory, [
           (
             '## Acceptance Criteria\n',
@@ -345,7 +345,7 @@ void main() {
     });
 
     test('a step naming no story gets no block', () async {
-      final f = await _open(['### 1. Start', 'step: no/such_story S1']);
+      final f = await _open(['### 1. Start', 'step: no/such_story#S1']);
 
       expect(_copy(f), isEmpty);
     });
@@ -371,7 +371,7 @@ void main() {
     test('a link that leaves the docs root still reaches '
         'its file, and a definition moves too', () async {
       final f = await _open(
-        ['### 1. Start', 'step: $_story S1'],
+        ['### 1. Start', 'step: $_story#S1'],
         extra: _thenHolds(
           '[code](../../../../../lib/a.dart) and [spec][s]\n\n'
           '[s]: <../FEATURE.md>',
@@ -432,29 +432,39 @@ void main() {
     }
 
     test('a resolving step: becomes a link', () async {
-      final text = await linked(['### 1. Start', 'step: $_story S1']);
+      final text = await linked(['### 1. Start', 'step: $_story#S1']);
 
       expect(
         text,
         _journeyText([
           '### 1. Start',
-          'step: [$_story S1]($_ownStory#$anchor)',
+          'step: [$_story#S1]($_ownStory#$anchor)',
         ]),
       );
     });
 
+    test(
+      'a <story>#S<N> step: becomes a link whose text keeps that form',
+      () async {
+        final text = await linked(['### 1. Start', 'step: $_story#S1']);
+
+        expect(text, contains('step: [$_story#S1]($_ownStory#$anchor)\n'));
+        expect(text, isNot(contains('$_story S1')));
+      },
+    );
+
     test('an old link takes the current path and anchor', () async {
       final text = await linked([
         '### 1. Start',
-        'step: [$_story S1](../old/USER_STORY.md#scenario-3-gone)',
+        'step: [$_story#S1](../old/USER_STORY.md#scenario-3-gone)',
       ]);
 
-      expect(text, contains('step: [$_story S1]($_ownStory#$anchor)\n'));
+      expect(text, contains('step: [$_story#S1]($_ownStory#$anchor)\n'));
       expect(text, isNot(contains('old')));
     });
 
     test('an old link keeps a code span and an escape in its text', () async {
-      for (final text in ['`$_story S1`', r'login/email\_login S1']) {
+      for (final text in ['`$_story#S1`', r'login/email\_login#S1']) {
         final text2 = await linked([
           '### 1. Start',
           'step: [$text](../old.md#x)',
@@ -466,11 +476,11 @@ void main() {
 
     test('an old link keeps every byte outside its destination', () async {
       final cases = {
-        '[$_story S1](../old.md#x "the start")':
-            '[$_story S1]($_ownStory#$anchor "the start")',
-        '[$_story S1](<../old x.md#x>)': '[$_story S1](<$_ownStory#$anchor>)',
-        '[$_story S1]($_ownStory#$anchor "the start")':
-            '[$_story S1]($_ownStory#$anchor "the start")',
+        '[$_story#S1](../old.md#x "the start")':
+            '[$_story#S1]($_ownStory#$anchor "the start")',
+        '[$_story#S1](<../old x.md#x>)': '[$_story#S1](<$_ownStory#$anchor>)',
+        '[$_story#S1]($_ownStory#$anchor "the start")':
+            '[$_story#S1]($_ownStory#$anchor "the start")',
       };
       for (final MapEntry(key: written, value: expected) in cases.entries) {
         final text = await linked(['### 1. Start', 'step: $written']);
@@ -481,7 +491,7 @@ void main() {
 
     test('a link takes the suffixed anchor when an earlier heading of the '
         'story shares its scenario heading slug', () async {
-      const lines = ['### 1. Start', 'step: $_story S1'];
+      const lines = ['### 1. Start', 'step: $_story#S1'];
       final f = await _open(
         lines,
         extra: edit(loginStory, [
@@ -500,7 +510,7 @@ void main() {
         docPath: _journeyPath,
       );
 
-      expect(text, contains('step: [$_story S1]($_ownStory#$anchor-1)\n'));
+      expect(text, contains('step: [$_story#S1]($_ownStory#$anchor-1)\n'));
     });
 
     test('a story path with a space and a ) is written encoded and read '
@@ -510,19 +520,19 @@ void main() {
         'prds/features/f01_login/us09_a b)c/USER_STORY.md',
       );
 
-      final read = readStepLine('[$_story S1]($path#x)');
+      final read = readStepLine('[$_story#S1]($path#x)');
 
       expect(path, '../../features/f01_login/us09_a%20b%29c/USER_STORY.md');
-      expect(read.value, '$_story S1');
+      expect(read.value, '$_story#S1');
       expect(read.destination, '$path#x');
     });
 
     test('a step: naming no scenario stays as written', () async {
       const lines = [
         '### 1. Start',
-        'step: $_story S9',
+        'step: $_story#S9',
         '### 2. Next',
-        'step: [no/such_story S1](../gone.md#x)',
+        'step: [no/such_story#S1](../gone.md#x)',
         '### 3. Third',
         'step: not a target',
       ];
@@ -551,7 +561,7 @@ void main() {
     });
 
     test('stepsOfIndexed reads the steps of an indexed journey', () async {
-      final f = await _open(['### 1. Start', 'step: $_story S1']);
+      final f = await _open(['### 1. Start', 'step: $_story#S1']);
       final journey = f.index.docs.singleWhere(
         (d) => d.docPath == _journeyPath,
       );

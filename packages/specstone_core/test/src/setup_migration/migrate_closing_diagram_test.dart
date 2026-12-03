@@ -79,11 +79,11 @@ void main() {
         (f) => f.kind == FindingKind.diagramParseFailed,
       );
       expect(parseFindings, hasLength(1));
-      expect(
-        out.toString().trim().split('\n').last,
-        'check: ${report.findings.length} findings left; '
-        'run specstone check to see them',
-      );
+      final lines = out.toString().trim().split('\n');
+      expect(lines.sublist(lines.length - 2), [
+        'check: ${report.findings.length} findings left',
+        'run: specstone check',
+      ]);
     },
     skip: !hasGit
         ? 'git is not available'
@@ -134,11 +134,11 @@ void main() {
         (f) => f.kind == FindingKind.diagramParseTimedOut,
       );
       expect(timedOut, hasLength(1));
-      expect(
-        out.toString().trim().split('\n').last,
-        'check: ${report.findings.length} findings left; '
-        'run specstone check to see them',
-      );
+      final lines = out.toString().trim().split('\n');
+      expect(lines.sublist(lines.length - 2), [
+        'check: ${report.findings.length} findings left',
+        'run: specstone check',
+      ]);
     },
     skip: !hasGit
         ? 'git is not available'

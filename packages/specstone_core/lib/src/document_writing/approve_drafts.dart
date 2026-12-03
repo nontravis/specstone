@@ -306,9 +306,10 @@ List<DraftView> _draftViewsOf(
 /// name approves only the one draft it names, never those under
 /// it. Every name resolves to a draft before the lock, and under the lock every
 /// hash is checked before the first write, so a refused name or a changed
-/// draft approves nothing. The answer prints `approved <doc type>:<name>` per
-/// draft, in tree order, and its JSON is `{"approved": [...]}`. [codeTarget]
-/// keeps each name to that code target's docs and the shared docs.
+/// draft approves nothing. The answer prints `approved <printed name>` per
+/// draft, a DocPath for a twin, in tree order, and its JSON is
+/// `{"approved": [...]}`. [codeTarget] keeps each name to that code target's
+/// docs and the shared docs.
 /// The generated blocks of [generators] the approvals make stale are
 /// rewritten in the same write ([writeApprovals]); each such doc gets a
 /// `rewrote` line and a place in the json's `rewritten`.
@@ -342,14 +343,23 @@ ReadAnswer approveNamed(
         ))
           doc,
     ];
-    if (changed.isNotEmpty) throw changedSinceHashed(changed);
+    if (changed.isNotEmpty) {
+      throw changedSinceHashed(
+        session.index,
+        changed,
+        readable: [
+          for (final doc in changed)
+            if (current[doc.docPath] != null) doc,
+        ],
+      );
+    }
     final written = writeApprovals(session, [
       for (final doc in drafts) ApprovalWrite(doc, current[doc.docPath]!),
     ], generators: generators);
     pruneApprovedCopiesLocked(session);
     return written;
   });
-  final approved = drafts.map(addressOf).toList();
+  final approved = drafts.map(session.index.addressOf).toList();
   return ReadAnswer(
     text:
         '${approved.map((address) => 'approved $address\n').join()}'

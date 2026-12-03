@@ -15,7 +15,7 @@ import 'package:specstone_core/src/index_query/models/bundle_entry.dart';
 import 'package:specstone_core/src/index_query/models/bundle_text.dart';
 import 'package:specstone_core/src/index_query/models/read_plan.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart'
-    show ReadAnswer, nameWithType, stubLine, stubListName;
+    show ReadAnswer, stubLineOf, stubLoadedBy;
 import 'package:specstone_core/src/rendering/render_fault.dart';
 import 'package:test/test.dart';
 
@@ -66,6 +66,7 @@ ContextAnswer _answerOf(
     for (var i = 0; i < count; i++)
       BundleEntry(
         doc: _doc('d$i'),
+        name: 'fr:d$i',
         summary: false,
         kind: BundleEntryKind.doc,
         sectionKey: null,
@@ -100,6 +101,7 @@ BundleEntry _entryOf(
   bool loaded = false,
 }) => BundleEntry(
   doc: _doc(name),
+  name: 'fr:$name',
   summary: summary,
   kind: kind,
   sectionKey: sectionKey,
@@ -156,13 +158,13 @@ ContextAnswer _splitOf(
 BundleText _closedRefsOf(int count, {Set<int> moved = const {}}) {
   final blocks = [
     for (var i = 0; i < count; i++)
-      '==> r$i (fr) · prds/r$i.md <==\n## Statement\nx',
+      '==> fr:r$i · prds/r$i.md <==\n## Statement\nx',
   ];
   final starts = [for (var i = 0; i < count; i++) 4 * i + 1];
   return BundleText(
     text:
         '${blocks.join('\n\n')}\n==> bundle: $count docs, 9 tokens <==\n'
-        '${[for (var i = 0; i < count; i++) '- r$i (fr)\n'].join()}',
+        '${[for (var i = 0; i < count; i++) '- fr:r$i\n'].join()}',
     tokens: 9,
     entries: [
       for (var i = 0; i < count; i++)
@@ -182,7 +184,7 @@ String _lineOf(int tokens) => 'x' * (4 * tokens);
 
 /// Returns one block of a read-first file: its naming line, then [body].
 List<String> _blockOf(int index, List<String> body) => [
-  '==> p$index (fr) · prds/p$index.md <==',
+  '==> fr:p$index · prds/p$index.md <==',
   ...body,
 ];
 
@@ -202,7 +204,7 @@ BundleText _planFileOf(
   }
   lines
     ..add('==> bundle: ${blocks.length} docs, 1 tokens <==')
-    ..add('- p0 (fr)');
+    ..add('- fr:p0');
   final text = '${lines.join('\n')}\n';
   return BundleText(text: text, entries: entries, tokens: tokenSizeOf(text));
 }
@@ -573,6 +575,7 @@ void main() {
         entries: [
           BundleEntry(
             doc: _doc('one'),
+            name: 'fr:one',
             summary: false,
             kind: BundleEntryKind.doc,
             sectionKey: null,
@@ -587,6 +590,7 @@ void main() {
           ),
           BundleEntry(
             doc: _doc('two'),
+            name: 'fr:two',
             summary: false,
             kind: BundleEntryKind.cited,
             sectionKey: 'statement',
@@ -598,6 +602,7 @@ void main() {
           ),
           BundleEntry(
             doc: _doc('three'),
+            name: 'fr:three',
             summary: false,
             kind: BundleEntryKind.cited,
             sectionKey: 'edge_cases',
@@ -609,6 +614,7 @@ void main() {
           ),
           BundleEntry(
             doc: _doc('four'),
+            name: 'fr:four',
             summary: true,
             kind: BundleEntryKind.doc,
             sectionKey: null,
@@ -620,6 +626,7 @@ void main() {
           ),
           BundleEntry(
             doc: _doc('five'),
+            name: 'fr:five',
             summary: true,
             kind: BundleEntryKind.cited,
             sectionKey: null,
@@ -630,6 +637,7 @@ void main() {
             sections: const [],
           ),
           const BundleEntry(
+            name: 'prds/notes.txt',
             doc: IndexedDoc(
               docPath: 'prds/notes.txt',
               name: 'prds/notes.txt',
@@ -651,11 +659,11 @@ void main() {
       expect(
         bundleIndex(answer, '/work/shop/.specstone/bundles/x.design.txt'),
         '==> bundle: 2 docs, 42 tokens, 14 lines · /work/shop/.specstone/bundles/x.design.txt <==\n'
-        '- one (fr) · 1-3 · statement 2, edge_cases 3\n'
-        '- two (fr) · 5-6 · cited statement · statement 5\n'
-        '- three (fr) · 8-8 · cited edge_cases [E01]\n'
-        '- four (fr) · 10-10 · summary · use_case 10\n'
-        '- five (fr) · 12-12 · summary · cited\n'
+        '- fr:one · 1-3 · statement 2, edge_cases 3\n'
+        '- fr:two · 5-6 · cited statement · statement 5\n'
+        '- fr:three · 8-8 · cited edge_cases [E01]\n'
+        '- fr:four · 10-10 · summary · use_case 10\n'
+        '- fr:five · 12-12 · summary · cited\n'
         '- prds/notes.txt · 14-14 · cited\n',
       );
     });
@@ -686,26 +694,26 @@ void main() {
     test('a code target line, the header, and 198 entries make 200 lines and keep their sections', () {
       final index = bundleIndex(withTarget(_answerOf(198)), '/p');
       expect(const LineSplitter().convert(index), hasLength(200));
-      expect(index, contains('- d197 (fr) · 395-395 · statement0 395\n'));
+      expect(index, contains('- fr:d197 · 395-395 · statement0 395\n'));
     });
     test('a code target line, the header, and 199 entries pass 200 lines and drop the sections', () {
       final index = bundleIndex(withTarget(_answerOf(199)), '/p');
       expect(const LineSplitter().convert(index), hasLength(201));
-      expect(index, contains('- d198 (fr) · 397-397\n'));
+      expect(index, contains('- fr:d198 · 397-397\n'));
       expect(index, isNot(contains('statement0')));
     });
 
     test('an index of 200 lines keeps its sections', () {
       final index = bundleIndex(_answerOf(199), '/p');
       expect(const LineSplitter().convert(index), hasLength(200));
-      expect(index, contains('- d198 (fr) · 397-397 · statement0 397\n'));
+      expect(index, contains('- fr:d198 · 397-397 · statement0 397\n'));
     });
     test('an index past 200 lines lists every doc and no section', () {
       final index = bundleIndex(_answerOf(200), '/p');
       final lines = const LineSplitter().convert(index);
       expect(lines, hasLength(201));
-      expect(lines[1], '- d0 (fr) · 1-1');
-      expect(lines.last, '- d199 (fr) · 399-399');
+      expect(lines[1], '- fr:d0 · 1-1');
+      expect(lines.last, '- fr:d199 · 399-399');
       expect(index, isNot(contains('statement')));
     });
     test('an index past 8 KiB lists every doc and no section', () {
@@ -718,12 +726,12 @@ void main() {
       final index = bundleIndex(answer, '/p');
       expect(const LineSplitter().convert(index), hasLength(11));
       expect(index, isNot(contains('a_long_section_key_')));
-      expect(index, endsWith('- d9 (fr) · 19-19\n'));
+      expect(index, endsWith('- fr:d9 · 19-19\n'));
     });
     test('an index of exactly 8,192 bytes keeps its sections', () {
       const shown = '/p';
       const header = '==> bundle: 1 docs, 7 tokens, 2 lines · $shown <==\n';
-      const fixed = '- d0 (fr) · 1-1 · ';
+      const fixed = '- fr:d0 · 1-1 · ';
       final room = 8192 - utf8.encode('$header$fixed').length - ' 1\n'.length;
       final answer = _answerOf(1, key: 'k' * (room - 1));
       final index = bundleIndex(answer, shown);
@@ -786,7 +794,7 @@ void main() {
         refsPath: '/p/b.refs.txt',
       );
       expect(const LineSplitter().convert(kept), hasLength(201));
-      expect(kept, contains('- d194 (fr) · 389-389 · statement 389\n'));
+      expect(kept, contains('- fr:d194 · 389-389 · statement 389\n'));
       final dropped = bundleIndex(
         _splitOf(196, 1, mode: BundleMode.implement),
         '/p/b.txt',
@@ -795,7 +803,7 @@ void main() {
       final lines = const LineSplitter().convert(dropped);
       expect(lines[1], 'read whole, in 1 read: lines 1-392');
       expect(dropped, isNot(contains('statement')));
-      expect(lines, contains('- d195 (fr) · 391-391'));
+      expect(lines, contains('- fr:d195 · 391-391'));
     });
     // D3
     test('the last two index lines repeat the read-first header and the read plan line in implement, design, and review', () {
@@ -830,7 +838,7 @@ void main() {
       final lines = const LineSplitter().convert(
         bundleIndex(answer, '/p/b.txt', refsPath: '/p/b.refs.txt'),
       );
-      expect(lines, contains('- d197 (fr) · 395-395'));
+      expect(lines, contains('- fr:d197 · 395-395'));
       expect(lines.join('\n'), isNot(contains('statement')));
       expect(lines[lines.length - 2], lines[0]);
       expect(lines.last, 'read whole, in 1 read: lines 1-396');
@@ -847,13 +855,14 @@ void main() {
         bundleIndex(query, '/p/b.txt'),
       );
       expect(lines, hasLength(2));
-      expect(lines.last, '- d0 (fr) · 1-1');
+      expect(lines.last, '- fr:d0 · 1-1');
     });
   });
 
   group('bundleIndex and its --json hold each feature pattern part', () {
     BundleEntry docEntry(String name, int first, int last) => BundleEntry(
       doc: _doc(name),
+      name: 'fr:$name',
       summary: false,
       kind: BundleEntryKind.doc,
       sectionKey: null,
@@ -864,6 +873,7 @@ void main() {
       sections: [EntrySection(key: 'statement', first: first)],
     );
     BundleEntry partEntry(String id, int first, int last) => BundleEntry(
+      name: 'feature:login',
       doc: const IndexedDoc(
         docPath: 'prds/features/f01_login/FEATURE.md',
         docTypeId: 'feature',
@@ -896,9 +906,9 @@ void main() {
         bundleIndex(answerOf('design'), '/p/b.txt'),
         '==> bundle: 2 docs, 9 tokens, 8 lines · /p/b.txt <==\n'
         'read whole, in 1 read: lines 1-8\n'
-        '- login (fr) · 1-2 · statement 1\n'
+        '- fr:login · 1-2 · statement 1\n'
         '- auth (feature pattern) · 4-5\n'
-        '- story (fr) · 7-8 · statement 7\n'
+        '- fr:story · 7-8 · statement 7\n'
         '==> bundle: 2 docs, 9 tokens, 8 lines · /p/b.txt <==\n'
         'read whole, in 1 read: lines 1-8\n',
       );
@@ -1004,12 +1014,12 @@ void main() {
       expect(
         bundleIndex(splitAnswer(), '/p/b.txt', refsPath: '/p/b.refs.txt'),
         '==> bundle: 1 docs, 5 tokens, 4 lines · /p/b.txt <==\n'
-        '- one (fr) · 1-2 · statement 2\n'
-        '- one (fr) · 4-4 · names\n'
+        '- fr:one · 1-2 · statement 2\n'
+        '- fr:one · 4-4 · names\n'
         '==> bundle: 1 docs, 3 tokens, 4 lines · /p/b.refs.txt <==\n'
-        '- two (fr) · 1-1 · summary\n'
-        '- three (fr) · 3-3 · cited statement [E01] · statement 3\n'
-        '- one (fr) · 4-4 · cited by [INV-14]\n',
+        '- fr:two · 1-1 · summary\n'
+        '- fr:three · 3-3 · cited statement [E01] · statement 3\n'
+        '- fr:one · 4-4 · cited by [INV-14]\n',
       );
     });
     test('a code target line comes first, before both headers', () {
@@ -1031,8 +1041,8 @@ void main() {
         refsPath: '/p/b.refs.txt',
       );
       expect(const LineSplitter().convert(index), hasLength(200));
-      expect(index, contains('- d98 (fr) · 197-197 · statement 197\n'));
-      expect(index, contains('- r98 (fr) · 197-197 · statement 197\n'));
+      expect(index, contains('- fr:d98 · 197-197 · statement 197\n'));
+      expect(index, contains('- fr:r98 · 197-197 · statement 197\n'));
     });
     test('the index bound counts both files together: 201 lines drop the sections of both and keep every doc', () {
       final index = bundleIndex(
@@ -1043,8 +1053,8 @@ void main() {
       final lines = const LineSplitter().convert(index);
       expect(lines, hasLength(201));
       expect(index, isNot(contains('statement')));
-      expect(lines, contains('- d99 (fr) · 199-199'));
-      expect(lines.last, '- r98 (fr) · 197-197');
+      expect(lines, contains('- fr:d99 · 199-199'));
+      expect(lines.last, '- fr:r98 · 197-197');
     });
 
     test('--json adds a refs object of {out, tokens, lines, docs}, and docs hold docs and appended parts only', () {
@@ -1126,50 +1136,47 @@ void main() {
       expect(lines.where(RegExp('^$pattern\$').hasMatch), hasLength(1));
     }
 
-    test(
-      'implement: picked docs and cited parts, a fenced ## line no section',
-      () async {
-        final index = await indexWith(_layoutDocs);
-        final answer = answerContext(
+    test('implement: picked docs and cited parts, a fenced ## line no section', () async {
+      final index = await indexWith(_layoutDocs);
+      final answer = answerContext(
+        index,
+        pickBundle(
           index,
-          pickBundle(
-            index,
-            ['login/email_login'],
-            BundleMode.implement,
-            noProject: false,
-          ),
-          targets: ['login/email_login'],
-        );
-        expectPlaced(answer);
-        final feature = answer.entries.singleWhere(
-          (e) => e.doc.name == 'login' && e.doc.docTypeId == 'feature',
-        );
-        expect(
-          [for (final s in feature.sections) s.key],
-          ['problem', 'out_of_scope'],
-        );
-        expectIndexLine(
-          answer,
-          r'- login \(feature\) · \d+-\d+ · problem \d+, out_of_scope \d+',
-        );
-        expectIndexLine(
-          answer,
-          r'- signup \(architecture\) · \d+-\d+ · cited components · components \d+',
-        );
-        expectIndexLine(
-          answer,
-          r'- signup \(rulebook\) · \d+-\d+ · cited invariants \[INV-14\]',
-        );
-        expectIndexLine(
-          answer,
-          r'- signup/create_account \(user_story\) · \d+-\d+ · summary · cited · use_case \d+',
-        );
-        expect(
-          answer.entries.where((e) => e.kind != BundleEntryKind.cited),
-          hasLength(11),
-        );
-      },
-    );
+          ['login/email_login'],
+          BundleMode.implement,
+          noProject: false,
+        ),
+        targets: ['login/email_login'],
+      );
+      expectPlaced(answer);
+      final feature = answer.entries.singleWhere(
+        (e) => e.doc.name == 'login' && e.doc.docTypeId == 'feature',
+      );
+      expect(
+        [for (final s in feature.sections) s.key],
+        ['problem', 'out_of_scope'],
+      );
+      expectIndexLine(
+        answer,
+        r'- feature:login · \d+-\d+ · problem \d+, out_of_scope \d+',
+      );
+      expectIndexLine(
+        answer,
+        r'- architecture:signup · \d+-\d+ · cited components · components \d+',
+      );
+      expectIndexLine(
+        answer,
+        r'- rulebook:signup · \d+-\d+ · cited invariants \[INV-14\]',
+      );
+      expectIndexLine(
+        answer,
+        r'- user_story:signup/create_account · \d+-\d+ · summary · cited · use_case \d+',
+      );
+      expect(
+        answer.entries.where((e) => e.kind != BundleEntryKind.cited),
+        hasLength(11),
+      );
+    });
     test('the suffix moves no index range, read plan, or section line', () async {
       final index = await indexWith(_layoutDocs);
       final answer = answerContext(
@@ -1196,7 +1203,7 @@ void main() {
       expect(lines[problem.first], 'Users sign in.');
       expectIndexLine(
         answer,
-        '- login \\(feature\\) · \\d+-\\d+ · problem ${problem.first}, out_of_scope \\d+',
+        '- feature:login · \\d+-\\d+ · problem ${problem.first}, out_of_scope \\d+',
       );
     });
     test(
@@ -1217,7 +1224,7 @@ void main() {
         expectPlaced(answer);
         expectIndexLine(
           answer,
-          r'- login/email_login \(user_story\) · \d+-\d+ · summary · use_case \d+',
+          r'- user_story:login/email_login · \d+-\d+ · summary · use_case \d+',
         );
       },
     );
@@ -1240,10 +1247,7 @@ void main() {
         targets: ['login/email_login'],
       );
       expectPlaced(answer);
-      expectIndexLine(
-        answer,
-        r'- fewer_resets \(measurement\) · (\d+)-\1 · cited',
-      );
+      expectIndexLine(answer, r'- measurement:fewer_resets · (\d+)-\1 · cited');
       final entry = bundleIndexJson(answer, '/p')['docs']! as List;
       expect(
         entry.firstWhere((d) => (d as Map)['name'] == 'fewer_resets'),
@@ -1267,7 +1271,7 @@ void main() {
       expectPlaced(answer);
       expectIndexLine(
         answer,
-        r'- fewer_resets \(measurement\) · \d+-\d+ · summary · cited results · results \d+',
+        r'- measurement:fewer_resets · \d+-\d+ · summary · cited results · results \d+',
       );
       final docs = bundleIndexJson(answer, '/p')['docs']! as List;
       final row =
@@ -1340,15 +1344,14 @@ void main() {
 
       expect(
         lines.where(
-          RegExp(
-            r'^- login \(rulebook\) · \d+-\d+ · cited invariants \[INV-1\]',
-          ).hasMatch,
+          RegExp(r'^- rulebook:login · \d+-\d+ · cited invariants \[INV-1\]')
+              .hasMatch,
         ),
         hasLength(1),
       );
       expect(
         lines.where(
-          RegExp(r'^- login \(api\) · \d+-\d+ · cites fr_trace').hasMatch,
+          RegExp(r'^- api:login · \d+-\d+ · cites fr_trace').hasMatch,
         ),
         hasLength(1),
       );
@@ -1373,9 +1376,7 @@ void main() {
       final lines = bundleIndex(answer, '/p', refsPath: '/p.refs').split('\n');
 
       expect(
-        lines.where(
-          RegExp(r'^- login \(rulebook\) · \d+-\d+ · cites$').hasMatch,
-        ),
+        lines.where(RegExp(r'^- rulebook:login · \d+-\d+ · cites$').hasMatch),
         hasLength(1),
       );
     });
@@ -1418,11 +1419,11 @@ void main() {
       ).split('/p.refs <==\n');
       List<String> linesOf(String text) => [
         for (final line in text.split('\n'))
-          if (line.startsWith('- password_rules')) line,
+          if (line.startsWith('- reference:password_rules')) line,
       ];
 
       expect(linesOf(parts.first), isEmpty);
-      expect(answer.text, isNot(contains('password_rules (reference)')));
+      expect(answer.text, isNot(contains('reference:password_rules')));
       expect(linesOf(parts.last), hasLength(1));
       // The reference's one section is keyed `summary`; it is the section
       // list here, not the summary mark, which would sit before `cited`.
@@ -1432,7 +1433,7 @@ void main() {
       expect(
         linesOf(parts.last).single,
         matches(
-          '^- password_rules \\(reference\\) · \\d+-\\d+ · cited · summary $headerAt\$',
+          '^- reference:password_rules · \\d+-\\d+ · cited · summary $headerAt\$',
         ),
       );
     });
@@ -1452,15 +1453,14 @@ void main() {
       final firstLines = index.split('/p.refs <==\n').first.split('\n');
       expect(
         firstLines.where(
-          RegExp(
-            r'^- login \(rulebook\) · \d+-\d+ · cited invariants \[INV-1\]',
-          ).hasMatch,
+          RegExp(r'^- rulebook:login · \d+-\d+ · cited invariants \[INV-1\]')
+              .hasMatch,
         ),
         hasLength(1),
       );
       expect(
         firstLines.where(
-          RegExp(r'^- login \(api\) · \d+-\d+ · cites fr_trace').hasMatch,
+          RegExp(r'^- api:login · \d+-\d+ · cites fr_trace').hasMatch,
         ),
         hasLength(1),
       );
@@ -1471,9 +1471,9 @@ void main() {
       expect(api, containsPair('cited', false));
       expect(api, containsPair('cites', true));
       for (final type in ['rulebook', 'api']) {
-        final lines = refsLines.where((l) => l.startsWith('- login ($type)'));
+        final lines = refsLines.where((l) => l.startsWith('- $type:login'));
         expect(lines, hasLength(1), reason: type);
-        expect(lines.single, matches(RegExp(r'^- login \(\w+\) · \d+-\d+')));
+        expect(lines.single, matches(RegExp('^- $type:login · \\d+-\\d+')));
         expect(lines.single, isNot(contains('cite')), reason: type);
       }
     });
@@ -1565,7 +1565,7 @@ void main() {
     const matrixRow =
         '- email_login/validate_credentials E01: `a wrong password`';
     const matrixHeader = '## Verification matrix {#verification_matrix}';
-    const recordName = 'login (implementation)';
+    const recordName = 'implementation:login';
 
     String record({required bool hasMatrix}) =>
         "---\nstatuses:\n  - 'email_login:planned'\n---\n\n"
@@ -1776,7 +1776,7 @@ void main() {
 
   group('cited-by parts of a split design answer', () {
     const domain = 'docs/specs/f01_login/DOMAIN.md';
-    const domainName = 'login (rulebook)';
+    const domainName = 'rulebook:login';
     const link = '../f01_login/DOMAIN.md';
     const guide = 'docs/specs/topics/guide.md';
 
@@ -1842,7 +1842,7 @@ void main() {
       expect(listed, matches(RegExp(r' · cited by \[#entities\]$')));
       expect(
         answer.refs!.text,
-        contains('$naming\n  · cited by guide (charter) — #purpose\n'),
+        contains('$naming\n  · cited by charter:guide#purpose\n'),
       );
       final entry = domainParts(answer).single;
       expect((entry.sectionKey, entry.itemId), ('entities', null));
@@ -1882,7 +1882,7 @@ void main() {
       );
 
       expect(domainParts(answer), isEmpty);
-      expect(answer.refs!.text, isNot(contains('cited by guide (charter)')));
+      expect(answer.refs!.text, isNot(contains('cited by charter:guide')));
     });
   });
 
@@ -1964,10 +1964,7 @@ void main() {
       for (final (i, entry) in original.entries.indexed) {
         final first = entry.first + count + 1;
         final last = entry.last + count + 1;
-        expect(
-          written[i],
-          startsWith('- ${nameWithType(entry.doc)} · $first-$last'),
-        );
+        expect(written[i], startsWith('- ${entry.name} · $first-$last'));
       }
       final tokens = tokenSizeOf(refs.readAsStringSync());
       expect(written.skip(count), [
@@ -2323,8 +2320,8 @@ void main() {
         index,
         '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
         'read whole, in 1 read: lines 1-4\n'
-        '- d0 (fr) · 1-1 · statement 1\n'
-        '- d1 (fr) · 3-3 · statement 3\n'
+        '- fr:d0 · 1-1 · statement 1\n'
+        '- fr:d1 · 3-3 · statement 3\n'
         '==> bundle: 3 docs, 7 tokens, 6 lines · /p/b.refs.txt <==\n'
         'read whole, in 1 read: lines 1-6\n'
         '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
@@ -2343,7 +2340,7 @@ void main() {
         contains(
           '==> bundle: 3 docs, 7 tokens, 6 lines · /p/b.refs.txt <==\n'
           'read whole, in 1 read: lines 1-6\n'
-          '- r0 (fr) · 1-1 · statement 1\n',
+          '- fr:r0 · 1-1 · statement 1\n',
         ),
       );
     });
@@ -2358,8 +2355,8 @@ void main() {
         index,
         '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
         'read whole, in 1 read: lines 1-4\n'
-        '- d0 (fr) · 1-1 · statement 1\n'
-        '- d1 (fr) · 3-3 · statement 3\n'
+        '- fr:d0 · 1-1 · statement 1\n'
+        '- fr:d1 · 3-3 · statement 3\n'
         '==> bundle: 3 docs, 7 tokens, 6 lines · /p/b.refs.txt <==\n'
         '==> bundle: 2 docs, 7 tokens, 4 lines · /p/b.txt <==\n'
         'read whole, in 1 read: lines 1-4\n',
@@ -2500,7 +2497,7 @@ void main() {
           '/p/b.txt',
           refsPath: '/p/b.refs.txt',
         );
-        expect(fits, contains('- d194 (fr) · 389-389 · statement 389\n'));
+        expect(fits, contains('- fr:d194 · 389-389 · statement 389\n'));
         expect(
           fits,
           endsWith(
@@ -2516,7 +2513,7 @@ void main() {
           refsPath: '/p/b.refs.txt',
         );
         expect(past, isNot(contains('statement')));
-        expect(past, contains('- d195 (fr) · 391-391\n'));
+        expect(past, contains('- fr:d195 · 391-391\n'));
         expect(
           past,
           endsWith(
@@ -2549,7 +2546,7 @@ void main() {
         '/p/b.txt',
         refsPath: '/p/b.refs.txt',
       );
-      expect(kept, contains('- r0 (fr) · 1-1 · statement 1\n'));
+      expect(kept, contains('- fr:r0 · 1-1 · statement 1\n'));
       final past = bundleIndex(
         designOf(194),
         '/p/b.txt',
@@ -2561,7 +2558,7 @@ void main() {
         contains(
           '1 docs, 7 tokens, 2 lines · /p/b.refs.txt <==\n'
           '$refsPlan'
-          '- r0 (fr) · 1-1\n',
+          '- fr:r0 · 1-1\n',
         ),
       );
     });
@@ -2595,9 +2592,9 @@ void main() {
       );
       expect(reply.text, isNot(contains('statement')));
       final lines = File('${project.path}/out/b.refs.txt').readAsLinesSync();
-      expect(lines[0], '- r0 (fr) · 5-7 · statement 6');
-      expect(lines[2], '- r2 (fr) · 13-15 · statement 14');
-      expect(lines[4], '==> r0 (fr) · prds/r0.md <==');
+      expect(lines[0], '- fr:r0 · 5-7 · statement 6');
+      expect(lines[2], '- fr:r2 · 13-15 · statement 14');
+      expect(lines[4], '==> fr:r0 · prds/r0.md <==');
     });
 
     test('design keeps both indexes on stdout and no head', () async {
@@ -2725,7 +2722,7 @@ void main() {
       }
       for (final section in [head, list]) {
         expect(
-          section.where((line) => line.contains('(domain)')),
+          section.where((line) => line.contains('domain:')),
           everyElement(endsWith(moved)),
         );
       }
@@ -2751,7 +2748,7 @@ void main() {
       expect(entry.moved, isTrue);
       final head = lines.takeWhile((line) => line.startsWith('- '));
       expect(
-        head.singleWhere((line) => line.contains('(component_group)')),
+        head.singleWhere((line) => line.contains('component_group:')),
         endsWith(moved),
       );
     });
@@ -2771,10 +2768,10 @@ void main() {
       );
       final readFirst = answer.text.split('\n');
       final refs = answer.refs!.text.split('\n');
-      final stubName = stubListName(stub.doc);
-      expect(readFirst, contains(stubLine(stub.doc)));
+      final stubName = '${stub.name} · loaded by $stubLoadedBy';
+      expect(readFirst, contains(stubLineOf(stub.name, stub.doc.docPath)));
       expect(readFirst, contains('- $stubName'));
-      expect(refs, isNot(contains(stubLine(stub.doc))));
+      expect(refs, isNot(contains(stubLineOf(stub.name, stub.doc.docPath))));
       expect(refs.where((line) => line.contains(stubName)), isEmpty);
       expect(lines.where((line) => line.contains(stubName)), isEmpty);
     });
@@ -2789,7 +2786,7 @@ void main() {
           refsPath: '/p/b.refs.txt',
         );
         expect(index, isNot(contains('statement')));
-        expect(index, contains('- r0 (fr) · 1-1$moved\n'));
+        expect(index, contains('- fr:r0 · 1-1$moved\n'));
       },
     );
 
@@ -2992,7 +2989,7 @@ void main() {
       expect(
         answer.readFirst.text.trimRight(),
         endsWith(
-          'Read a summary doc whole with: specstone context <name> --for implement',
+          'run: specstone context component_group:buttons --for implement',
         ),
       );
     },
@@ -3051,7 +3048,7 @@ void main() {
         expect(
           reply.text,
           contains(
-            '- ${nameWithType(inFirst.doc)} · ${inFirst.first}-${inFirst.last}'
+            '- ${inFirst.name} · ${inFirst.first}-${inFirst.last}'
             '$mark\n',
           ),
         );
@@ -3061,7 +3058,7 @@ void main() {
           lines
               .takeWhile((line) => line.startsWith('- '))
               .singleWhere((line) => line.endsWith(mark)),
-          '- ${nameWithType(inRefs.doc)} · ${inRefs.first + shift}-'
+          '- ${inRefs.name} · ${inRefs.first + shift}-'
           '${inRefs.last + shift}$mark',
         );
         final plain = reply.text
@@ -3089,7 +3086,7 @@ void main() {
         'docType': e.doc.docTypeId,
         'path': e.doc.docPath,
         'lines': [e.first + shift, e.last + shift],
-        'tokens': tokenSizeOf(stubLine(e.doc)),
+        'tokens': tokenSizeOf(stubLineOf(e.name, e.doc.docPath)),
         'loadedBy': 'CLAUDE.md',
         'sections': <Object?>[],
       };
@@ -3106,8 +3103,14 @@ void main() {
       final inRefs = stubOf(answer.refs!, project);
       final shift = answer.refs!.entries.length + 1;
       final first = answer.text.split('\n');
-      expect(first[inFirst.first - 1], stubLine(inFirst.doc));
-      expect(lines[inRefs.first + shift - 1], stubLine(inRefs.doc));
+      expect(
+        first[inFirst.first - 1],
+        stubLineOf(inFirst.name, inFirst.doc.docPath),
+      );
+      expect(
+        lines[inRefs.first + shift - 1],
+        stubLineOf(inRefs.name, inRefs.doc.docPath),
+      );
       expect(
         answer.refs!.entries.where((e) => e.doc.docPath == techStack),
         isEmpty,
@@ -3115,7 +3118,7 @@ void main() {
       expect(
         lines.takeWhile((line) => line.startsWith('- ')),
         contains(
-          '- ${nameWithType(inRefs.doc)} · ${inRefs.first + shift}-'
+          '- ${inRefs.name} · ${inRefs.first + shift}-'
           '${inRefs.last + shift}$mark',
         ),
       );
@@ -3142,8 +3145,8 @@ void main() {
           refsPath: '/p/b.refs.txt',
         );
         expect(index, isNot(contains('statement')));
-        expect(index, contains('- d5 (fr) · 11-11$mark\n'));
-        expect(index, contains('- d198 (fr) · 397-397\n'));
+        expect(index, contains('- fr:d5 · 11-11$mark\n'));
+        expect(index, contains('- fr:d198 · 397-397\n'));
       },
     );
 
@@ -3171,12 +3174,15 @@ void main() {
           .cast<Map<String, Object?>>()
           .singleWhere((d) => d['path'] == project);
       expect(listed['lines'], [inRefs.first + shift, inRefs.last + shift]);
-      expect(lines[inRefs.first + shift - 1], stubLine(inRefs.doc));
+      expect(
+        lines[inRefs.first + shift - 1],
+        stubLineOf(inRefs.name, inRefs.doc.docPath),
+      );
       expect(
         lines
             .takeWhile((line) => line.startsWith('- '))
-            .singleWhere((line) => line.contains(nameWithType(inRefs.doc))),
-        '- ${nameWithType(inRefs.doc)} · ${inRefs.first + shift}-'
+            .singleWhere((line) => line.contains(inRefs.name)),
+        '- ${inRefs.name} · ${inRefs.first + shift}-'
         '${inRefs.last + shift}$mark',
       );
     });

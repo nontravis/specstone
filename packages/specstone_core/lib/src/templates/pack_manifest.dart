@@ -258,6 +258,27 @@ final class PackManifest {
     }
   }
 
+  /// Throws `unknown_value` for the first `journey_step_refs` step whose
+  /// `doc_type` is outside [layerLists].
+  ///
+  /// The key is `migrations[<i>].steps[<j>].journey_step_refs.doc_type`.
+  void checkJourneyStepRefTargets(Map<String, DocTypeLayers> layerLists) {
+    for (final (i, migration) in migrations.indexed) {
+      for (final (j, step) in migration.steps.indexed) {
+        if (step is! JourneyStepRefs) continue;
+        if (laterFoldedIds(i, j).contains(step.docType)) continue;
+        if (layerLists.containsKey(step.docType)) continue;
+        throw TemplateFault(
+          FaultCode.unknownValue,
+          'the journey_step_refs doc type ${step.docType} is not a doc type '
+          'the packs define',
+          file: file,
+          key: 'migrations[$i].steps[$j].journey_step_refs.doc_type',
+        );
+      }
+    }
+  }
+
   /// Throws `unknown_value` for the first `mark_retrim` id that names no doc
   /// type of [layerLists] or no section any layer of a listed type or of its
   /// `extends` chain defines, a layer that disables the section included.

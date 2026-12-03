@@ -222,17 +222,17 @@ String? rewriteScenarioSteps(
         )
         .firstOrNull;
     if (relabel == null) return null;
-    final story = relabel.targetStory;
-    final number = 'S${relabel.toNumber}';
+    final label = StepTarget(relabel.targetStory, relabel.toNumber).label;
     if (_isStepLink(value)) {
-      return _withLinkText(value, (text) {
-        final storied = text.replaceFirst(target.identity, story);
-        return storied.replaceFirst(RegExp(r'S[^\s`\]]*(?=`?$)'), number);
-      });
+      return _withLinkText(
+        value,
+        (text) =>
+            text.startsWith('`') && text.endsWith('`') ? '`$label`' : label,
+      );
     }
     final written = value.trim();
     final at = value.indexOf(written);
-    return '${value.substring(0, at)}$story $number'
+    return '${value.substring(0, at)}$label'
         '${value.substring(at + written.length)}';
   }
 

@@ -42,12 +42,12 @@ LinkCite classifyLink(
   if (anchor == null || anchor.isEmpty) return const DocCite();
   return switch (target) {
     null => const UnresolvedCite(),
-    OtherAnchorTarget() => const OtherAnchorCite(),
+    WholeDocTarget() => const DocCite(),
     HeadingBlockTarget(:final headingLine) => HeadingBlockCite(
       headingLine: headingLine,
     ),
     SectionTarget(:final sectionIndex) => switch (sectionAt(sectionIndex)) {
-      null => const OtherAnchorCite(),
+      null => const DocCite(),
       final section => _sectionCite(link.text, section),
     },
   };
@@ -65,6 +65,45 @@ List<CitedSection> citedSectionsOf(DocContent content, MergedDocType? type) {
         isAcceptanceCriteria: templates[at]?.id == acceptanceSectionId,
       ),
   ];
+}
+
+/// Returns the index of the section of [facts] that holds file line [line],
+/// its header line included, or -1 for a line before the first section.
+int sectionIndexHolding(LineFacts facts, int line) =>
+    facts.sectionLines.lastIndexWhere((start) => start <= line);
+
+/// Returns the key of the section of [sections] that holds file line [line],
+/// the lead's key for a line before the first section.
+///
+/// [facts] are the line facts of the doc [sections] came from.
+String sectionKeyAt(List<CitedSection> sections, LineFacts facts, int line) {
+  final at = sectionIndexHolding(facts, line);
+  return at < 0 ? leadKey : sections[at].key;
+}
+
+/// Returns where file line [line] of the doc [content] holds sits, as its
+/// [address] and `#<section key>`; a frontmatter line gives [address] alone.
+///
+/// [type] gives the sections their template keys; the lead's key stands for a
+/// line before the first section.
+String docPlaceOf(
+  String address,
+  DocContent content,
+  MergedDocType? type,
+  int line,
+) {
+  final frontmatter = content.frontmatterText;
+  final frontmatterLines = frontmatter == null
+      ? 0
+      : '\n'.allMatches(frontmatter).length +
+            (frontmatter.endsWith('\n') ? 0 : 1);
+  if (line <= frontmatterLines) return address;
+  final key = sectionKeyAt(
+    citedSectionsOf(content, type),
+    content.lineFacts,
+    line,
+  );
+  return '$address#$key';
 }
 
 LinkCite _sectionCite(String text, CitedSection section) {
@@ -85,8 +124,8 @@ LinkCite _sectionCite(String text, CitedSection section) {
   return SectionCite(sectionKey: section.key);
 }
 
-/// The target of an anchor: a `##` section or a `###` heading
-/// block.
+/// The target of an anchor: a `##` section, a `###` heading block, or the
+/// whole doc.
 sealed class AnchorTarget {
   const new();
 }
@@ -109,34 +148,38 @@ final class HeadingBlockTarget extends AnchorTarget {
   final int headingLine;
 }
 
-/// The anchor exists in the doc but names no `##` section and no
-/// `###` block it can place; never a broken pointer.
-final class OtherAnchorTarget extends AnchorTarget {
+/// The anchor names no section the doc can place: the cite is the whole doc,
+/// as a link with no fragment gives.
+final class WholeDocTarget extends AnchorTarget {
   const new();
 }
 
-/// Returns what [anchor] names in [facts]: the `##` section that holds it,
-/// the `###` heading block it points at, [OtherAnchorTarget] when the
-/// anchor exists but names neither, or null when it exists in no anchor set.
+/// Returns what [anchor] names in [facts]: the `###` heading block it points
+/// at, the `##` section that holds it, [WholeDocTarget] when no section
+/// holds it, or null when it exists in no anchor set.
 ///
-/// An html id, the title, a heading below `###`, and a heading whose line
-/// the scan cannot pair with its slug (so none is guessed at) are
-/// other anchors; so is any anchor of a doc whose anchor set is unknown,
-/// which `check` never reports.
+/// A heading of level 1 or below `###` names the section that holds its line.
+/// The title, an html id (which holds no line), a heading before the first
+/// section, a heading whose line the scan cannot pair with its slug (so none
+/// is guessed at), and any anchor of a doc whose anchor set is unknown (which
+/// `check` never reports) name the doc.
 AnchorTarget? anchorTargetOf(LineFacts facts, String anchor) {
   final anchors = facts.anchors;
-  if (anchors == null) return const OtherAnchorTarget();
+  if (anchors == null) return const WholeDocTarget();
   if (!anchors.holds(anchor)) return null;
   final lines = facts.headingLines;
   final index = anchors.headingSlugs.indexOf(anchor);
-  if (lines == null || index < 0) return const OtherAnchorTarget();
-  final level = anchors.headingLevels[index];
-  if (level < 2 || level > 3) return const OtherAnchorTarget();
+  if (lines == null || index < 0) return const WholeDocTarget();
   final line = lines[index];
+  final level = anchors.headingLevels[index];
+  if (level == 3) return HeadingBlockTarget(headingLine: line);
   if (level == 2 && facts.sectionLines.contains(line)) {
     return SectionTarget(sectionIndex: facts.sectionLines.indexOf(line));
   }
-  return HeadingBlockTarget(headingLine: line);
+  final holding = sectionIndexHolding(facts, line);
+  return holding < 0
+      ? const WholeDocTarget()
+      : SectionTarget(sectionIndex: holding);
 }
 
 /// Returns each pair of adjacent item links on [line], the text of the

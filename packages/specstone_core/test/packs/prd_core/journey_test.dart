@@ -39,6 +39,14 @@ void main() {
     expect(sectionOf(journey, 'goal').maxLines, 1);
   });
 
+  test('the steps guide names a step as <story identity>#S<N>', () {
+    final steps = sectionOf(journey, 'steps');
+
+    expect(steps.description, contains('`step: <story identity>#S<N>`'));
+    expect(steps.template, contains('"step: <story identity>#S<N>" line'));
+    expect(steps.description, isNot(contains(' S<N>')));
+  });
+
   test('the steps guide gives the branch lines', () {
     final description = sectionOf(journey, 'steps').description;
 
@@ -59,14 +67,16 @@ void main() {
     final index = await indexWith({
       'docs/prds/journeys/first_project_to_html/JOURNEY.md':
           '# First project to HTML\n\n## Goal\nShip a page.\n\n## Flow\n\n'
-          '## Steps\n### 1. Open the page\nstep: login/email_login S1\n',
+          '## Steps\n### 1. Open the page\nstep: login/email_login#S1\n',
     });
 
     expect(
       answerGet(index, ['journey:first_project_to_html']).text,
-      startsWith(
-        '==> first_project_to_html (journey) · '
-        'prds/journeys/first_project_to_html/JOURNEY.md · base ',
+      matches(
+        RegExp(
+          '^==> journey:first_project_to_html@[0-9a-f]{12} · '
+          r'prds/journeys/first_project_to_html/JOURNEY\.md <==\n',
+        ),
       ),
     );
   });

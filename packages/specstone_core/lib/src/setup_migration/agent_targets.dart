@@ -48,11 +48,8 @@ const _defaultInstructionName = 'AGENTS.md';
 const _agentsLinePrefix = 'agent files: ';
 const _malformedMessage =
     'the Specstone marker lines are malformed; repair the block by hand so '
-    'the file holds one BEGIN line and one END line after it, or neither, '
-    'then run the command again';
-const _fenceMessage =
-    'close the code fence that opens on this line, then run the command '
-    'again';
+    'the file holds one BEGIN line and one END line after it, or neither';
+const _fenceMessage = 'close the code fence that opens on this line';
 const _byteOrderMark = '﻿';
 final _separators = RegExp(r'[/\\]');
 final _beginToken = RegExp(r'<!-- BEGIN specstone v(\S+) -->');
@@ -867,23 +864,18 @@ final class _Survey {
                   : _fenceMessage,
               file: file.path,
               line: file.scan!.firstMarkerLine,
+              rerun: true,
             ),
       for (final MalformedSettingsFile(:path, :failure) in settings)
         MigrateFault(
           MigrateFaultCode.agentBlockMalformed,
-          '$failure; repair the file by hand so it is one JSON '
-          'object, then run the command again',
+          '$failure; repair the file by hand so it is one JSON object',
           file: path,
+          rerun: true,
         ),
     ];
     if (faults.isEmpty) return;
-    throw MigrateFault(
-      faults.first.code,
-      faults.first.message,
-      file: faults.first.file,
-      line: faults.first.line,
-      more: faults.skip(1).toList(),
-    );
+    throw faults.first.copyWith(more: faults.skip(1).toList());
   }
 }
 

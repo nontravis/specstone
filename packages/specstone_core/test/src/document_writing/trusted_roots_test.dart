@@ -90,7 +90,7 @@ ReadAnswer _setSignOutUseCase(Directory clone) {
     clone,
     (s) => answerSet(
       s,
-      SetRequest.parse(_signOutUseCase, base: base),
+      SetRequest.parse('$_signOutUseCase@$base'),
       'Signed out of every device.\n',
       generators: noGenerators,
     ),
@@ -156,7 +156,7 @@ Matcher _refusesOutside(String path) => throwsA(
         'message',
         allOf(
           startsWith('cannot write $path: '),
-          endsWith('run specstone trust at a terminal to allow it'),
+          endsWith('the Owner allows it at a terminal'),
         ),
       ),
 );
@@ -222,7 +222,7 @@ void main() {
                 'message',
                 'cannot write docs/$story2: the docs folder '
                     '${ext.resolveSymbolicLinksSync()} lies outside the '
-                    'project; run specstone trust at a terminal to allow it',
+                    'project; the Owner allows it at a terminal',
               ),
         ),
       );
@@ -254,8 +254,8 @@ void main() {
                 'message',
                 'cannot write docs/$story2: the project folder '
                     '${victim.resolveSymbolicLinksSync()} was reached through '
-                    'the docs link in ${clone.resolveSymbolicLinksSync()}; run '
-                    'specstone trust at a terminal to allow it',
+                    'the docs link in ${clone.resolveSymbolicLinksSync()}; the '
+                    'Owner allows it at a terminal',
               ),
         ),
       );
@@ -483,7 +483,7 @@ void main() {
                 'message',
                 'cannot write .specstone/trash/journal.json: the docs folder '
                     '${ext.resolveSymbolicLinksSync()} lies outside the '
-                    'project; run specstone trust at a terminal to allow it',
+                    'project; the Owner allows it at a terminal',
               ),
         ),
       );

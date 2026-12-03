@@ -9,7 +9,11 @@ import 'package:specstone_core/src/index_query/indexed_doc.dart';
 /// its feature, so `login` still names the feature beside its spec docs.
 IndexedDoc syncFeatureOf(DocIndex index, String target, {String? codeTarget}) {
   final features = [
-    for (final doc in index.resolve(target, codeTarget: codeTarget))
+    for (final doc in index.resolve(
+      target,
+      codeTarget: codeTarget,
+      suffix: SuffixUse.wholeDoc,
+    ))
       if (doc.docTypeId == featureType && index.parentOf(doc) == null) doc,
   ];
   if (features.length != 1) {

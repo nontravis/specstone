@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/document_writing/owner_confirmation.dart';
 import 'package:specstone_core/src/document_writing/root_trust.dart';
 import 'package:specstone_core/src/setup_migration/project_root.dart';
@@ -65,7 +66,10 @@ int runTrust(TrustRequest request) {
   request.out
     ..writeln('project root: ${trust.projectRoot.path}')
     ..writeln('docs root: ${trust.docsRoot.path}');
-  request.confirmation.requireTerminal('trust runs only');
+  request.confirmation.requireTerminal(
+    'trust runs only',
+    run: specstoneCommand(['trust']),
+  );
   trust.requireHome();
   request.out.write('trust these folders for writes? [y/N] ');
   if (request.readLine() != 'y') return 0;

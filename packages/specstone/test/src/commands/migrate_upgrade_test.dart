@@ -227,7 +227,8 @@ Map<String, String> _bytesUnder(Directory root) => {
 Matcher _endingWith(String commitLine) => matches(
   RegExp(
     '${RegExp.escape(commitLine)}'
-    r'check: \d+ findings left; run specstone check to see them\n$',
+    r'check: \d+ findings left\n'
+    r'run: specstone check\n$',
   ),
 );
 
@@ -1319,7 +1320,7 @@ sections:
           result.err,
           '.specstone/templates/runbook.yaml: sections.checklist: pack acme '
           '1.2.0 defines no section checklist and no step renames it; edit the '
-          'override, then run specstone migrate again\n',
+          'override\nrun: specstone ${args.join(' ')}\n',
         );
         expect(result.out, isEmpty);
       }
@@ -1476,7 +1477,8 @@ sections:
         resumed.out,
         matches(
           RegExp(
-            r'check: \d+ findings left; run specstone check to see them\n$',
+            r'check: \d+ findings left\n'
+            r'run: specstone check\n$',
           ),
         ),
       );
@@ -1508,8 +1510,8 @@ sections:
           'prds/runbooks/deploy/RUNBOOK.md: move_file of runbook moves '
           'prds/runbooks/{slug}/RUNBOOK.md to prds/runbooks/{slug}/PLAYBOOK.md, '
           'which the doc already there holds; move, rename, or merge each '
-          'listed doc or entry so the step no longer lands on it, then run '
-          'specstone migrate again\n',
+          'listed doc or entry so the step no longer lands on it\n'
+          'run: specstone ${args.join(' ')}\n',
         );
         expect(result.out, isEmpty);
       }
@@ -1537,8 +1539,8 @@ sections:
         result.err,
         'prds/runbooks/deploy/RUNBOOK.md: rename_section of runbook renames '
         'Steps to Procedure, which the doc already holds; move, rename, or '
-        'merge each listed doc or entry so the step no longer lands on it, '
-        'then run specstone migrate again\n',
+        'merge each listed doc or entry so the step no longer lands on it\n'
+        'run: specstone migrate\n',
       );
       expect(_subjects(root).single, 'legacy');
     });
@@ -1704,6 +1706,7 @@ sections:
             'pack upgrade: pins unchanged, agent files only\n'
             'commit 2, rewrites:\n'
             '  agent files: 1 files\n'
+            '  .specstone/config.yaml: agent_files_version $specstoneVersion\n'
             'apply? [y/N] ',
           ),
         );
@@ -1712,7 +1715,8 @@ sections:
           matches(
             RegExp(
               r'commit 2 [0-9a-f]+: refresh the Specstone agent files\n'
-              r'check: \d+ findings left; run specstone check to see them\n$',
+              r'check: \d+ findings left\n'
+              r'run: specstone check\n$',
             ),
           ),
         );
@@ -2332,7 +2336,7 @@ agent_file_roots:
       expect(
         result.stderr,
         startsWith(
-          'finish the pending migrate run first: run specstone migrate\n',
+          'finish the pending migrate run first\nrun: specstone migrate\n',
         ),
       );
     });
@@ -2358,6 +2362,79 @@ agent_file_roots:
     Future<Directory> skillsProject([String extra = '']) => gitFixture({
       '.specstone/config.yaml': '$skillsPins$extra',
       _gitignore: _ignoreFile,
+    });
+
+    test('the delete run lines of a refused remove each run, and the remove '
+        'then plans', () async {
+      final project = await gitFixture({
+        '.specstone/config.yaml': skillsPins,
+        _gitignore: _ignoreFile,
+        'docs/specs/skills/review.md': '# Review\n',
+        'docs/specs/zz/stray.md': '# Stray\n',
+      });
+
+      final refused = await _run(project, testHome(), [
+        'migrate',
+        '--remove',
+        'agent-skills',
+      ]);
+
+      expect(refused.status, 64, reason: refused.err);
+      final lines = [
+        for (final line in refused.err.split('\n'))
+          if (line.startsWith('run: specstone delete ')) line,
+      ];
+      expect(lines, [
+        'run: specstone delete skill:review',
+        'run: specstone delete specs/zz/stray.md',
+      ]);
+      for (final line in lines) {
+        final args = line.substring('run: specstone '.length).split(' ');
+        final deleted = await _run(
+          project,
+          testHome(),
+          args,
+          console: _owner(),
+        );
+        expect(deleted.status, 0, reason: '$line: ${deleted.err}');
+      }
+      final planned = await _run(project, testHome(), [
+        'migrate',
+        '--dry-run',
+        '--remove',
+        'agent-skills',
+      ]);
+      expect(planned.status, 0, reason: planned.err);
+    });
+
+    test('the delete run line of a leftover doc with a space in its path '
+        'runs as one target', () async {
+      final project = await gitFixture({
+        '.specstone/config.yaml': skillsPins,
+        _gitignore: _ignoreFile,
+        'docs/specs/zz/my notes.md': '# Notes\n',
+      });
+
+      final refused = await _run(project, testHome(), [
+        'migrate',
+        '--remove',
+        'agent-skills',
+      ]);
+
+      expect(refused.status, 64, reason: refused.err);
+      expect(
+        refused.err,
+        contains("run: specstone delete 'specs/zz/my notes.md'\n"),
+      );
+      final deleted = await _run(project, testHome(), [
+        'delete',
+        'specs/zz/my notes.md',
+      ], console: _owner());
+      expect(deleted.status, 0, reason: deleted.err);
+      expect(
+        File('${project.path}/docs/specs/zz/my notes.md').existsSync(),
+        isFalse,
+      );
     });
 
     test('--remove agent-skills at a terminal answered y leaves no '
@@ -2560,6 +2637,42 @@ agent_file_roots:
 
     final planLine = RegExp(r'^plan ([0-9a-f]+)$', multiLine: true);
     final skills = shippedPackVersions()['agent-skills'];
+
+    test('migrate --dry-run names the agent_files_version write on the config '
+        'line', () async {
+      final home = await _home();
+      final root = await gitFixture({
+        '.specstone/config.yaml':
+            '${_config('1.0.0')}agent_files_version: 1.0.0\n',
+        _gitignore: _ignoreFile,
+        _runbookPath: _runbookDoc,
+        _overridePath: 'sections: [{id: steps, required: true}]\n',
+      });
+
+      final dry = await _run(root, home, ['migrate', '--dry-run']);
+
+      expect(dry.status, 0, reason: dry.err);
+      const line =
+          '  .specstone/config.yaml: acme 1.2.0, '
+          'agent_files_version $specstoneVersion\n';
+      expect(dry.out, contains(line));
+      expect(dry.out.indexOf(line), lessThan(dry.out.indexOf('plan ')));
+      final printed = RegExp(r'agent_files_version (\S+)\n')
+          .firstMatch(dry.out)!
+          .group(1)!;
+      final hash = planLine.firstMatch(dry.out)!.group(1)!;
+      final applied = await _run(root, home, [
+        'migrate',
+        '--yes',
+        '--plan',
+        hash,
+      ]);
+      expect(applied.status, 0, reason: applied.err);
+      expect(
+        _read(root, '.specstone/config.yaml'),
+        contains('agent_files_version: $printed\n'),
+      );
+    });
 
     test('a dry run with an add prints its plan and hash and writes '
         'nothing', () async {

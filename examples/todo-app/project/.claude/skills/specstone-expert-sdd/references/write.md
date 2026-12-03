@@ -7,7 +7,7 @@ Rules 2 and 3 of `specstone-expert-sdd`.
 - Each write leaves a draft, a pointer write (`implements`, `covers`) excepted; never remove `draft: true`.
 - Take bases from `specstone get <type>:<name> --json` (`docs[0].bases.title`, `docs[0].bases.sections.<key>`,
   `docs[0].bases.fields.<id>`); each write prints the new one.
-- Pipe text to `specstone set <type>:<name>#<key> --base <hash>`, with `--field <id>` or `--title` for `#<key>`.
+- Pipe text to `specstone set <type>:<name>#<key>@<hash>`, with `--field <id>` or `--title` for `#<key>`.
 - A passage: `--replace` with `==> old <==`, the passage, `==> new <==`, the new one.
 - Omit a section body's `## ` line; give a list field its whole list; empty text drops the section or key.
 - Text between the title and the first `##` is `#_lead`.
@@ -25,8 +25,8 @@ Rules 2 and 3 of `specstone-expert-sdd`.
 
 ## Feature record (rule 2)
 
-- Write a feature's record at `<doc type>:<name>` from its bundle naming line `<name> (<doc type>)`, the line whose
-  path sits under `.specstone/records/`, never at a type of your own, since the feature's other spec docs share its
+- Write a feature's record at the name its bundle naming line prints, `<doc type>:<name>`, or the DocPath of a
+  per-target twin (two or more code targets), the line whose path sits under `.specstone/records/`, never at a type of your own, since the feature's other spec docs share its
   name.
 - With no saved bundle holding that naming line, first run one `specstone context <story> --for implement --out` on a
   story of that feature, with the code target the write takes.

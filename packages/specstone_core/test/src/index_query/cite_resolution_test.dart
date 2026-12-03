@@ -3,6 +3,7 @@
 
 import 'package:specstone_core/src/index_query/cite_resolution.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
+import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/models/cite_candidate.dart';
 import 'package:specstone_core/src/index_query/models/cite_item.dart';
 import 'package:test/test.dart';
@@ -178,18 +179,15 @@ void main() {
       expect(_markdown(_loginApi, link), '[INV-6](DOMAIN.md#invariants)');
     });
 
-    test(
-      'a path no doc folder reaches resolves by its deepest alignment',
-      () async {
-        final index = await _index();
-        final link = _resolve(
-          index,
-          'prds/features/f01_login/FEATURE.md',
-          _cite('specs/f01_login/DOMAIN.md'),
-        ) as CiteLink;
-        expect(link.docPath, _domain);
-      },
-    );
+    test('a DocPath no doc folder reaches resolves as get reads it', () async {
+      final index = await _index();
+      final link = _resolve(
+        index,
+        'prds/features/f01_login/FEATURE.md',
+        _cite('specs/f01_login/DOMAIN.md'),
+      ) as CiteLink;
+      expect(link.docPath, _domain);
+    });
 
     test('a name a feature and its three spec docs share, settled by an item ID only the domain doc holds, links that item', () async {
       final index = await _index();
@@ -308,6 +306,24 @@ void main() {
         _markdown(_loginApi, link),
         '[rulebook:login](DOMAIN.md#entities)',
       );
+    });
+
+    test('resolveCite names no doc for text DocIndex.resolve refuses, a folder-relative path aside', () async {
+      final index = await indexWith({
+        ..._domainWithInvariants,
+        'docs/contracts/space/space.md': '# Space\n',
+      });
+      expect(() => index.resolve('space.md'), throwsA(isA<IndexFault>()));
+      expect(
+        _resolve(index, _signupArchitecture, _cite('space.md')),
+        isA<CiteNoDoc>(),
+      );
+      final relative = _resolve(
+        index,
+        _signupArchitecture,
+        _cite('../f01_login/DOMAIN.md'),
+      );
+      expect((relative as CiteLink).docPath, _domain);
     });
 
     test('a name or a path no doc carries resolves to no doc', () async {

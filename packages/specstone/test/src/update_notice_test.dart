@@ -17,7 +17,7 @@ import '../helpers/write_runner.dart';
 const _running = '1.2.0';
 const _newest = '1.3.0';
 const _line =
-    'specstone $_newest is out (this is $_running); run specstone upgrade';
+    'specstone $_newest is out (this is $_running)\nrun: specstone upgrade';
 final _now = DateTime.utc(2026, 11, 15, 10);
 const _day = Duration(hours: 24);
 final String _anHourAgo = _now
@@ -288,6 +288,17 @@ void main() {
         'latest': _newest,
       });
       expect(notice.lineAfter(), _line);
+    });
+
+    test('the update notice ends with run: specstone upgrade', () async {
+      final home = await _home(
+        record: _recordText(_now.subtract(_day * 2), '1.1.0'),
+      );
+      final site = await _Site.open();
+      final notice = _notice(home, site)..start(const ['folder']);
+      await _until(() => _read(home)['latest'] == _newest);
+
+      expect(notice.lineAfter(), endsWith('\nrun: specstone upgrade'));
     });
 
     test(

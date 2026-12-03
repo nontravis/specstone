@@ -95,7 +95,7 @@ ReadAnswer answerSetBatch(
       ...refresh.steps,
     ];
     if (steps.isNotEmpty) MoveJournal(steps).run(session.journalTarget);
-    final answer = _answerOf(planned, checks, writes);
+    final answer = _answerOf(session.index, planned, checks, writes);
     return ReadAnswer(
       text: '${answer.text}${refresh.linesOf()}',
       json: {...answer.json, ...refresh.json},
@@ -434,7 +434,7 @@ Map<_Planned, _Checked> _checkBlocks(
       continue;
     }
     try {
-      final spliced = _splice(block, disk);
+      final spliced = _splice(session.index, block, disk);
       results[block] = _Checked(
         spliced,
         isChanged: layOutDoc(spliced.lfText, docType) != onDisk,
@@ -469,18 +469,20 @@ bool _isUneditedPart(_Planned block, LockedDoc disk) {
       printed.text == block.block.text;
 }
 
-SplicedDoc _splice(_Planned block, LockedDoc disk) => switch (block.target) {
-  null => _spliceWholeDoc(block, disk),
-  final target => splicePart(
-    doc: block.doc,
-    docType: block.docType,
-    lfText: disk.lfText,
-    sections: disk.sections,
-    target: target,
-    base: block.base,
-    text: block.block.text,
-  ),
-};
+SplicedDoc _splice(DocIndex index, _Planned block, LockedDoc disk) =>
+    switch (block.target) {
+      null => _spliceWholeDoc(index, block, disk),
+      final target => splicePart(
+        index: index,
+        doc: block.doc,
+        docType: block.docType,
+        lfText: disk.lfText,
+        sections: disk.sections,
+        target: target,
+        base: block.base,
+        text: block.block.text,
+      ),
+    };
 
 // MARK: - Whole-doc block
 
@@ -490,17 +492,17 @@ SplicedDoc _splice(_Planned block, LockedDoc disk) => switch (block.target) {
 /// field block it adds, changes, or removes takes [checkFieldWrite]; each
 /// section it removes takes the removal of a single `set`, which refuses a
 /// required one.
-SplicedDoc _spliceWholeDoc(_Planned block, LockedDoc disk) {
+SplicedDoc _spliceWholeDoc(DocIndex index, _Planned block, LockedDoc disk) {
   final currentBase = baseHashOf(disk.lfText);
   if (currentBase != block.base) {
-    throw _staleDoc(block.doc, block.base, currentBase, disk.lfText);
+    throw _staleDoc(index, block.doc, block.base, currentBase, disk.lfText);
   }
   final lfText = _wholeDocText(block.block.text, disk.lfText);
   final held = Doc.parse(disk.lfText);
   final proposed = Doc.parse(lfText);
   _checkTitleAndLead(block, held, proposed);
   final changedFields = _checkFields(block, held, proposed);
-  _checkRemovedSections(block, disk, lfText);
+  _checkRemovedSections(index, block, disk, lfText);
   return SplicedDoc(
     lfText: lfText,
     marksDraft: _marksDraft(block, disk.lfText, lfText, changedFields),
@@ -517,6 +519,7 @@ String _wholeDocText(String blockText, String diskLfText) =>
     : blockText;
 
 WriteFault _staleDoc(
+  DocIndex index,
   IndexedDoc doc,
   String sinceBase,
   String currentBase,
@@ -527,7 +530,7 @@ WriteFault _staleDoc(
   file: doc.docPath,
   key: _wholeDocKey,
   current: CurrentTarget(
-    heading: namingLine(doc, base: currentBase),
+    heading: namingLine(index, doc, base: currentBase),
     text: currentText,
     base: currentBase,
   ),
@@ -586,13 +589,19 @@ Map<String, KeyBlock> _fieldBlocks(Doc doc) {
 
 /// Runs the removal of each section of [disk] that [lfText] lacks through
 /// [splicePart], which refuses a required one as a single `set` does.
-void _checkRemovedSections(_Planned block, LockedDoc disk, String lfText) {
+void _checkRemovedSections(
+  DocIndex index,
+  _Planned block,
+  LockedDoc disk,
+  String lfText,
+) {
   final kept = {for (final s in _sectionsOf(block, lfText)) s.key};
   final removed = <String>{};
   for (final section in disk.sections) {
     // The first held section of a key is the one a single `set` of it reads.
     if (kept.contains(section.key) || !removed.add(section.key)) continue;
     splicePart(
+      index: index,
       doc: block.doc,
       docType: block.docType,
       lfText: disk.lfText,
@@ -677,6 +686,7 @@ _Write _writeOf(WriteSession session, _DocCheck check) {
     // The base of a block is its part's, which no other block of the doc
     // changes, so each block checks against the text spliced so far.
     final part = splicePart(
+      index: session.index,
       doc: next.doc,
       docType: next.docType,
       lfText: lfText,
@@ -691,7 +701,7 @@ _Write _writeOf(WriteSession session, _DocCheck check) {
   final docPath = check.doc.docPath;
   session.requireWritable(docPath);
   final retired = retireRemovedIds(
-    docPath: docPath,
+    docAddress: session.index.addressOf(check.doc),
     before: check.disk.lfText,
     after: lfText,
     type: check.docType,
@@ -711,6 +721,7 @@ _Write _writeOf(WriteSession session, _DocCheck check) {
 /// Returns one result line and one JSON object per block of [planned], in
 /// file order.
 ReadAnswer _answerOf(
+  DocIndex index,
   List<_Planned> planned,
   Map<String, _DocCheck> checks,
   Map<String, _Write> writes,
@@ -733,6 +744,7 @@ ReadAnswer _answerOf(
     final base = isWritten ? _baseOf(doc, block) : block.base;
     text.writeln(
       namingLine(
+        index,
         block.doc,
         sectionKey: block.isWholeDoc ? null : block.key,
         base: base,

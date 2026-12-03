@@ -1,6 +1,7 @@
 import 'package:specstone_core/src/consistency_check/check_context.dart';
 import 'package:specstone_core/src/doc_model/doc_path_shape.dart';
 import 'package:specstone_core/src/doc_model/path_pattern.dart';
+import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/templates/code_target.dart';
 
 /// The docs and files one check run reports on, and the code targets
@@ -42,7 +43,11 @@ final class CheckScope {
     final names = _twinNamesOf(context, codeTarget);
     final docPaths = <String>{};
     final folders = <String>{};
-    for (final doc in context.index.resolve(target, codeTarget: codeTarget)) {
+    for (final doc in context.index.resolve(
+      target,
+      codeTarget: codeTarget,
+      suffix: SuffixUse.wholeDoc,
+    )) {
       final type = context.typeOf(doc);
       final roots = type == null
           ? null

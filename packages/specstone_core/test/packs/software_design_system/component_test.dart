@@ -386,6 +386,14 @@ void main() {
       expect(lines, linesFlagged);
     });
 
+    test('a unit-suffixed token name in Specs gives no token_value', () async {
+      final lines = await flaggedSpecs(
+        '## Specs\n\n| medium | size-16px | motion-200ms |\n'
+        '| nudge | -0.5px | |\n',
+      );
+      expect(lines, ['| nudge | -0.5px | |']);
+    });
+
     test('a hex color or a unit value in another section of a component is '
         'no token_value', () async {
       final lines = await flaggedSpecs(

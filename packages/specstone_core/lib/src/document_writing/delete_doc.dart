@@ -6,6 +6,7 @@ import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_path_shape.dart';
 import 'package:specstone_core/src/doc_model/doc_splice.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/document_writing/approval.dart';
 import 'package:specstone_core/src/document_writing/generated_block_steps.dart';
 import 'package:specstone_core/src/document_writing/models/path_move.dart';
@@ -107,14 +108,27 @@ ReadAnswer answerDelete(
         planHash != _planHashOf(shown, shownDeleted)) {
       throw WriteFault(
         WriteFaultCode.planMismatch,
-        'the delete list is not the one the Owner saw in the dry run; run '
-        'specstone delete --dry-run again, show it, and ask for a new ok',
+        'the delete list is not the one the Owner saw in the dry run; show a '
+        'new dry run and ask for a new ok',
+        run: [
+          specstoneCommand([
+            'delete',
+            ...targets,
+            if (codeTarget != null) ...['--target', codeTarget],
+            '--dry-run',
+          ]),
+        ],
       );
     }
     final guarded = _guardedDocsOf(shown.files).isNotEmpty;
     if (guarded) {
       confirmation.refuseIfMissing(
         '${unit.subject} holds guarded docs; only the Owner deletes them,',
+        run: specstoneCommand([
+          'delete',
+          ...targets,
+          if (codeTarget != null) ...['--target', codeTarget],
+        ]),
       );
     }
     if (guarded && confirmation.prompts) {
@@ -369,7 +383,11 @@ _DeleteTarget _typedTarget(
   String address,
   String? codeTarget,
 ) {
-  final doc = session.target(address, codeTarget: codeTarget);
+  final doc = session.target(
+    address,
+    codeTarget: codeTarget,
+    suffix: SuffixUse.refuseWithRun,
+  );
   return _DeleteTarget(
     address: address,
     docPath: doc.docPath,
@@ -439,7 +457,8 @@ List<String> _checkReferrers(WriteSession session, _DeleteSet unit) {
       if (inUnit.contains(from.docPath)) continue;
       if (_isHistory(from, checkedFolders)) {
         dangling.add(
-          '${from.docPath} links into ${doc.docPath}; the link will dangle',
+          '${session.index.addressOf(from)} links into '
+          '${session.index.addressOf(doc)}; the link will dangle',
         );
       } else {
         blocking.add(from.docPath);
@@ -465,10 +484,13 @@ List<String> _mentionWarnings(WriteSession session, Set<String> inUnit) {
     final from = {
       for (final mention in mentionsByDoc[doc.docPath]!)
         if (mention.doc.isTyped && !inUnit.contains(mention.doc.docPath))
-          mention.doc.docPath,
+          mention.doc.docPath: mention.doc,
     };
-    for (final path in from) {
-      warnings.add('$path mentions ${doc.docPath}; the mention will dangle');
+    for (final source in from.values) {
+      warnings.add(
+        '${session.index.addressOf(source)} mentions '
+        '${session.index.addressOf(doc)}; the mention will dangle',
+      );
     }
   }
   return warnings;

@@ -112,6 +112,19 @@ void main() {
     expect(docsRoot.html, contains('<title>docs</title>'));
   });
 
+  test('the template warning ends with run: specstone format <path>', () async {
+    final build = await _build({
+      _featurePath:
+          '# F-05\n\n## Feature goal\n- **why:** share docs\n\n'
+          '## Feature name\n- **Human:** Rendering\n',
+    });
+
+    expect(
+      build.warnings.single.split('\n').last,
+      'run: specstone format $_featurePath',
+    );
+  });
+
   test(
     'renders sections as on disk and warns the doc does not match its template',
     () async {
@@ -126,12 +139,16 @@ void main() {
         lessThan(build.html.indexOf('Feature name')),
       );
       expect(build.warnings, [
-        'docs/$_featurePath does not match its template; run specstone format',
+        [
+          'feature:rendering does not match its template',
+          'run: specstone format $_featurePath',
+        ].join('\n'),
       ]);
 
       final cases = [
         (
           reason: 'layout drift',
+          name: 'feature:rendering',
           path: _featurePath,
           text:
               '# F-05\n\n## Feature name\n- **Human:** Rendering\n\n'
@@ -140,6 +157,7 @@ void main() {
         ),
         (
           reason: 'padded table cells',
+          name: 'user_story:rendering/a',
           path: _storyPath,
           text:
               '$_story\n| Name  | Done |\n|-------|------|\n| Alpha | yes  |\n',
@@ -147,18 +165,19 @@ void main() {
         ),
         (
           reason: 'unknown header',
+          name: 'user_story:rendering/a',
           path: _storyPath,
           text: '$_story\n## Notes\nx\n',
           shown: '<h2 id="doc-1-notes">Notes</h2>',
         ),
       ];
 
-      for (final (:reason, :path, :text, :shown) in cases) {
+      for (final (:reason, :name, :path, :text, :shown) in cases) {
         final drifted = await _build({path: text});
 
         expect(drifted.html, contains(shown), reason: reason);
         expect(drifted.warnings, [
-          'docs/$path does not match its template; run specstone format',
+          '$name does not match its template\nrun: specstone format $path',
         ], reason: reason);
       }
 
@@ -427,7 +446,7 @@ void main() {
 
   group('a doc the markdown parser fails on', () {
     const message =
-        'docs/$_frPath: the markdown parser failed; its body is shown as '
+        'functional_requirement:rendering/a/y: the markdown parser failed; its body is shown as '
         'plain text';
     const draftRow = '<tr><th>draft</th><td>true</td></tr>';
 
@@ -505,6 +524,51 @@ void main() {
         'docs/$_featureDir/us01_a/: cannot be read; skipped',
       ]);
     }, skip: unreadablePathSkipReason() ?? false);
+  });
+
+  test('a warning names a doc as the index does: its DocPath when two targets '
+      'hold that name, else <doc type>:<name>', () async {
+    const twinType =
+        'id: architecture\n'
+        'description: One architecture doc per target.\n'
+        'path: specs/f{nn}_{slug}/ARCHITECTURE.md\n'
+        'per_target: true\n';
+    const soloType =
+        'id: domain\n'
+        'description: One domain doc per target.\n'
+        'path: specs/f{nn}_{slug}/DOMAIN.md\n'
+        'per_target: true\n';
+    const drifted = '# Toast\n\n## Notes\nx\n';
+    final build = await _build(
+      {
+        'specs/flutter/f02_toast/ARCHITECTURE.md': drifted,
+        'specs/jaspr/f02_toast/ARCHITECTURE.md': drifted,
+        'specs/flutter/f02_toast/DOMAIN.md': drifted,
+      },
+      extra: {
+        'architecture.yaml': twinType,
+        'domain.yaml': soloType,
+        'implementation.yaml': _recordType,
+      },
+      beforeBuild: (root) {
+        File('${root.path}/.specstone/config.yaml').writeAsStringSync(
+          'packs:\n  prd-core: 1.1.0\ntargets:\n'
+          '  flutter:\n    code_root: flutter_lib\n'
+          '  jaspr:\n    code_root: jaspr_lib\n',
+        );
+        Directory('${root.path}/flutter_lib').createSync();
+        Directory('${root.path}/jaspr_lib').createSync();
+      },
+    );
+
+    expect(
+      [for (final w in build.warnings) w.split('\n').first],
+      [
+        'specs/flutter/f02_toast/ARCHITECTURE.md does not match its template',
+        'domain:toast does not match its template',
+        'specs/jaspr/f02_toast/ARCHITECTURE.md does not match its template',
+      ],
+    );
   });
 
   test('a record under the records root gets no page and no warning', () async {

@@ -27,9 +27,9 @@ whole run, sent once per sync run before the group engineers.
   each id, across the whole project with no scope narrowing, before your first write; each reader on one `Readers:`
   line.
 - Ground each doc a decided line or a reader reaches: one `specstone context <doc> … --for design --out` per
-  `specstone-read-sdd`, before your first write, so each write has its `--base` hash.
+  `specstone-read-sdd`, before your first write, so each write has its `@<hash>`.
 - Write each id's PRD and spec drafts from the line, by `specstone-expert-sdd`'s rules:
-  `specstone set <doc>#<section key> --base <hash>` for a section, and `specstone new <type>` for a story or FR no doc
+  `specstone set <doc>#<section key>@<hash>` for a section, and `specstone new <type>` for a story or FR no doc
   holds yet, as a draft.
 - Hand no decided behavior to `specstone-brainstorming-sdd`.
 - A line an approved section already carries gets a `Decision:` line naming that section and no draft. A line the

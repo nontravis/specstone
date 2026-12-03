@@ -64,7 +64,7 @@ your drafts approved, and every audit goes to `specstone-sdd-auditor`, a fresh r
 - **`decided`** (sync, the decided engineer, required there): `decided: <D<n>, …>`, every `(decided)` id of your
   `change note`, sent once per sync run before the group engineers. It comes with `change note`, required there, and
   with no `scope`, `feature`, or `group file`; `decided` with a `group file` is a brief error, so write `OPEN QUESTIONS:`; you draft each id from its decided line alone.
-- **`procedure`, `batch`** (bootstrap, required): `bootstrap-prd` or `bootstrap-spec`; the finding paths you fix, each leftover to the home its finding's `fix`
+- **`procedure`, `batch`** (bootstrap, required): `bootstrap-prd` or `bootstrap-spec`; the findings you fix (their finding lines as printed), each leftover to the home its finding's `fix`
   names, and
   `item_over_limit` when the Owner named it for the run and a `batch` path holds one, and each line a trim round
   handed (`Citers outside:`); or `batch: repeats` and the
@@ -156,9 +156,10 @@ new sentence counts and one sentence on why it changed, never their text, then e
 - **Code target** (two or more `targets:`): author passes `--target <name>`, the code target the change note's Reach
   list names beside the doc, or the doc's DocPath, on each per-target `new`, `get`, and `set`; sync takes the code
   target its group file belongs to on `specstone set --sync` and each per-target `get`, `set`, and
-  `new`, and writes code paths to that target's record entry, never to an FR; bootstrap takes the finding DocPath's
-  code target on each per-target `new`, `get`, and `set`, else the first listed one for a code pointer on a shared doc
-  or an old file whose path names none.
+  `new`, and writes code paths to that target's record entry, never to an FR; bootstrap takes the code target from
+  the DocPath on the naming line of `specstone get <name>` with no `--target` when the doc exists, or from the
+  `--target` on its finding's `run:` line when the doc is missing, on each per-target `new`, `get`, and `set`; only a
+  shared doc, or an old file whose path names none, gets the first listed target.
 - Beyond the `report:` file, write or edit only a batch file: made by `specstone get … --out "<file>"`, `<file>`
   `<folder>/reports/sdd-engineer.<mode>.batch.<XXXXXX>.txt`, and passed to `specstone set --batch "<file>"`.
 - Also write a move plan file, `<folder>/reports/sdd-engineer.<mode>.plan.<XXXXXX>.txt`, for a move or split of your

@@ -1,6 +1,7 @@
 import 'package:markdown/markdown.dart' show Document, Element, ExtensionSet;
 import 'package:specstone_core/src/doc_model/doc_items.dart'
     show headingItemTextOf;
+import 'package:specstone_core/src/doc_model/models/base_suffix.dart';
 import 'package:specstone_core/src/doc_model/models/destination_kind.dart';
 import 'package:specstone_core/src/doc_model/models/destination_parts.dart';
 import 'package:specstone_core/src/doc_model/models/doc_address.dart';
@@ -165,6 +166,33 @@ DocAddress readDocAddress(String text) {
     body: beforeHash.substring(colon + 1),
     sectionKey: sectionKey,
   );
+}
+
+/// Whether [key] after a `#` names an item ID, not a section key: it starts
+/// with an upper-case ASCII letter, and a section key is a lower-case slug or
+/// `_lead`.
+bool isItemKey(String key) {
+  if (key.isEmpty) return false;
+  final first = key.codeUnitAt(0);
+  return first >= 0x41 && first <= 0x5A;
+}
+
+final _baseSuffix = RegExp(r'^(.*)@([0-9a-f]{12})$', dotAll: true);
+
+/// Returns [text] split at a trailing `@<hash>` of 12 lowercase hex
+/// characters, or null when it ends in none.
+BaseSuffix? readBaseSuffix(String text) {
+  final match = _baseSuffix.firstMatch(text);
+  return match == null ? null : BaseSuffix(rest: match[1]!, hash: match[2]!);
+}
+
+/// Whether [name], or [name] less its `#<key>`, is [path] or its doc part.
+bool namesDocPath(String name, String path) {
+  final keyAt = name.lastIndexOf('#');
+  return [
+    name,
+    if (keyAt >= 0) name.substring(0, keyAt),
+  ].any((doc) => path == doc || path.startsWith('$doc#'));
 }
 
 /// A `<type>:<name>`, `#`, and a section key that ends where
@@ -826,7 +854,7 @@ Map<int, String> nextFreeIds(
 }
 
 /// A scenario ref: `S<N>` of the own story when [storyName] is
-/// null, else `<story Name>#S<N>`, or a journey `<story Name> S<N>`.
+/// null, else `<story Name>#S<N>`.
 final class ScenarioRef {
   const new(this.number, {this.storyName});
 
@@ -902,9 +930,17 @@ FixReference? readFixReference(String line) {
   return FixReference(docName: match[1]!, sectionKey: match[2]!);
 }
 
-/// Reads a journey `step:` value, whole, as `<story Name> S<N>`, one space
-/// between.
+/// Reads a journey `step:` value, whole, as `<story Name>#S<N>`.
 ScenarioRef? readStepTargetValue(String value) {
+  final ref = readScenarioRef(value);
+  return ref?.storyName == null ? null : ref;
+}
+
+/// Reads [value], whole, as the `<story Name> S<N>` step form of 2.2.3 and
+/// before, one space between.
+///
+/// Only the step migration and the refusal message read it.
+ScenarioRef? readSpacedStepTarget(String value) {
   final space = value.lastIndexOf(' ');
   if (space <= 0) return null;
   final storyName = value.substring(0, space);
@@ -918,7 +954,7 @@ ScenarioRef? readStepTargetValue(String value) {
 final class StepLine {
   const new({required this.value, this.destination, this.text});
 
-  /// The `<story Name> S<N>` text: a link's text, else the line as written.
+  /// The `<story Name>#S<N>` text: a link's text, else the line as written.
   final String value;
 
   /// The link's destination; null when the line is no whole inline link.

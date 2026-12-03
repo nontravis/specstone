@@ -11,6 +11,9 @@ import 'package:specstone_core/src/index_query/read_answer.dart';
 const _textBeforeFirstBlock = 'text before the first naming line';
 const _namingLineWithoutBase =
     'the naming line holds no base of 12 lowercase hex characters';
+const _namingLineOldBase =
+    'the naming line ends in " · base <hash>"; get prints the base as '
+    '@<hash> on the name: ==> <type>:<name>@<hash> · <DocPath> <==';
 const _namingLineUnread =
     'the line is shaped like a naming line but reads as none';
 const _byteOrderMark = '\uFEFF';
@@ -40,15 +43,19 @@ String readBatchFile(String path, {required Directory workingDirectory}) {
 /// reads, and runs to the next one; a BOM and CRLF line ends drop first.
 /// `lineFaults` holds, in file order, an `argument_invalid` entry per refused
 /// line: text before the first naming line, a naming line with no base (it
-/// starts no block), or a naming-line shape [readNamingLine] reads as none.
+/// starts no block), a naming line in the old ` · base <hash>` form (it starts
+/// no block), or a naming-line shape [readNamingLine] reads as none.
 /// Throws a file-level [BatchFault] when no naming line is outside fenced code.
 ParsedBatch parseBatchFile(String path, String text) {
   final lines = _linesOf(text);
   final scan = blockScan(lines);
-  final heads = <(int, NamingLine)>[
+  final heads = <(int, NamingLine?)>[
     for (var i = 0; i < lines.length; i++)
       if (!scan.fenced[i])
-        if (readNamingLine(lines[i]) case final naming?) (i, naming),
+        if (readNamingLine(lines[i]) case final naming?)
+          (i, naming)
+        else if (hasOldBaseTail(lines[i]))
+          (i, null),
   ];
   if (heads.isEmpty) {
     throw BatchFault.fileLevel(path, '$path holds no block');
@@ -70,6 +77,10 @@ ParsedBatch parseBatchFile(String path, String text) {
   final blocks = <BatchBlock>[];
   for (var h = 0; h < heads.length; h++) {
     final (index, naming) = heads[h];
+    if (naming == null) {
+      refuseLine(index, _namingLineOldBase);
+      continue;
+    }
     if (naming.base == null) {
       refuseLine(index, _namingLineWithoutBase);
       continue;
@@ -88,6 +99,7 @@ ParsedBatch parseBatchFile(String path, String text) {
   for (var i = heads.first.$1 + 1; i < lines.length; i++) {
     if (!scan.fenced[i] &&
         readNamingLine(lines[i]) == null &&
+        !hasOldBaseTail(lines[i]) &&
         hasNamingLineShape(lines[i])) {
       refuseLine(i, _namingLineUnread);
     }

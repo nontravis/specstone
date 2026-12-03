@@ -13,7 +13,7 @@ const _other = 'def456def456';
 const _storyPath = 'prds/features/f01_login/FEATURE.md';
 
 String _head(String path, [String hash = _hash]) =>
-    '==> login (feature) · $path · base $hash <==';
+    '==> feature:login@$hash · $path <==';
 
 BatchFault _refusal(void Function() run) {
   try {
@@ -184,7 +184,7 @@ void main() {
           '\n'
           '```text\n'
           '${_head('$_storyPath#problem')}\n'
-          '==> sign_in (journey) · prds/j.md <==\n'
+          '==> journey:sign_in · prds/j.md <==\n'
           '```\n'
           '\n'
           'after\n';
@@ -194,7 +194,7 @@ void main() {
       expect(
         block.text,
         '# Login\n\n```text\n${_head('$_storyPath#problem')}\n'
-        '==> sign_in (journey) · prds/j.md <==\n```\n\nafter\n',
+        '==> journey:sign_in · prds/j.md <==\n```\n\nafter\n',
       );
       expect(block.leavesFenceOpen, isFalse);
     });
@@ -263,7 +263,7 @@ void main() {
       final parsed = parseBatchFile(
         _batch,
         '${_head(_storyPath)}\nbody\n'
-        '==> sign_in (journey) · prds/journeys/sign_in/JOURNEY.md <==\n',
+        '==> journey:sign_in · prds/journeys/sign_in/JOURNEY.md <==\n',
       );
       expect(parsed.blocks.map((block) => block.line), [1]);
       expect(parsed.lineFaults.map((entry) => entry.line), [3]);
@@ -278,7 +278,7 @@ void main() {
       final cases = [
         (
           reason: 'a bundle line with a summary part',
-          text: '==> login (feature) · $_storyPath · summary <==\nbody\n',
+          text: '==> feature:login · $_storyPath · summary <==\nbody\n',
           blockLines: <int>[],
           blockText: null,
           faultLines: [1],
@@ -288,7 +288,7 @@ void main() {
           reason: 'a reply line ending in unchanged',
           text:
               '${_head(_storyPath)}\nbody\n'
-              '==> login (feature) · $_storyPath · base $_hash '
+              '==> feature:login@$_hash · $_storyPath '
               '· unchanged <==\n',
           blockLines: [1],
           blockText: 'body\n',
@@ -327,7 +327,7 @@ void main() {
           reason: 'a summary part and a guide line',
           text:
               '${_head(_storyPath)}\nbody\n'
-              '==> login (feature) · $_storyPath · summary <==\n'
+              '==> feature:login · $_storyPath · summary <==\n'
               '==> feature <==\n',
           blockLines: null,
           blockText: null,
@@ -339,7 +339,7 @@ void main() {
           text:
               '${_head(_storyPath)}\nbody\n'
               '${_head(_storyPath, 'ABC123ABC123')}\n'
-              '==> login (feature) · $_storyPath · base $_hash '
+              '==> feature:login@$_hash · $_storyPath '
               '· unchanged <==\n',
           blockLines: null,
           blockText: null,
@@ -377,8 +377,30 @@ void main() {
       }
     });
 
+    test('a batch block named in the old · base form is refused, naming the '
+        'get form', () {
+      const oldForm = '==> feature:login · $_storyPath · base $_hash <==';
+      final parsed = parseBatchFile(
+        _batch,
+        '${_head(_storyPath)}\nbody\n$oldForm\nmore\n',
+      );
+      expect(parsed.blocks.map((block) => block.line), [1]);
+      expect(parsed.blocks.single.text, 'body\n');
+      expect(parsed.lineFaults.map((entry) => entry.line), [3]);
+      expect(parsed.lineFaults.single.code, 'argument_invalid');
+      expect(
+        BatchFault(parsed.lineFaults).toText(),
+        '$_batch:3: the naming line ends in " · base <hash>"; get prints the '
+        'base as @<hash> on the name: ==> <type>:<name>@<hash> · <DocPath> '
+        '<==',
+      );
+      final only = parseBatchFile(_batch, '$oldForm\nbody\n');
+      expect(only.blocks, isEmpty);
+      expect(only.lineFaults.map((entry) => entry.line), [1]);
+    });
+
     test('a line shaped like a naming line that reads as none is refused', () {
-      const unread = '==> b (t) · specs/b.md · base abcdef123456<==';
+      const unread = '==> t:b@abcdef123456 · specs/b.md<==';
       for (final tail in ['', '\u00A0', '\r', ' \u2003']) {
         final parsed = parseBatchFile(
           _batch,
@@ -410,7 +432,7 @@ void main() {
     test('text before the first naming line is one fault, shaped or not', () {
       final parsed = parseBatchFile(
         _batch,
-        '==> b (t) · specs/b.md · base abcdef123456<==\n${_head(_storyPath)}\n',
+        '==> t:b@abcdef123456 · specs/b.md<==\n${_head(_storyPath)}\n',
       );
       expect(parsed.lineFaults.map((entry) => entry.line), [1]);
       expect(parsed.blocks.map((block) => block.line), [2]);

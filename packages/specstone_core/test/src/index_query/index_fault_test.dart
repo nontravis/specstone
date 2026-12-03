@@ -1,3 +1,4 @@
+import 'package:specstone_core/src/fault.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:test/test.dart';
 
@@ -35,6 +36,16 @@ void main() {
     expect(fault.toText(), 'no doc carries the name logn');
   });
 
+  test('only a busy or unwritable index asks for a rerun', () {
+    expect(
+      {
+        for (final code in IndexFaultCode.values)
+          code.wire: IndexFault(code, 'x').rerun,
+      }.entries.where((entry) => entry.value).map((entry) => entry.key),
+      ['index_not_writable', 'index_busy'],
+    );
+  });
+
   group('IndexFaults', () {
     final faults = IndexFaults([
       IndexFault(IndexFaultCode.docNotFound, 'no doc carries the name logn'),
@@ -67,6 +78,26 @@ void main() {
         ]).exitStatus,
         75,
       );
+    });
+
+    test('runs its faults commands in order, once each, no rerun', () {
+      final runs = IndexFaults([
+        IndexFault(
+          IndexFaultCode.untypedTarget,
+          'notes.md is untyped',
+          run: ['specstone get notes.md'],
+        ),
+        IndexFault(IndexFaultCode.docNotFound, 'no doc carries the name x'),
+        IndexFault(
+          IndexFaultCode.untypedTarget,
+          'notes.md is untyped',
+          run: ['specstone get notes.md', 'specstone get other.md'],
+        ),
+        IndexFault(IndexFaultCode.indexBusy, 'busy'),
+      ]);
+      expect(runs, isA<RunsCommands>());
+      expect(runs.run, ['specstone get notes.md', 'specstone get other.md']);
+      expect(runs.rerun, isFalse);
     });
   });
 }

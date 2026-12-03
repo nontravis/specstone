@@ -25,8 +25,8 @@ enum RenderFaultCode {
 ///
 /// [message] is plain text with no location prefix; [file] is set for
 /// `output_not_writable` only.
-final class RenderFault implements SpecstoneFault {
-  new(this.code, this.message, {this.file});
+final class RenderFault implements SpecstoneFault, RunsCommands {
+  new(this.code, this.message, {this.file, this.run = const []});
 
   /// The catalog code of this fault.
   final RenderFaultCode code;
@@ -36,6 +36,12 @@ final class RenderFault implements SpecstoneFault {
 
   /// The path to fix, relative to the project root with `/` separators.
   final String? file;
+
+  @override
+  final List<String> run;
+
+  @override
+  bool get rerun => false;
 
   @override
   int get exitStatus => code.exitStatus;

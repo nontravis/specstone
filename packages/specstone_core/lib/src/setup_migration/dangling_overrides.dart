@@ -10,7 +10,7 @@ import 'package:specstone_core/src/templates/models/migration_step.dart';
 import 'package:specstone_core/src/templates/pack_version.dart';
 import 'package:specstone_core/src/templates/shared_entry.dart';
 
-const _editThenMigrate = 'edit the override, then run specstone migrate again';
+const _editOverride = 'edit the override';
 
 /// Throws `override_dangling` when a project-layer override names a section,
 /// field, or doc type that the upgrade target no longer defines, or when a
@@ -96,9 +96,10 @@ void refuseDanglingOverrides(
             MigrateFault(
               MigrateFaultCode.overrideDangling,
               '${layer.docTypeId} extends $extendsId, which no pack the run '
-              'leaves defines; $_editThenMigrate',
+              'leaves defines; $_editOverride',
               file: layer.file,
               key: 'extends',
+              rerun: true,
             ),
           ],
           _ => const [],
@@ -111,14 +112,7 @@ void refuseDanglingOverrides(
     for (final layer in overrides.where(followsShared)) ...danglingOf(layer),
   ];
   if (faults.isEmpty) return;
-  final first = faults.first;
-  throw MigrateFault(
-    first.code,
-    first.message,
-    file: first.file,
-    key: first.key,
-    more: faults.sublist(1),
-  );
+  throw faults.first.copyWith(more: faults.sublist(1));
 }
 
 List<MigrateFault> _danglingOf(
@@ -134,8 +128,9 @@ List<MigrateFault> _danglingOf(
       MigrateFault(
         MigrateFaultCode.overrideDangling,
         'no pack defines the doc type $docTypeId and no step renames it; '
-        '$_editThenMigrate',
+        '$_editOverride',
         file: layer.file,
+        rerun: true,
       ),
     ];
   }
@@ -145,9 +140,10 @@ List<MigrateFault> _danglingOf(
   MigrateFault fault(String kind, String id) => MigrateFault(
     MigrateFaultCode.overrideDangling,
     '$owner defines no $kind $id and no step renames it; '
-    '$_editThenMigrate',
+    '$_editOverride',
     file: layer.file,
     key: '${kind}s.$id',
+    rerun: true,
   );
 
   final sectionIds = {for (final section in defined.sections) section.id};
@@ -185,9 +181,10 @@ List<MigrateFault> _sharedDanglingOf(
   MigrateFault fault(SharedLine line, String key, String message) =>
       MigrateFault(
         MigrateFaultCode.overrideDangling,
-        '$message; $_editThenMigrate',
+        '$message; $_editOverride',
         file: line.file,
         key: key,
+        rerun: true,
       );
 
   return [

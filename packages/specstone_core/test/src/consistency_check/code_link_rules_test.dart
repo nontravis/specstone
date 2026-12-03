@@ -13,6 +13,7 @@ import 'package:specstone_core/src/consistency_check/code_rules.dart';
 import 'package:specstone_core/src/consistency_check/finding.dart';
 import 'package:specstone_core/src/consistency_check/implements_rule.dart';
 import 'package:specstone_core/src/consistency_check/models/file_fingerprint.dart';
+import 'package:specstone_core/src/document_writing/stamp_fingerprints.dart';
 import 'package:specstone_core/src/index_query/code_bundle.dart'
     show coveringDocsOf;
 import 'package:specstone_core/src/templates/code_target.dart';
@@ -26,6 +27,7 @@ import '../../helpers/shipped_pins.dart';
 import '../../helpers/skill_doc_fixture.dart';
 import '../../helpers/target_fixture.dart';
 import '../../helpers/temp_tree.dart';
+import '../../helpers/write_fixture.dart';
 
 const _recordPath = '.specstone/records/f01_login/IMPLEMENTATION.md';
 const _flutterRecord = '.specstone/records/flutter/f01_login/IMPLEMENTATION.md';
@@ -189,13 +191,14 @@ void main() {
       expect(finding.message, '$_login records no fingerprint');
       expect(finding.message, isNot(contains(_loginFingerprint)));
       expect(finding.keys, {
-        'entry': _pointer,
+        'entry': '$_fr:$_pointer',
         'codePath': _login,
         'fingerprint': _loginFingerprint,
       });
       expect(finding.textLines, [
-        '$_recordPath:${finding.line}: code_unconfirmed: ${finding.message}',
+        'implementation:login: code_unconfirmed: ${finding.message}',
         '    fingerprint $_loginFingerprint',
+        '    run: ${finding.run.single}',
       ]);
     });
 
@@ -248,16 +251,87 @@ void main() {
       );
       expect(finding.message, isNot(contains(current)));
       expect(finding.keys, {
-        'entry': _pointer,
+        'entry': '$_fr:$_pointer',
         'codePath': _login,
         'recorded': _stale,
         'fingerprint': current,
       });
       expect(finding.textLines, [
-        '$_recordPath:${finding.line}: code_suspect: ${finding.message}',
+        'implementation:login: code_suspect: ${finding.message}',
         '    fingerprint $current',
+        '    run: ${finding.run.single}',
       ]);
     });
+
+    test('code_suspect names its code file from the project root', () async {
+      final project = await _project(
+        _record(code: ['$_fr:$_pointer $_stale']),
+        extra: {
+          '.specstone/config.yaml': '${shippedPinsConfig()}code_root: code\n',
+          'code/$_login': _loginText,
+        },
+        without: {_login},
+      );
+
+      final finding = _suspects(await _run(project))
+          .singleWhere((f) => f.keys['entry'] == '$_fr:$_pointer');
+
+      expect(
+        finding.message,
+        'code/$_login changed since its fingerprint $_stale was recorded',
+      );
+      expect(finding.keys['codePath'], 'code/$_login');
+      expect(finding.keys['entry'], '$_fr:$_pointer');
+    });
+
+    test('code_suspect ends with its --stamp run line', () async {
+      final record = _record(code: ['$_fr:$_pointer $_stale']);
+      final changed = '${_loginText}class Added {}\n';
+      final project = await _project(
+        record,
+        extra: _covering(
+          '  - app/lib/ ${_folderFingerprintOf({_login: changed})}\n',
+        ),
+      );
+      File('${project.path}/$_login').writeAsStringSync(changed);
+      final current = _fingerprintOf(changed, _login);
+
+      final [finding] = _suspects(await _run(project));
+
+      final command =
+          'specstone set implementation:${finding.name} '
+          '--stamp $_fr:$_pointer=$current';
+      expect(finding.run, [command]);
+      expect(finding.textLines.last, '    run: $command');
+      expect(finding.message, isNot(contains('run')));
+    });
+
+    test(
+      'code_suspect run line is accepted by set --stamp as printed',
+      () async {
+        final record = _record(code: ['$_fr:$_pointer $_stale']);
+        final changed = '${_loginText}class Added {}\n';
+        final project = await _project(
+          record,
+          extra: _covering(
+            '  - app/lib/ ${_folderFingerprintOf({_login: changed})}\n',
+          ),
+        );
+        File('${project.path}/$_login').writeAsStringSync(changed);
+        final [finding] = _suspects(await _run(project));
+        final stamp = finding.run.single.split(' --stamp ').last;
+
+        final answer = writeIn(
+          project,
+          (session) => answerStamp(
+            session,
+            StampRequest.parse('implementation:${finding.name}', [stamp]),
+          ),
+        );
+
+        expect(answer.json.keys, {'docs'});
+      },
+    );
 
     test('whose file was checked out with CRLF line ends gives no '
         'finding', () async {
@@ -660,7 +734,10 @@ void main() {
         'codePath': 'app/lib/',
         'fingerprint': folderFingerprint,
       });
-      expect(finding.textLines.last, '    fingerprint $folderFingerprint');
+      expect(
+        finding.textLines[finding.textLines.length - 2],
+        '    fingerprint $folderFingerprint',
+      );
     });
 
     test(
@@ -1121,8 +1198,8 @@ void main() {
       );
 
       expect(context.unstatedWarnings, [
-        'flutter: app/sealed.dart: $_unreadableLinks',
-        'jaspr: app/sealed.dart: $_unreadableLinks',
+        'flutter: flutter_ws/app/sealed.dart: $_unreadableLinks',
+        'jaspr: jaspr_ws/app/sealed.dart: $_unreadableLinks',
       ]);
     });
 
@@ -1137,8 +1214,8 @@ void main() {
         ..codeBytesOf(jaspr, 'app/sealed.dart', reason: CodeRead.codeLink);
 
       expect(context.unstatedWarnings, [
-        'flutter: app/sealed.dart: $_unreadable',
-        'jaspr: app/sealed.dart: $_unreadable',
+        'flutter: flutter_ws/app/sealed.dart: $_unreadable',
+        'jaspr: jaspr_ws/app/sealed.dart: $_unreadable',
       ]);
     });
   });

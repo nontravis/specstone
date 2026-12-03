@@ -1,7 +1,10 @@
 import 'package:specstone_core/src/consistency_check/check_scope.dart';
 import 'package:specstone_core/src/consistency_check/models/repeat_group.dart';
 import 'package:specstone_core/src/consistency_check/models/repeat_item.dart';
+import 'package:specstone_core/src/index_query/indexed_doc.dart';
+import 'package:specstone_core/src/index_query/item_links.dart' show docPlaceOf;
 import 'package:specstone_core/src/index_query/item_words.dart';
+import 'package:specstone_core/src/index_query/models/indexed_item_words.dart';
 import 'package:specstone_core/src/index_query/read_session.dart';
 import 'package:specstone_core/src/templates/code_point_order.dart';
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
@@ -22,11 +25,10 @@ const minRepeatRunWords = 8;
 /// [scope] keeps each group that holds an item of one of its docs, and drops
 /// the items of another code target's docs.
 List<RepeatGroup> listRepeats(ReadSession session, CheckScope scope) {
-  final names = {for (final doc in session.index.docs) doc.docPath: doc.name};
+  final docs = {for (final doc in session.index.docs) doc.docPath: doc};
   final items = [
     for (final item in session.index.ruleItemWords())
-      if (scope.inTargets(item.docPath) && names.containsKey(item.docPath))
-        item,
+      if (scope.inTargets(item.docPath) && docs.containsKey(item.docPath)) item,
   ];
   final finder = _RunFinder(
     [for (final item in items) item.words],
@@ -44,17 +46,28 @@ List<RepeatGroup> listRepeats(ReadSession session, CheckScope scope) {
         run: text,
         items: _sortedItems([
           for (final i in run.items)
-            RepeatItem(
-              docPath: items[i].docPath,
-              name: names[items[i].docPath] ?? items[i].docPath,
-              line: items[i].line,
-              item: items[i].itemId,
-            ),
+            _itemOf(session, docs[items[i].docPath]!, items[i]),
         ]),
       ),
     );
   }
   return groups.values.toList()..sort(_compareGroups);
+}
+
+RepeatItem _itemOf(ReadSession session, IndexedDoc doc, IndexedItemWords item) {
+  final index = session.index;
+  return RepeatItem(
+    docPath: doc.docPath,
+    name: doc.name,
+    place: docPlaceOf(
+      index.addressOf(doc),
+      index.contentOf(doc),
+      index.typeOf(doc),
+      item.line,
+    ),
+    line: item.line,
+    item: item.itemId,
+  );
 }
 
 List<String> _windowsOf(List<String> words) => [
@@ -249,8 +262,7 @@ final class RepeatReport {
   String get text => [
     for (final group in groups) ...[
       'repeat: "${group.run}"',
-      for (final item in group.items)
-        '${item.docPath}:${item.line}: ${item.name} ${item.item ?? '—'}',
+      for (final item in group.items) '${item.place}: ${item.item ?? '—'}',
     ],
     if (groups.length == 1)
       '1 repeat group'

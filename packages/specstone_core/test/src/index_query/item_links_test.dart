@@ -54,7 +54,6 @@ String _show(LinkCite cite) => switch (cite) {
   ItemCite(:final sectionKey, :final itemId) => 'item $sectionKey $itemId',
   HeadingBlockCite(:final headingLine) => 'block $headingLine',
   UnresolvedCite() => 'unresolved',
-  OtherAnchorCite() => 'other anchor',
 };
 
 /// [target] as a string a test compares by value.
@@ -62,7 +61,7 @@ String? _showTarget(AnchorTarget? target) => switch (target) {
   null => null,
   SectionTarget(:final sectionIndex) => 'section $sectionIndex',
   HeadingBlockTarget(:final headingLine) => 'block $headingLine',
-  OtherAnchorTarget() => 'other',
+  WholeDocTarget() => 'doc',
 };
 
 /// The body lines of [text], numbered from line 20, fence lines and the
@@ -185,23 +184,31 @@ void main() {
       expect(classify('INV-9', 'missing'), 'unresolved');
     });
 
-    test('an html id and the title are '
-        'anchors the doc holds, so no pointer is broken', () {
-      expect(classify('INV-9', 'x'), 'other anchor');
-      expect(classify('INV-9', 't'), 'other anchor');
+    test(
+      'an html id and the title cite the whole doc, as no fragment does',
+      () {
+        expect(classify('INV-9', 'x'), 'doc');
+        expect(classify('INV-9', 't'), 'doc');
+      },
+    );
+
+    test('a title slug the first section repeats cites the doc, and the '
+        'section keeps its suffixed slug', () {
+      final themes = _factsOf('# Themes\n\n## Themes\n\n- a\n');
+      expect(classify('the doc', 'themes', on: themes), 'doc');
+      expect(classify('the doc', 'themes-1', on: themes), 'section invariants');
     });
 
     test('a heading whose line the scan '
-        'cannot pair is an anchor the doc holds, and a missing one on that '
+        'cannot pair cites the whole doc, and a missing one on that '
         'doc is still missing', () {
       final setext = _factsOf('# T\n\nSetext\n------\n\n## A\n');
-      expect(classify('INV-1', 'a', on: setext), 'other anchor');
+      expect(classify('INV-1', 'a', on: setext), 'doc');
       expect(classify('INV-1', 'nope', on: setext), 'unresolved');
     });
 
-    test('a section the caller holds none '
-        'of is no broken pointer', () {
-      expect(classify('INV-1', 'invariants', at: (_) => null), 'other anchor');
+    test('a section the caller holds none of cites the whole doc', () {
+      expect(classify('INV-1', 'invariants', at: (_) => null), 'doc');
     });
   });
 
@@ -223,8 +230,8 @@ void main() {
         'section or block, never a guess', () {
       final facts = _factsOf('# T\n\n## A\n\nSetext\n---\n\n## B\n');
       expect(facts.headingLines, isNull);
-      expect(_showTarget(anchorTargetOf(facts, 'a')), 'other');
-      expect(_showTarget(anchorTargetOf(facts, 'b')), 'other');
+      expect(_showTarget(anchorTargetOf(facts, 'a')), 'doc');
+      expect(_showTarget(anchorTargetOf(facts, 'b')), 'doc');
       expect(anchorTargetOf(facts, 'c'), isNull);
     });
 
@@ -233,12 +240,23 @@ void main() {
       expect(anchorTargetOf(facts, 'invariants'), isNull);
     });
 
-    test('an html id and the title give '
-        'the other-anchor target', () {
+    test('the title slug names the doc, the repeat of it its section', () {
+      final facts = _factsOf('# Themes\n\n## Themes\n\n- a\n\n## More\n');
+      expect(_showTarget(anchorTargetOf(facts, 'themes')), 'doc');
+      expect(_showTarget(anchorTargetOf(facts, 'themes-1')), 'section 0');
+    });
+
+    test('an html id, which holds no line, names the doc', () {
       final facts = _factsOf('# T\n\n## Rules\n\n<a name="x"></a>\n');
       expect(facts.anchors!.holds('x'), isTrue);
-      expect(_showTarget(anchorTargetOf(facts, 'x')), 'other');
-      expect(_showTarget(anchorTargetOf(facts, 't')), 'other');
+      expect(_showTarget(anchorTargetOf(facts, 'x')), 'doc');
+    });
+
+    test('a heading below ### names the section that holds it', () {
+      final facts = _factsOf(
+        '# T\n\n## Rules\n\n### Block\n\n#### Deep\n\n## More\n',
+      );
+      expect(_showTarget(anchorTargetOf(facts, 'deep')), 'section 0');
     });
   });
 

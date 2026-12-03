@@ -316,7 +316,10 @@ void main() {
           allOf(
             contains('.specstone/config.yaml: agent_files_version: '),
             contains('written by Specstone $above'),
-            contains('run specstone upgrade'),
+            contains('this Specstone is $specstoneVersion; upgrade it'),
+            endsWith(
+              'run: specstone upgrade\nrun: specstone ${flags.join(' ')}\n',
+            ),
           ),
         );
         expect(_bytesUnder(root), before);
@@ -610,8 +613,8 @@ void main() {
     const on = '{"enabledPlugins": {"specstone@specstone": true}}';
     const message =
         'specstone: the Specstone plugin for Claude Code is still on; its '
-        'hook now comes from .claude/settings.json. Run: claude plugin '
-        'uninstall specstone@specstone';
+        'hook now comes from .claude/settings.json; uninstall it\n'
+        'run: claude plugin uninstall specstone@specstone';
     const line = '⚠️ WARNING: $message\n';
 
     Future<Directory> configured(Map<String, String> files) =>
@@ -826,8 +829,8 @@ void main() {
   for (final (args, message) in [
     (
       ['--yes'],
-      '--yes needs --plan <hash>, the plan line specstone migrate '
-          '--dry-run prints.',
+      '--yes needs --plan <hash>, the plan line of the dry run.\n'
+          'run: specstone migrate --dry-run',
     ),
     (['--plan', '1a2b3c4d5e6f'], '--plan goes only with --yes.'),
   ]) {
@@ -856,12 +859,81 @@ void main() {
     expect(out.toString(), startsWith('pack upgrade: '));
     expect(
       err.toString(),
-      'the plan is not the one the Owner saw in the dry run; run specstone '
-      'migrate --dry-run again, show it, and ask for a new ok\n',
+      'the plan is not the one the Owner saw in the dry run; show the new dry '
+      'run to the Owner and ask for a new ok\n'
+      'run: specstone migrate --dry-run\n',
     );
     expect(git(root, ['rev-parse', 'HEAD']).stdout, head);
     expect(git(root, ['status', '--porcelain']).stdout, isEmpty);
   }, skip: hasGit ? null : 'git is not available');
+
+  group('a project pinned below this Specstone', () {
+    Future<Directory> pinned() =>
+        writeTree({'.specstone/config.yaml': shippedPinsAtFloor()});
+
+    test('a refusal ends with the migrate dry run as a run line', () async {
+      final (:runner, :out, :err) = writeRunner(await pinned());
+
+      expect(await runner.run(['guide', 'fr']), isNonZero);
+
+      expect(
+        err.toString().trimRight().split('\n').last,
+        'run: specstone migrate --dry-run',
+      );
+      expect(err.toString(), isNot(contains('Run: specstone')));
+    });
+
+    test('a refusal under --json holds the run array', () async {
+      final (:runner, :out, :err) = writeRunner(await pinned());
+
+      expect(await runner.run(['guide', 'fr', '--json']), isNonZero);
+
+      final error =
+          (jsonDecode(err.toString()) as Map<String, Object?>)['error']!
+              as Map<String, Object?>;
+      expect(error['code'], 'pack_pin_older');
+      expect(error['message'], isNot(contains('specstone migrate')));
+      expect(error['run'], ['specstone migrate --dry-run']);
+    });
+  });
+
+  test('a refused migrate prints run: with the command as given', () async {
+    final root = (await upgradeFixture()).project;
+    final hash = await _dryRunPlanHash(root);
+    File('${root.path}/notes.txt').writeAsStringSync('dirty\n');
+    final (:runner, :out, :err) = writeRunner(root);
+
+    expect(await runner.run(['migrate', '--yes', '--plan', hash]), 75);
+
+    expect(
+      err.toString(),
+      'the repository that holds the docs has uncommitted changes; commit or '
+      'stash them\nrun: specstone migrate --yes --plan $hash\n',
+    );
+  }, skip: hasGit ? null : 'git is not available');
+
+  test(
+    'a refused migrate under --json holds run in its error object',
+    () async {
+      final root = (await upgradeFixture()).project;
+      final hash = await _dryRunPlanHash(root);
+      File('${root.path}/notes.txt').writeAsStringSync('dirty\n');
+      final (:runner, :out, :err) = writeRunner(root);
+
+      expect(
+        await runner.run(['migrate', '--yes', '--plan', hash, '--json']),
+        75,
+      );
+
+      final error =
+          (jsonDecode(err.toString()) as Map<String, Object?>)['error']!
+              as Map<String, Object?>;
+      expect(error['code'], 'working_tree_dirty');
+      expect(error['message'], isNot(contains('run')));
+      expect(error['run'], ['specstone migrate --yes --plan $hash --json']);
+    },
+    skip: hasGit ? null : 'git is not available',
+  );
 
   test("migrate --yes --plan with the dry run's hash applies the plan "
       'with no terminal and no prompt', () async {
@@ -949,9 +1021,10 @@ void main() {
     final object = jsonDecode(out.toString()) as Map<String, Object?>;
     expect(object['plan'], startsWith('pack upgrade: '));
     expect(object['warnings'], <Object?>[]);
+    expect(object['run'], ['specstone check']);
     expect(
-      err.toString().trim().split('\n').last,
-      matches(r'^check: \d+ findings left; run specstone check to see them$'),
+      err.toString().trim().split('\n').reversed.take(2).toList().reversed,
+      [matches(r'^check: \d+ findings left$'), 'run: specstone check'],
     );
     expect(git(root, ['status', '--porcelain']).stdout, isEmpty);
   }, skip: hasGit ? null : 'git is not available');
@@ -1002,10 +1075,10 @@ void main() {
       expect(await first.runner.run(['migrate']), 75);
       expect(
         first.err.toString(),
-        'git commit failed: lint failed; fix the cause, then run specstone '
-        'migrate at an interactive terminal, or with --yes after the '
-        "Owner's ok in the chat, to finish "
-        'the run\n',
+        'git commit failed: lint failed; fix the cause, then finish the run '
+        'at an interactive terminal, or with --yes after the '
+        "Owner's ok in the chat\n"
+        'run: specstone migrate\n',
       );
 
       hook.deleteSync();
@@ -1044,7 +1117,8 @@ void main() {
     expect(
       err.toString(),
       'migrate applies only at an interactive terminal, or with --yes after '
-      "the Owner's ok in the chat\n",
+      "the Owner's ok in the chat\n"
+      'run: specstone migrate\n',
     );
     expect(git(root, ['status', '--porcelain']).stdout, isEmpty);
   }, skip: hasGit ? null : 'git is not available');
@@ -1072,7 +1146,8 @@ void main() {
       expect(
         err.toString(),
         'migrate applies only at an interactive terminal, or with --yes after '
-        "the Owner's ok in the chat\n",
+        "the Owner's ok in the chat\n"
+        'run: specstone migrate\n',
       );
       expect(_bytesUnder(root), before);
     }
@@ -1274,8 +1349,8 @@ void main() {
         expect(shown.exitCode, 78, reason: '${shown.stderr}');
         expect(shown.stdout, isEmpty);
         expect(
-          (shown.stderr as String).trimRight(),
-          endsWith('; git cannot start: fatal: boom'),
+          shown.stderr,
+          endsWith('; git cannot start: fatal: boom\nrun: specstone migrate\n'),
         );
       },
       skip: Platform.isWindows ? 'the stub git is a POSIX shell script' : null,

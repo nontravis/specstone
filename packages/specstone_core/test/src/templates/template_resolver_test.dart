@@ -111,9 +111,11 @@ void main() {
                 allOf(
                   contains('1.0.0'),
                   contains('1.1.0'),
-                  contains('specstone migrate --dry-run'),
+                  isNot(contains('specstone migrate')),
                 ),
-              ),
+              )
+              .having((f) => f.run, 'run', ['specstone migrate --dry-run'])
+              .having((f) => f.rerun, 'rerun', isFalse),
         ),
       );
     });
@@ -1129,6 +1131,45 @@ path: prds/notes/{slug}/NOTE.md
 
         expect(merged.leftoverHomes, isEmpty);
       });
+    });
+
+    test('a journey_step_refs step naming a doc type no layer defines is '
+        'unknown_value', () async {
+      Map<String, Uint8List> files(String docType) => {
+        ...shipped(),
+        'prd-core/pack.yaml': _bytes(
+          'name: prd-core\nversion: 1.1.0\nmigrations:\n'
+          '  - from: 1.0.0\n    steps:\n'
+          '      - journey_step_refs: {doc_type: $docType}\n',
+        ),
+        'prd-core/journey.yaml': _bytes(
+          'id: journey\ndescription: A journey\n'
+          'path: journeys/{slug}/JOURNEY.md\n'
+          'sections:\n  - id: steps\n    header: Steps\n',
+        ),
+      };
+      Future<MergedSet> resolveWith(
+        Map<String, Uint8List> shippedFiles,
+      ) async => TemplateResolver(shippedFiles: shippedFiles).resolve(
+        workingDirectory: await writeTree({
+          _configPath: 'packs:\n  prd-core: 1.1.0\n',
+        }),
+        homeDirectory: await writeTree({}),
+      );
+
+      await expectLater(
+        resolveWith(files('journy')),
+        throwsA(
+          isA<TemplateFault>()
+              .having((f) => f.code, 'code', FaultCode.unknownValue)
+              .having(
+                (f) => f.key,
+                'key',
+                'migrations[0].steps[0].journey_step_refs.doc_type',
+              ),
+        ),
+      );
+      expect(await resolveWith(files('journey')), isA<MergedSet>());
     });
 
     group('a bullet_lines step', () {

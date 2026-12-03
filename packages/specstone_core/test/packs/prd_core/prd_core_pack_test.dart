@@ -195,21 +195,26 @@ void main() {
         file: 'packs/prd-core/pack.yaml',
       );
       expect(manifest.name, 'prd-core');
-      // 1.34.0 sets reach on the keyless doc types.
-      expect(manifest.version.toString(), '1.34.0');
+      // 1.35.0 names a journey step as <story identity>#S<N>.
+      expect(manifest.version.toString(), '1.35.0');
       expect(manifest.extendsPack, isNull);
     });
 
-    test('prd-core ships one regenerate entry from 1.31.0 naming both '
-        'catalog generators', () {
+    test('prd-core ships a regenerate entry from 1.31.0 naming both catalog '
+        'generators, then a journey_step_refs entry from 1.34.0', () {
       final migrations = _prdCoreManifest().migrations;
-      expect(migrations, hasLength(1));
-      expect(migrations.single.from.toString(), '1.31.0');
-      expect(migrations.single.steps, hasLength(1));
-      final step = migrations.single.steps.single;
+      expect(migrations, hasLength(2));
+      expect(migrations.first.from.toString(), '1.31.0');
+      expect(migrations.first.steps, hasLength(1));
+      final step = migrations.first.steps.single;
       expect(step, isA<Regenerate>());
       step as Regenerate;
       expect(step.generators, ['feature_catalog', 'group_feature_catalog']);
+      expect(migrations.last.from.toString(), '1.34.0');
+      expect(migrations.last.steps, hasLength(1));
+      final refs = migrations.last.steps.single;
+      expect(refs, isA<JourneyStepRefs>());
+      expect((refs as JourneyStepRefs).docType, 'journey');
     });
 
     test(

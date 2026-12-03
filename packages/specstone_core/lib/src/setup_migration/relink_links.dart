@@ -1,6 +1,6 @@
 import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/doc_anchors.dart'
-    show headingSlugOf;
+    show DocHeadings, headingSlugOf;
 import 'package:specstone_core/src/doc_model/doc_link.dart'
     show DocTarget, resolveDocLink;
 import 'package:specstone_core/src/doc_model/reference_grammar.dart'
@@ -20,9 +20,10 @@ import 'package:specstone_core/src/templates/models/migration_step.dart';
 
 /// One doc a relink pass may reach, as the run leaves it.
 final class RelinkDoc {
-  const new({
+  new({
     required this.typeId,
     required this.name,
+    required this.lf,
     required this.headingSlugs,
     required this.sectionHeaders,
     this.htmlIds = const {},
@@ -32,6 +33,12 @@ final class RelinkDoc {
 
   /// The Name the doc answers to, as a typed link text names it.
   final String name;
+
+  /// The doc's text with LF line ends, as the run leaves it.
+  final String lf;
+
+  /// The doc's headings, read from [lf] on first use.
+  late final DocHeadings? headings = DocHeadings.of(lf);
 
   /// One slug per heading, in file order, a repeat suffixed `-1`, `-2`.
   final List<String> headingSlugs;
@@ -86,8 +93,9 @@ const _hereSegment = './';
 /// A typed link text naming a folded type takes the `to` type and the name of
 /// the doc its destination reaches; a self link once naming the folded doc
 /// takes the first mapped heading; an anchor a drop took loses it, and an old
-/// renamed anchor takes the new slug. Only text after the frontmatter is read,
-/// and a link in a code span or a fenced block keeps every byte.
+/// renamed anchor takes the new heading's anchor. Only text after the
+/// frontmatter is read, and a link in a code span or a fenced block keeps every
+/// byte.
 FollowedLinks relinkLinks(
   String lf,
   String docPath, {
@@ -159,10 +167,10 @@ _Fate? _anchorFateOf(
               place: LinkPlace(dropsAnchor: true),
             );
     }
-    if (_renamedSlug(anchor, reached, rules.renames) case final slug?) {
+    if (_renamedAnchor(anchor, reached, rules.renames) case final renamed?) {
       return _Fate(
         LinkChange.renamed,
-        place: LinkPlace(anchor: Uri.encodeComponent(slug)),
+        place: LinkPlace(anchor: Uri.encodeComponent(renamed)),
       );
     }
   }
@@ -177,19 +185,19 @@ bool _isDropped(String anchor, RelinkDoc reached, List<DropSection> drops) =>
           headingSlugOf(drop.sectionHeader) == anchor,
     );
 
-/// Returns the new slug a rename of [reached]'s type gives its old slug
-/// [anchor], or null when none does or [reached] lacks that new slug.
-String? _renamedSlug(
+/// Returns the anchor [reached] gives the new header of a rename of its type
+/// that renames the old slug [anchor], or null when none does or [reached]
+/// lacks that `##` heading.
+String? _renamedAnchor(
   String anchor,
   RelinkDoc reached,
   List<RenameSection> renames,
 ) {
   for (final rename in renames) {
-    final slug = headingSlugOf(rename.toHeader);
     if (rename.docType == reached.typeId &&
-        headingSlugOf(rename.fromHeader) == anchor &&
-        reached.headingSlugs.contains(slug)) {
-      return slug;
+        headingSlugOf(rename.fromHeader) == anchor) {
+      final renamed = reached.headings?.sectionAnchor(rename.toHeader);
+      if (renamed != null) return renamed;
     }
   }
   return null;
@@ -254,7 +262,7 @@ final class _SelfLink {
 }
 
 /// Returns [body], the doc at [docPath], with each anchorless self link a
-/// fold left, by its text, set to the slug of the heading that text maps to,
+/// fold left, by its text, set to the anchor of the heading that text maps to,
 /// or unwrapped to its new text when the doc lacks that heading.
 ///
 /// The choice reads each link's text, so it edits link sources one by one
@@ -368,7 +376,7 @@ _SelfLink? _fileSelfLink(String text, List<MergeDoc> folds) {
 }
 
 /// Returns the edits that set the self link at [index] of [scan] to
-/// `[<text>](#<slug>)`, or to its text alone when [here] lacks the slug.
+/// `[<text>](#<slug>)`, or to its text alone when [here] lacks the heading.
 List<_Edit> _selfLinkEdits(
   LinkScan scan,
   int index,
@@ -377,9 +385,9 @@ List<_Edit> _selfLinkEdits(
 ) {
   final source = scan.sources[index];
   final text = link.text;
-  final slug = _slugOf(link.toId, here);
-  if (slug == null) return [_Edit(source.offset, source.end, text)];
-  final anchor = '#${Uri.encodeComponent(slug)}';
+  final heading = _anchorOf(link.toId, here);
+  if (heading == null) return [_Edit(source.offset, source.end, text)];
+  final anchor = '#${Uri.encodeComponent(heading)}';
   final destination = scan.destinations
       .where((destination) => destination.link == index)
       .firstOrNull;
@@ -393,13 +401,11 @@ List<_Edit> _selfLinkEdits(
   ];
 }
 
-/// Returns the slug of the heading of [here] for the section [toId], or null
+/// Returns the anchor of the heading of [here] for the section [toId], or null
 /// when [here] lacks it.
-String? _slugOf(String? toId, RelinkDoc here) {
+String? _anchorOf(String? toId, RelinkDoc here) {
   final header = here.sectionHeaders[toId];
-  if (header == null) return null;
-  final slug = headingSlugOf(header);
-  return here.headingSlugs.contains(slug) ? slug : null;
+  return header == null ? null : here.headings?.sectionAnchor(header);
 }
 
 /// Returns [body] with each of [edits], which never overlap, applied.

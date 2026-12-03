@@ -51,8 +51,8 @@ const _criteria = 'user_story:login/email_login#acceptance_criteria';
 const _signOutUseCase = 'user_story:login/sign_out#use_case';
 const _signOutCriteria = 'user_story:login/sign_out#acceptance_criteria';
 
-const _story1Line = 'login/email_login (user_story)';
-const _story2Line = 'login/sign_out (user_story)';
+const _story1Line = 'user_story:login/email_login';
+const _story2Line = 'user_story:login/sign_out';
 
 /// Returns the text `get` prints for [names], as an Agent reads it.
 String getText(Directory root, List<String> names) {
@@ -109,7 +109,7 @@ BatchEntry onlyEntry(BatchFault fault) {
 }
 
 String wholeLine(String name, String docPath, String base) =>
-    '==> $name · $docPath · base $base <==';
+    '==> $name@$base · $docPath <==';
 
 String journalPathOf(Directory root) =>
     '${root.path}/${MoveJournal.journalPath}';
@@ -152,8 +152,8 @@ void main() {
     expect(
       answer.text,
       '${wholeLine(_story2Line, story2, docBase(root, story2))}\n'
-      '${wholeLine('login/email_login/validate_credentials (fr)', fr11, docBase(root, fr11))}\n'
-      '${wholeLine('login (architecture)', loginArch, docBase(root, loginArch))}\n',
+      '${wholeLine('fr:login/email_login/validate_credentials', fr11, docBase(root, fr11))}\n'
+      '${wholeLine('architecture:login', loginArch, docBase(root, loginArch))}\n',
     );
     expect(answer.json, {
       'blocks': [
@@ -193,12 +193,12 @@ void main() {
     expect(docFile(root, loginArch).readAsBytesSync(), unchangedBytes);
     final lines = answer.text.trimRight().split('\n');
     expect(lines, hasLength(3));
-    expect(lines[0], endsWith('base ${docBase(root, story2)} <=='));
-    expect(lines[1], endsWith('base ${docBase(root, fr11)} <=='));
+    expect(lines[0], contains('@${docBase(root, story2)} · '));
+    expect(lines[1], contains('@${docBase(root, fr11)} · '));
     expect(
       lines[2],
       wholeLine(
-        'login (architecture)',
+        'architecture:login',
         loginArch,
         docBase(root, loginArch),
       ).replaceFirst(' <==', ' · unchanged <=='),
@@ -253,7 +253,7 @@ void main() {
     final [stale, staleWhole] = fault.entries;
     expect(
       stale.current!.heading,
-      '==> $_story2Line · $story2#use_case · base ${partBase(root, _signOutUseCase)} <==',
+      '==> $_story2Line#use_case@${partBase(root, _signOutUseCase)} · $story2#use_case <==',
     );
     expect(
       staleWhole.current!.heading,
@@ -298,7 +298,7 @@ void main() {
 
     final fault = refuse(
       root,
-      '$text\n==> login/email_login (user_story) · $gone · base $emptyBaseHash <==\n# Gone\n',
+      '$text\n==> user_story:login/email_login@$emptyBaseHash · $gone <==\n# Gone\n',
     );
 
     expect(fault, refusedWith('doc_not_found'));
@@ -306,6 +306,8 @@ void main() {
       ('doc_not_found', story3, 'doc'),
       ('doc_not_found', gone, 'doc'),
     ]);
+    // Each missed name asks for the command that finds a doc, once.
+    expect(fault.run, ['specstone search USER_STORY.md']);
   });
 
   test('a block naming an untyped doc refuses with untyped_target', () async {
@@ -313,7 +315,7 @@ void main() {
 
     final fault = refuse(
       root,
-      '==> context · prds/d01_context.md · base $emptyBaseHash <==\n# Context\n',
+      '==> context@$emptyBaseHash · prds/d01_context.md <==\n# Context\n',
     );
 
     expect(fault, refusedWith('untyped_target'));
@@ -330,7 +332,7 @@ void main() {
 
     final fault = refuse(
       root,
-      '$text\n==> x (user_story) · $gone · base $emptyBaseHash <==\n# Gone\n',
+      '$text\n==> user_story:x@$emptyBaseHash · $gone <==\n# Gone\n',
     );
 
     expect(fault, refusedWith('base_mismatch'));
@@ -371,7 +373,7 @@ void main() {
 
     final fault = refuse(
       root,
-      '==> login/email_login (user_story) · $story1 <==\n# x\n',
+      '==> user_story:login/email_login · $story1 <==\n# x\n',
     );
 
     expect(onlyEntry(fault).line, 1);
@@ -431,17 +433,17 @@ void main() {
     expect(doc, contains('a signed-in user on two devices'));
     expect('draft: true'.allMatches(doc), hasLength(1));
     expect(answer.text.trimRight().split('\n'), [
-      '==> $_story2Line · $story2#use_case · base ${partBase(root, _signOutUseCase)} <==',
-      '==> $_story2Line · $story2#acceptance_criteria · base ${partBase(root, _signOutCriteria)} <==',
+      '==> $_story2Line#use_case@${partBase(root, _signOutUseCase)} · $story2#use_case <==',
+      '==> $_story2Line#acceptance_criteria@${partBase(root, _signOutCriteria)} · $story2#acceptance_criteria <==',
     ]);
   });
 
   test('a block under a field or a title naming line refuses with argument_invalid naming the block', () async {
     final root = await writeWriteProject();
     const fieldBlock =
-        '==> $_story1Line · $story1 · field vision · base $emptyBaseHash <==\n- PV-02\n';
+        '==> $_story1Line@$emptyBaseHash · $story1 · field vision <==\n- PV-02\n';
     const titleBlock =
-        '==> $_story1Line · $story1 · title · base $emptyBaseHash <==\n# New\n';
+        '==> $_story1Line@$emptyBaseHash · $story1 · title <==\n# New\n';
 
     final fault = refuse(root, '$fieldBlock\n$titleBlock');
 
@@ -685,7 +687,7 @@ void main() {
   test('a field block beside a whole-doc block of its doc is refused for its kind and the whole-doc block is refused for the overlap', () async {
     final root = await writeWriteProject();
     const fieldBlock =
-        '==> $_story1Line · $story1 · field vision · base $emptyBaseHash <==\n- PV-02\n';
+        '==> $_story1Line@$emptyBaseHash · $story1 · field vision <==\n- PV-02\n';
     final whole = getText(root, [story1]);
 
     final fault = refuse(root, '$fieldBlock\n$whole');
@@ -741,8 +743,7 @@ void main() {
         (s) => answerSet(
           s,
           SetRequest.parse(
-            _signOutUseCase,
-            base: partBase(root, _signOutUseCase),
+            '$_signOutUseCase@${partBase(root, _signOutUseCase)}',
           ),
           body,
           generators: noGenerators,
@@ -779,7 +780,7 @@ void main() {
 
     final fault = refuse(
       root,
-      '==> $_story1Line · $story1#nosuch_section · base $emptyBaseHash <==\nx\n',
+      '==> $_story1Line#nosuch_section@$emptyBaseHash · $story1#nosuch_section <==\nx\n',
     );
 
     expect(fault, refusedWith('section_not_found'));
@@ -867,7 +868,7 @@ void main() {
     for (final line in lines) {
       expect(
         line,
-        matches(RegExp(r'^==> .* · base [0-9a-f]{12} · unchanged <==$')),
+        matches(RegExp(r'^==> .*@[0-9a-f]{12} · .* · unchanged <==$')),
       );
     }
     expect(answer.json['blocks'], everyElement(containsPair('written', false)));
@@ -926,7 +927,7 @@ void main() {
       'Sign in with an email.',
       'Sign in with a passkey.',
     );
-    expect(text, contains('base ${docBase(root, story1)} <=='));
+    expect(text, contains('@${docBase(root, story1)} · '));
     docFile(
       root,
       story1,
@@ -944,7 +945,7 @@ void main() {
     );
     final bytes = docFile(root, story2).readAsBytesSync();
     final text = getText(root, [story2]);
-    expect(text, contains('base ${baseHashOf(lf)} <=='));
+    expect(text, contains('@${baseHashOf(lf)} · '));
 
     final unchanged = writeInNoHome(
       root,
@@ -1180,7 +1181,7 @@ void main() {
       root,
       (s) => answerSet(
         s,
-        SetRequest.parse(_useCase, base: partBase(root, _useCase)),
+        SetRequest.parse('$_useCase@${partBase(root, _useCase)}'),
         'Sign in with a passkey.\n',
         generators: noGenerators,
       ),
@@ -1268,7 +1269,7 @@ void main() {
             .having(
               (f) => f.message,
               'message',
-              endsWith('run specstone trust at a terminal to allow it'),
+              endsWith('the Owner allows it at a terminal'),
             ),
       ),
     );
@@ -1383,7 +1384,7 @@ void main() {
     final root = await writeWriteProject();
     const rules = 'user_story:login/email_login#rules';
     final text =
-        '==> $_story1Line · $story1#rules · base $emptyBaseHash <==\n'
+        '==> $_story1Line#rules@$emptyBaseHash · $story1#rules <==\n'
         '## Rules\n- BR-01 One account per email.\n\n'
         '${edit(getText(root, [_criteria]), 'a registered email', 'a registered email and a password')}';
 
@@ -1398,8 +1399,8 @@ void main() {
     );
     expect(doc, contains('a registered email and a password'));
     expect(answer.text.trimRight().split('\n'), [
-      '==> $_story1Line · $story1#rules · base ${partBase(root, rules)} <==',
-      '==> $_story1Line · $story1#acceptance_criteria · base ${partBase(root, _criteria)} <==',
+      '==> $_story1Line#rules@${partBase(root, rules)} · $story1#rules <==',
+      '==> $_story1Line#acceptance_criteria@${partBase(root, _criteria)} · $story1#acceptance_criteria <==',
     ]);
   });
 
@@ -1641,7 +1642,7 @@ void main() {
     final root = await writeWriteProject();
     const bare = '==> stray <==';
     const named =
-        '==> keep (user_story) · prds/features/f09_gone/USER_STORY.md · base 0123456789ab <==';
+        '==> user_story:keep@0123456789ab · prds/features/f09_gone/USER_STORY.md <==';
     docFile(root, story2).writeAsStringSync(
       readDoc(root, story2).replaceFirst('Sign out.', 'Sign out.\n$bare'),
     );
@@ -1674,7 +1675,7 @@ void main() {
 
   test('a block text holding a naming-line shape at column 0 outside a fence refuses with nothing written; a fenced or indented one is text', () async {
     final root = await writeWriteProject();
-    const shaped = '==> other (feature) · prds/f.md#problem · base zz <==';
+    const shaped = '==> feature:other#problem@zz · prds/f.md#problem <==';
     final text = getText(root, [_useCase]);
     final refused = refuse(root, '${text.trimRight()}\n\n$shaped\n');
     expect(onlyEntry(refused).code, 'argument_invalid');

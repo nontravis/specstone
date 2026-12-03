@@ -23,6 +23,7 @@ void main() {
     expect((jsonDecode(typed.err.toString()) as Map)['error'], {
       'code': 'doc_not_found',
       'message': 'no architecture doc carries the name signup',
+      'run': ['specstone list architecture'],
     });
   });
   test(
@@ -204,5 +205,18 @@ void main() {
         '[--out [<path>]]\n',
       ),
     );
+  });
+  test("refs on <doc>#<key> lists the whole doc's references", () async {
+    final project = await writeReadProject();
+    final whole = readRunner(project);
+    expect(await whole.runner.run(['refs', 'feature:login']), 0);
+    for (final target in [
+      'feature:login#problem',
+      'feature:login@0123456789ab',
+    ]) {
+      final part = readRunner(project);
+      expect(await part.runner.run(['refs', target]), 0, reason: target);
+      expect(part.out.toString(), whole.out.toString(), reason: target);
+    }
   });
 }

@@ -144,7 +144,8 @@ void main() {
         );
         expect(
           run.err,
-          'trust runs only at an interactive terminal\n',
+          'trust runs only at an interactive terminal\n'
+          'run: specstone trust\n',
           reason: reason,
         );
         expect(_records.existsSync(), isFalse, reason: reason);
@@ -217,7 +218,8 @@ void main() {
       final init = await _run(clone, ['init']);
 
       expect(refused.status, 73, reason: refused.err);
-      expect(refused.err, contains('run specstone trust at a terminal'));
+      expect(refused.err, contains('the Owner allows it at a terminal'));
+      expect(refused.err, endsWith('run: specstone trust\n'));
       expect(
         trusted.out,
         startsWith(
@@ -249,8 +251,9 @@ void main() {
           'message':
               'cannot write $shown: the docs folder '
               '${ext.resolveSymbolicLinksSync()} lies outside the project; '
-              'run specstone trust at a terminal to allow it',
+              'the Owner allows it at a terminal',
           'file': shown,
+          'run': ['specstone trust'],
         },
         'warnings': <Object>[],
       });

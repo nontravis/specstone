@@ -126,11 +126,9 @@ void main() {
         final bases = (await _docOf(exe, root, destination))['bases']! as Map;
         await _run(exe, root, [
           'set',
-          destination,
+          '$destination@${(bases['fields']! as Map)['vision']! as String}',
           '--field',
           'vision',
-          '--base',
-          (bases['fields']! as Map)['vision']! as String,
         ], stdin: '- PV-01\n');
         commitAll(root, 'set up move');
       }
@@ -161,9 +159,7 @@ void main() {
           final doc = await _docOf(exe, root, '$_story#use_case');
           await _run(exe, root, [
             'set',
-            '$_story#use_case',
-            '--base',
-            doc['base']! as String,
+            '$_story#use_case@${doc['base']! as String}',
           ], stdin: doc['text']! as String);
         case 'move':
           await _run(exe, root, ['move', _story, '--under', destination]);

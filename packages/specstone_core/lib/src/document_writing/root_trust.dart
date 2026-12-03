@@ -17,8 +17,11 @@ const _recordsFolder = '.specstone/trusted';
 const _projectRootKey = 'projectRoot';
 const _docsRootKey = 'docsRoot';
 
-/// Ends every refusal: the one way to lift it.
-const _trustHint = 'run specstone trust at a terminal to allow it';
+/// Ends every refusal: the Owner alone lifts it.
+const _trustHint = 'the Owner allows it at a terminal';
+
+/// The command that lifts a refusal, which every refusal runs.
+const trustCommand = 'specstone trust';
 
 // MARK: - RootTrust
 
@@ -135,6 +138,7 @@ final class RootTrust {
       RenderFaultCode.outputNotWritable,
       'cannot write $file: $reason',
       file: file,
+      run: const [trustCommand],
     );
   }
 

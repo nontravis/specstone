@@ -13,12 +13,16 @@ import 'package:specstone_core/src/index_query/indexed_doc.dart'
     show tokenSizeOf;
 import 'package:specstone_core/src/templates/shipped_pack_files.dart'
     show shippedPackVersions;
+import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
+import '../../../../specstone_core/test/helpers/check_fixture.dart' as check;
 import '../../../../specstone_core/test/helpers/posix_modes.dart';
 import '../../../../specstone_core/test/helpers/shipped_pins.dart'
     show shippedPinsConfig;
 import '../../../../specstone_core/test/helpers/skill_doc_fixture.dart';
+import '../../../../specstone_core/test/helpers/target_fixture.dart'
+    show writeTwinProject;
 import '../../helpers/built_cli.dart';
 import '../../helpers/fixture_packs.dart' show fixtureAgentGroups;
 import '../../helpers/read_fixture.dart';
@@ -54,6 +58,30 @@ void main() {
   });
 
   test(
+    "a bundle's naming lines and read plan name docs as <type>:<name>",
+    () async {
+      final (:runner, :out, :err) = readRunner(await writeReadProject());
+      expect(
+        await runner.run([
+          'context',
+          'login/email_login',
+          '--for',
+          'implement',
+        ]),
+        0,
+      );
+      final lines = out.toString().split('\n');
+      expect(
+        lines,
+        contains(startsWith('==> user_story:login/email_login · prds/')),
+      );
+      expect(lines, contains('- user_story:login/email_login'));
+      expect(lines, contains('- architecture:login'));
+      expect(out.toString(), isNot(contains(' (user_story)')));
+    },
+  );
+
+  test(
     'context for a story prints the bundle and its doc list, exit 0',
     () async {
       final (:runner, :out, :err) = readRunner(await writeReadProject());
@@ -67,14 +95,14 @@ void main() {
         0,
       );
       expect(out.toString(), contains('==> bundle: '));
-      expect(out.toString(), endsWith('- login (architecture)\n'));
+      expect(out.toString(), endsWith('- architecture:login\n'));
     },
   );
   group('imported docs', () {
     const claudeCode = {'CLAUDECODE': '1'};
     const domainText = 'The words every login doc uses.';
     const domainStub =
-        '==> project_rulebook (project_rulebook) · specs/DOMAIN.md · loaded by CLAUDE.md <==';
+        '==> project_rulebook:project_rulebook · specs/DOMAIN.md · loaded by CLAUDE.md <==';
 
     Future<Directory> importingProject() => writeReadProject(
       extra: {
@@ -213,7 +241,7 @@ void main() {
       );
       expect(
         out.toString(),
-        contains('- login/email_login (user_story) · summary\n'),
+        contains('- user_story:login/email_login · summary\n'),
       );
     },
   );
@@ -259,7 +287,7 @@ void main() {
     );
     expect(
       r.err.toString(),
-      '--summary takes a doc with children, such as a feature; login/email_login (user_story) is not one\n',
+      '--summary takes a doc with children, such as a feature; user_story:login/email_login is not one\n',
     );
   });
   test(
@@ -278,10 +306,122 @@ void main() {
         ]),
         1,
       );
-      expect((jsonDecode(out.toString()) as Map)['overBudget'], isTrue);
+      final reply = jsonDecode(out.toString()) as Map;
+      expect(reply['overBudget'], isTrue);
+      expect(reply['run'], [
+        'specstone context login/email_login --for implement --json --out',
+      ]);
       expect(err.toString(), isEmpty);
     },
   );
+  test('an over-budget text reply ends with its run line, the budget swapped for --out', () async {
+    final (:runner, :out, :err) = readRunner(await writeReadProject());
+    expect(
+      await runner.run([
+        'context',
+        'login/email_login',
+        '--for',
+        'implement',
+        '--no-project',
+        '--budget=1',
+      ]),
+      1,
+    );
+    expect(
+      out.toString(),
+      endsWith(
+        'run: specstone context login/email_login --for implement '
+        '--no-project --out\n',
+      ),
+    );
+  });
+  test(
+    'a rerun line keeps the --out the reader typed, not the hidden flag',
+    () async {
+      final project = await writeReadProject();
+      expect(
+        await readRunner(project).runner.run([
+          'context',
+          'login/email_login',
+          '--for',
+          'implement',
+          '--no-project',
+        ]),
+        0,
+      );
+      final holder = sqlite3.open('${project.path}/.specstone/index.sqlite')
+        ..execute('BEGIN IMMEDIATE');
+      addTearDown(
+        () => holder
+          ..execute('ROLLBACK')
+          ..close(),
+      );
+      File('${project.path}/docs/prds/d01_context.md')
+          .writeAsStringSync('# Context v2\n');
+      final (:runner, :out, :err) = readRunner(
+        project,
+        busyTimeout: const Duration(milliseconds: 200),
+      );
+
+      expect(
+        await runner.run([
+          'context',
+          'login/email_login',
+          '--for',
+          'implement',
+          '--no-project',
+          '--out',
+        ]),
+        75,
+      );
+
+      expect(
+        err.toString(),
+        endsWith(
+          'run: specstone context login/email_login --for implement '
+          '--no-project --out\n',
+        ),
+      );
+    },
+  );
+  test('a summary doc run line of an implement bundle under --target runs as printed in a twin project', () async {
+    final project = await writeTwinProject(
+      extra: {
+        'docs/prds/features/f01_login/us02_reset_password/USER_STORY.md':
+            '# Agent resets a password\n\n## Use Case\nReset it.\n',
+        ...check.edit(check.loginStory, [
+          (
+            '- **so that** I reach my work\n',
+            '- **so that** I reach my work\n\n'
+                'See [reset](../us02_reset_password/USER_STORY.md).\n',
+          ),
+        ]),
+      },
+    );
+    const args = [
+      'context',
+      'login/email_login',
+      '--for',
+      'implement',
+      '--target',
+      'jaspr',
+      '--no-project',
+    ];
+    final first = readRunner(project);
+    expect(await first.runner.run(args), 0, reason: first.err.toString());
+    final printed = RegExp(
+      r'^run: (specstone context .*)$',
+      multiLine: true,
+    ).allMatches(first.out.toString()).map((m) => m.group(1)!).toList();
+    expect(printed, isNotEmpty, reason: first.out.toString());
+    for (final line in printed) {
+      expect(line, endsWith(' --for implement --target jaspr'));
+      final again = readRunner(project);
+      final words = line.split(' ').skip(1).toList();
+      expect(await again.runner.run(words), 0, reason: again.err.toString());
+      expect(again.err.toString(), isNot(contains('argument_missing')));
+    }
+  });
   test(
     'a --budget that is no positive integer is argument_invalid, exit 64',
     () async {
@@ -319,7 +459,8 @@ void main() {
     );
     expect(
       err.toString(),
-      'prds/d01_context.md has no doc type, so it never joins a bundle; read it with specstone get\n',
+      'prds/d01_context.md has no doc type, so it never joins a bundle\n'
+      'run: specstone get prds/d01_context.md\n',
     );
   });
   test('outside a project, or under a 9.9.9 pin, exits 78', () async {
@@ -406,11 +547,11 @@ void main() {
           if (line.startsWith('==> ') && !line.startsWith('==> bundle: ')) line,
       ],
       [
-        '==> login (feature) · prds/features/f01_login/FEATURE.md <==',
-        '==> login/email_login (user_story) · prds/features/f01_login/us01_email_login/USER_STORY.md <==',
-        '==> login/email_login/validate_credentials (fr) · prds/features/f01_login/us01_email_login/fr01_validate_credentials.md <==',
-        '==> login (architecture) · specs/f01_login/ARCHITECTURE.md <==',
-        '==> login (implementation) · .specstone/records/f01_login/IMPLEMENTATION.md <==',
+        '==> feature:login · prds/features/f01_login/FEATURE.md <==',
+        '==> user_story:login/email_login · prds/features/f01_login/us01_email_login/USER_STORY.md <==',
+        '==> fr:login/email_login/validate_credentials · prds/features/f01_login/us01_email_login/fr01_validate_credentials.md <==',
+        '==> architecture:login · specs/f01_login/ARCHITECTURE.md <==',
+        '==> implementation:login · .specstone/records/f01_login/IMPLEMENTATION.md <==',
       ],
     );
   });
@@ -1184,14 +1325,14 @@ void main() {
       expect(lines[1], 'read whole, in 1 read: lines 1-${fileLines.length}');
       expect(lines.take(refsHeader).skip(2), everyElement(startsWith('- ')));
       final storyLine = lines.singleWhere(
-        (line) => line.startsWith('- $story (user_story) · '),
+        (line) => line.startsWith('- user_story:$story · '),
       );
       final range = RegExp(
         r'· (\d+)-(\d+) · use_case (\d+), acceptance_criteria (\d+)$',
       ).firstMatch(storyLine)!;
       expect(
         fileLines[int.parse(range.group(1)!) - 1],
-        startsWith('==> $story (user_story) · '),
+        startsWith('==> user_story:$story · '),
       );
       expect(
         fileLines[int.parse(range.group(3)!) - 1],
@@ -2509,14 +2650,14 @@ void main() {
         '${folder.path}/.specstone/bundles/login-email_login.implement.txt',
       ).readAsLinesSync();
       final index = RegExp(
-        r'^- login \(implementation\) · (\d+)-(\d+) · '
+        r'^- implementation:login · (\d+)-(\d+) · '
         r'verification_matrix (\d+), notes (\d+)$',
         multiLine: true,
       ).firstMatch(out.toString())!;
       int at(int group) => int.parse(index.group(group)!) - 1;
 
       expect(fileLines.join('\n'), isNot(contains('send_reset_link E01')));
-      expect(fileLines[at(1)], startsWith('==> login (implementation) · '));
+      expect(fileLines[at(1)], startsWith('==> implementation:login · '));
       expect(fileLines[at(3)], '## Verification matrix {#verification_matrix}');
       expect(fileLines[at(4)], '## Notes {#notes}');
       expect(fileLines[at(2)], 'See the rows.');
@@ -2553,8 +2694,8 @@ void main() {
           .readAsStringSync();
       final refs = File('$folder/login-email_login.design.refs.txt')
           .readAsStringSync();
-      const domain = '==> login (rulebook) · specs/f01_login/DOMAIN.md';
-      const api = '==> login (api) · specs/f01_login/API.md';
+      const domain = '==> rulebook:login · specs/f01_login/DOMAIN.md';
+      const api = '==> api:login · specs/f01_login/API.md';
       expect(refs, contains('$domain <==\n# Login domain'));
       expect(refs, contains('$api <==\n# Login API'));
       expect(readFirst, isNot(contains('$domain <==')));
@@ -2570,7 +2711,7 @@ void main() {
         stdout,
         matches(
           RegExp(
-            r'^- login \(rulebook\) · \d+-\d+ · cited invariants \[INV-1\]',
+            r'^- rulebook:login · \d+-\d+ · cited invariants \[INV-1\]',
             multiLine: true,
           ),
         ),
@@ -2578,10 +2719,7 @@ void main() {
       expect(
         stdout,
         matches(
-          RegExp(
-            r'^- login \(api\) · \d+-\d+ · cites fr_trace',
-            multiLine: true,
-          ),
+          RegExp(r'^- api:login · \d+-\d+ · cites fr_trace', multiLine: true),
         ),
       );
     });
@@ -2622,14 +2760,14 @@ void main() {
       expect(
         refs,
         contains(
-          '==> login/email_login/validate_credentials (fr) · $fr#edge_cases · item E01 · cited by <==\n'
-          '  · cited by guide (charter) — #purpose\n',
+          '==> fr:login/email_login/validate_credentials · $fr#edge_cases · item E01 · cited by <==\n'
+          '  · cited by charter:guide#purpose\n',
         ),
       );
       expect(
         readFirst,
         contains(
-          '==> login (rulebook) · specs/f01_login/DOMAIN.md#invariants · item INV-1 · cited <==',
+          '==> rulebook:login · specs/f01_login/DOMAIN.md#invariants · item INV-1 · cited <==',
         ),
       );
       for (final text in [readFirst, refs]) {
@@ -2697,7 +2835,7 @@ void main() {
       final text = await run(project, []);
 
       expect(text.exitCode, 0, reason: '${text.stderr}');
-      expect(text.stdout as String, contains('(skill)'));
+      expect(text.stdout as String, contains('skill:review'));
       expect(text.stdout as String, isNot(contains('code target')));
     });
   });
@@ -2817,17 +2955,14 @@ void main() {
         final lines = run.out.toString().split('\n');
         for (final story in [first, second]) {
           expect(
-            lines.where((l) => l.startsWith('==> $story (user_story) · ')),
+            lines.where((l) => l.startsWith('==> user_story:$story · ')),
             hasLength(1),
             reason: story,
           );
-          expect(
-            lines.where((l) => l == '- $story (user_story)'),
-            hasLength(1),
-          );
+          expect(lines.where((l) => l == '- user_story:$story'), hasLength(1));
         }
         expect(
-          lines.where((l) => l == '- login/magic_link (user_story) · summary'),
+          lines.where((l) => l == '- user_story:login/magic_link · summary'),
           hasLength(1),
         );
       },
@@ -2849,7 +2984,10 @@ void main() {
         64,
       );
       expect(run.out.toString(), isEmpty);
-      final lines = run.err.toString().trimRight().split('\n');
+      final lines = [
+        for (final line in run.err.toString().trimRight().split('\n'))
+          if (!line.startsWith('run: ')) line,
+      ];
       expect(lines, hasLength(2));
       expect(lines[0], contains('nobody'));
       expect(lines[1], contains('nope'));
@@ -2916,9 +3054,9 @@ void main() {
       for (final line in run.out.toString().split('\n'))
         if (line.startsWith('==> ') && !line.startsWith('==> bundle: ')) line,
     ];
-    final at = naming.indexWhere((l) => l.startsWith('==> reviewer (agent)'));
+    final at = naming.indexWhere((l) => l.startsWith('==> agent:reviewer'));
     expect(at, isNonNegative);
-    expect(naming[at + 1], startsWith('==> login (feature)'));
+    expect(naming[at + 1], startsWith('==> feature:login'));
   });
   test('an implement context of a story prints the holder whose bundle_with lists implement', () async {
     final project = await writeReadProject(
@@ -2946,12 +3084,12 @@ void main() {
     );
     final lines = run.out.toString().split('\n');
     final reviewerAt = lines.indexWhere(
-      (l) => l.startsWith('==> reviewer (agent)'),
+      (l) => l.startsWith('==> agent:reviewer'),
     );
     expect(reviewerAt, isNonNegative);
     final loginAts = [
       for (final (at, line) in lines.indexed)
-        if (line.startsWith('==> login')) at,
+        if (RegExp(r'^==> \w+:login').hasMatch(line)) at,
     ];
     expect(loginAts, isNotEmpty);
     expect(loginAts.every((at) => at < reviewerAt), isTrue);
@@ -3173,7 +3311,7 @@ void main() {
     test('an imported doc prints as its stub in each group that picks it', () async {
       const domainText = 'The words every login doc uses.';
       const domainStub =
-          '==> project_rulebook (project_rulebook) · specs/DOMAIN.md · loaded by CLAUDE.md <==';
+          '==> project_rulebook:project_rulebook · specs/DOMAIN.md · loaded by CLAUDE.md <==';
       final project = await writeReadProject(
         extra: {
           ...twoGroups,
@@ -3218,5 +3356,30 @@ void main() {
         }
       },
     );
+  });
+  test('a #S1 target bundles the whole story', () async {
+    final project = await writeReadProject();
+    final whole = readRunner(project);
+    expect(
+      await whole.runner.run([
+        'context',
+        'user_story:login/email_login',
+        '--for',
+        'implement',
+      ]),
+      0,
+    );
+    final part = readRunner(project);
+    expect(
+      await part.runner.run([
+        'context',
+        'user_story:login/email_login#S1',
+        '--for',
+        'implement',
+      ]),
+      0,
+      reason: part.err.toString(),
+    );
+    expect(part.out.toString(), whole.out.toString());
   });
 }

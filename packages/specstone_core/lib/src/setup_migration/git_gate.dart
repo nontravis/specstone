@@ -45,16 +45,15 @@ void requireGitWorkTree(Directory root, RunGit runGit) {
   } on ProcessException catch (e) {
     throw _gitCannotStartFault(e);
   }
-  if (!inside || !hasHead) throw workTreeRequiredFault(migrateCommand);
+  if (!inside || !hasHead) throw workTreeRequiredFault();
 }
 
 /// Returns the work-tree fault with [error]'s reason added, so a user whose git
 /// runs in their shell learns why Specstone could not start it.
 MigrateFault _gitCannotStartFault(ProcessException error) {
-  final fault = workTreeRequiredFault(migrateCommand);
-  return MigrateFault(
-    fault.code,
-    '${fault.message}; git cannot start: ${error.message}',
+  final fault = workTreeRequiredFault();
+  return fault.copyWith(
+    message: '${fault.message}; git cannot start: ${error.message}',
   );
 }
 
@@ -67,8 +66,8 @@ void _requireGitFloor(Directory root, RunGit runGit) {
   throw MigrateFault(
     MigrateFaultCode.gitWorkTreeRequired,
     'specstone migrate needs git ${_gitFloor.major}.${_gitFloor.minor} or '
-    'later, and this git is ${version.text}; upgrade git, then run specstone '
-    'migrate again',
+    'later, and this git is ${version.text}; upgrade git',
+    rerun: true,
   );
 }
 
@@ -80,7 +79,8 @@ void requireCleanWorkTree(Directory root, RunGit runGit) {
   throw MigrateFault(
     MigrateFaultCode.workingTreeDirty,
     'the repository that holds the docs has uncommitted changes; commit or '
-    'stash them, then run specstone migrate again',
+    'stash them',
+    rerun: true,
   );
 }
 
@@ -100,7 +100,7 @@ bool isWorkTreeDirty(Directory root, RunGit runGit) {
   } on ProcessException catch (e) {
     throw _gitCannotStartFault(e);
   }
-  if (status.exitCode != 0) throw workTreeRequiredFault(migrateCommand);
+  if (status.exitCode != 0) throw workTreeRequiredFault();
   return (status.stdout as String).trim().isNotEmpty;
 }
 

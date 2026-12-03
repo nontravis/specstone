@@ -16,15 +16,23 @@ final class StampRefusal {
 }
 
 /// The one fault a refused `set --stamp` raises, holding every refused entry.
-final class StampFault implements SpecstoneFault {
+final class StampFault implements SpecstoneFault, RunsCommands {
   /// Returns the fault of a call whose [refusals], at least one, were refused.
-  new(this.refusals)
+  ///
+  /// [run] holds the commands that show what changed.
+  new(this.refusals, {this.run = const []})
     : assert(refusals.isNotEmpty, 'a refused stamp names at least one entry');
 
   static final int _clientStatus = WriteFaultCode.stampEntryUnknown.exitStatus;
 
   /// The refused entries in the order the call gave them.
   final List<StampRefusal> refusals;
+
+  @override
+  final List<String> run;
+
+  @override
+  bool get rerun => false;
 
   /// 64 when any refusal's code exits 64, else 75.
   @override

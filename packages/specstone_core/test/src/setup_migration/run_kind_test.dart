@@ -67,9 +67,10 @@ Matcher _agentFilesNewer({String? stamp}) => throwsA(
         'message',
         'the agent files were written by Specstone '
             '${stamp ?? versionAbove(specstoneVersion)}, and this '
-            'Specstone is $specstoneVersion; run specstone upgrade, then run '
-            'specstone migrate again',
-      ),
+            'Specstone is $specstoneVersion; upgrade it',
+      )
+      .having((f) => f.run, 'run', ['specstone upgrade'])
+      .having((f) => f.rerun, 'rerun', isTrue),
 );
 
 Future<Directory> _project(Map<String, String> files) async {
@@ -360,9 +361,10 @@ void main() {
                           'message',
                           'the agent files were written by Specstone '
                               '1.3.0-dev.39, and this Specstone is $running; '
-                              'run specstone upgrade, then run specstone '
-                              'migrate again',
-                        ),
+                              'upgrade it',
+                        )
+                        .having((f) => f.run, 'run', ['specstone upgrade'])
+                        .having((f) => f.rerun, 'rerun', isTrue),
                   )
                 : returnsNormally,
           );
@@ -819,7 +821,8 @@ void main() {
         plan.toText(),
         'pack upgrade: pins unchanged, agent files only\n'
         'commit 2, rewrites:\n'
-        '  agent files: 1 files\n',
+        '  agent files: 1 files\n'
+        '  .specstone/config.yaml: agent_files_version $specstoneVersion\n',
       );
       expect(plan.lists.agentFiles, ['.specstone/AGENT.md']);
       expect(plan.moves, isEmpty);

@@ -20,6 +20,7 @@ import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/item_links.dart'
     show SectionTarget, anchorTargetOf, classifyLink;
 import 'package:specstone_core/src/index_query/line_facts.dart';
+import 'package:specstone_core/src/index_query/models/cite_doc.dart';
 import 'package:specstone_core/src/index_query/models/cited_section.dart';
 import 'package:specstone_core/src/index_query/models/link_cite.dart';
 import 'package:specstone_core/src/index_query/models/link_place.dart';
@@ -96,37 +97,15 @@ List<IndexedDoc> _reachable(
   ];
 }
 
-/// The docs a doc-name mention can name, by Name and by `<doc type>:<Name>`,
-/// and the top-level features: one read per index, since an index is one read
-/// snapshot.
-final class _NameSets {
-  const new({required this.docsNamed, required this.topLevelFeatures});
+/// The Names of the top-level features: one read per index, since an index
+/// is one read snapshot.
+final _topLevelFeaturesOf = Expando<Set<String>>();
 
-  final Map<String, List<IndexedDoc>> docsNamed;
-  final Set<String> topLevelFeatures;
-}
-
-final _nameSetsOf = Expando<_NameSets>();
-
-_NameSets _nameSets(DocIndex index) =>
-    _nameSetsOf[index] ??= _readNameSets(index);
-
-_NameSets _readNameSets(DocIndex index) {
-  final docsNamed = <String, List<IndexedDoc>>{};
-  for (final doc in index.docs) {
-    (docsNamed[doc.name] ??= []).add(doc);
-    if (doc.docTypeId != null) {
-      (docsNamed['${doc.docTypeId}:${doc.name}'] ??= []).add(doc);
-    }
-  }
-  return _NameSets(
-    docsNamed: docsNamed,
-    topLevelFeatures: {
+Set<String> _topLevelFeatures(DocIndex index) =>
+    _topLevelFeaturesOf[index] ??= {
       for (final doc in index.docs)
         if (doc.docTypeId == featureType && !doc.name.contains('/')) doc.name,
-    },
-  );
-}
+    };
 
 /// Yields a finding per doc-name mention of [doc] that names no doc it
 /// reaches while the first slug of its Name names a top-level feature;
@@ -134,16 +113,16 @@ _NameSets _readNameSets(DocIndex index) {
 ///
 /// The mention's section key is never read.
 Iterable<Finding> _unresolvedNames(CheckContext context, IndexedDoc doc) sync* {
-  final sets = _nameSets(context.index);
+  final topLevelFeatures = _topLevelFeatures(context.index);
+  final tree = _treeOf(context);
   final skips = skipLinesOf(context, doc);
   for (final mention in context.contentOf(doc).lineFacts.nameMentions) {
     if (isSkipSpan(skips, mention.line, mention.text)) continue;
     final address = mention.address;
-    final named = sets.docsNamed[address.docPart] ?? const <IndexedDoc>[];
-    if (_reachable(context, doc, named).isNotEmpty) continue;
-    if (!sets.topLevelFeatures.contains(address.body.split('/').first)) {
+    if (tree.resolved(address.docPart, fromDocPath: doc.docPath).isNotEmpty) {
       continue;
     }
+    if (!topLevelFeatures.contains(address.body.split('/').first)) continue;
     yield context.finding(
       doc,
       FindingKind.docNameUnresolved,
@@ -240,27 +219,34 @@ Iterable<Finding> _selfDocRefs(
 /// Yields a finding per non-empty `#anchor` of a doc link or a self link of
 /// [doc] that is no anchor of its target.
 ///
-/// An empty anchor names the target's top, so it always resolves. A target
+/// An empty anchor names the target's top, so it always resolves.
+/// [anchorTargetOf] alone judges each anchor, as the follow reads it; a target
 /// whose anchor set is unknown is not checked: unknown is never empty.
 Iterable<Finding> _missingAnchors(CheckContext context, IndexedDoc doc) sync* {
-  final facts = context.contentOf(doc).lineFacts;
-  for (final place in [...facts.links, ...facts.selfLinks]) {
+  final docFacts = context.contentOf(doc).lineFacts;
+  for (final place in [...docFacts.links, ...docFacts.selfLinks]) {
     final anchor = place.anchor;
     if (anchor == null || anchor.isEmpty) continue;
     final target = context.index.at(place.target);
     if (target == null) continue;
     if (_isOutsideDocLink(context, place.target)) continue;
-    final anchors = context.contentOf(target).lineFacts.anchors;
-    if (anchors == null || anchors.holds(anchor)) continue;
+    final facts = context.contentOf(target).lineFacts;
+    if (anchorTargetOf(facts, anchor) != null) continue;
     final targetPath = projectPathOfDocPath(place.target);
+    final address = context.index.addressOf(target);
     yield context.finding(
       doc,
       FindingKind.linkAnchorMissing,
       line: place.line,
       message:
           'link target ${place.shown} names anchor $anchor, which '
-          '$targetPath does not hold',
-      keys: {'value': place.shown, 'anchor': anchor, 'targetPath': targetPath},
+          '$address does not hold',
+      keys: {
+        'value': place.shown,
+        'anchor': anchor,
+        'doc': address,
+        'targetPath': targetPath,
+      },
     );
   }
 }
@@ -301,17 +287,19 @@ Iterable<Finding> _missingItems(CheckContext context, IndexedDoc doc) sync* {
       continue;
     }
     final targetPath = projectPathOfDocPath(target.docPath);
+    final address = context.index.addressOf(target);
     yield context.finding(
       doc,
       FindingKind.linkItemMissing,
       line: link.line,
       message:
           'link target ${link.shown} names item ${link.text}, which section '
-          '${cite.sectionKey} of $targetPath does not hold',
+          '${cite.sectionKey} of $address does not hold',
       keys: {
         'value': link.shown,
         'item': link.text,
         'section': cite.sectionKey,
+        'doc': address,
         'targetPath': targetPath,
       },
     );
@@ -360,6 +348,11 @@ Iterable<Finding> _staleLinkTexts(CheckContext context, IndexedDoc doc) sync* {
 /// run.
 final _addressTrees = Expando<IndexCiteTree>();
 
+/// Returns the cite tree of the check run [context], the one reader of names
+/// and paths a doc's text holds.
+IndexCiteTree _treeOf(CheckContext context) => _addressTrees[context] ??=
+    IndexCiteTree(context.index, contentOf: context.contentOf);
+
 /// Returns whether the target [place] shows reads as an address of the merged
 /// set, so only `link_doc_address` reads it.
 bool _isAddressLink(CheckContext context, LinkPlace place) =>
@@ -380,10 +373,7 @@ Iterable<Finding> _docAddressLinks(CheckContext context, IndexedDoc doc) sync* {
       if (_isAddressLink(context, place)) place,
   ];
   if (places.isEmpty) return;
-  final tree = _addressTrees[context] ??= IndexCiteTree(
-    context.index,
-    contentOf: context.contentOf,
-  );
+  final tree = _treeOf(context);
   for (final place in places) {
     final address = docAddressHrefOf(place.shown, context.index.set)!;
     final what = 'link target ${place.shown} is a doc address';
@@ -403,10 +393,11 @@ Iterable<Finding> _docAddressLinks(CheckContext context, IndexedDoc doc) sync* {
       ),
       AddressHrefAmbiguous(:final docPaths) => () {
         final targetPaths = docPaths.map(projectPathOfDocPath).toList();
+        final targets = docPaths.map(context.addressOfDocPath).toList();
         return (
           '$what that names ${countWord(docPaths.length)} docs: '
-              '${targetPaths.join(', ')}; write a link to the one it means',
-          <String, Object>{'targetPaths': targetPaths},
+              '${targets.join(', ')}; write a link to the one it means',
+          <String, Object>{'targets': targets, 'targetPaths': targetPaths},
         );
       }(),
       AddressHrefSelf() => (
@@ -586,14 +577,17 @@ Iterable<Finding> _perTargetReferences(
   IndexedDoc doc,
   List<_DocRefValue> values,
 ) sync* {
-  final sets = _nameSets(context.index);
+  final tree = _treeOf(context);
   final facts = context.contentOf(doc).lineFacts;
   for (final _DocRefValue(:field, :value, :line) in values) {
     final named = _docsNamedBy(context, field, value);
     yield* _perTargetFinding(context, doc, named, line, value);
   }
   for (final mention in facts.nameMentions) {
-    final named = sets.docsNamed[mention.address.docPart] ?? const [];
+    final named = _indexedDocs(
+      context,
+      tree.resolved(mention.address.docPart, fromDocPath: doc.docPath),
+    );
     yield* _perTargetFinding(context, doc, named, mention.line, mention.text);
   }
   for (final place in facts.links) {
@@ -603,9 +597,32 @@ Iterable<Finding> _perTargetReferences(
   for (final WrittenPath(:line, :written, :named) in pathsWrittenIn(
     context.index,
     doc,
+    (written) => _pathNamedBy(context, tree, doc, written),
   )) {
     yield* _perTargetFinding(context, doc, [named], line, written);
   }
+}
+
+/// Returns the indexed docs of [docs].
+List<IndexedDoc> _indexedDocs(CheckContext context, List<CiteDoc> docs) => [
+  for (final doc in docs) ?context.index.at(doc.docPath),
+];
+
+/// Returns the one doc the path [written] in [doc] names as a cite reads it,
+/// else null.
+IndexedDoc? _pathNamedBy(
+  CheckContext context,
+  IndexCiteTree tree,
+  IndexedDoc doc,
+  String written,
+) {
+  final named = tree.resolved(written, fromDocPath: doc.docPath);
+  final one = switch (named.length) {
+    0 => tree.reachedFrom(written, fromDocPath: doc.docPath),
+    1 => named.single,
+    _ => null,
+  };
+  return one == null ? null : context.index.at(one.docPath);
 }
 
 /// Yields the `per_target_reference` finding of the shared [doc] for the

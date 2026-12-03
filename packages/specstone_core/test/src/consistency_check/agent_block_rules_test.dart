@@ -26,9 +26,9 @@ import '../../helpers/skill_files.dart';
 import '../../helpers/temp_tree.dart';
 import '../../helpers/write_fixture.dart' show testHome;
 
-const _migrate = 'run `specstone migrate`';
+const _migrate = 'specstone migrate';
 const _agentMd = '.specstone/AGENT.md';
-const _upgrade = 'run `specstone upgrade`';
+const _upgrade = 'specstone upgrade';
 const _fenceOpen =
     'a code fence is still open at the end of the file and `specstone '
     'migrate` refuses the file; close the code fence that opens on this line';
@@ -37,8 +37,8 @@ const _markersMalformed =
     'refuses the file; repair the block by hand';
 const _settingsStale =
     '.claude/settings.json lacks the Specstone hook or holds one that '
-    'differs from what the running CLI writes; $_migrate';
-const _settingsMissing = '.claude/settings.json is missing; $_migrate';
+    'differs from what the running CLI writes';
+const _settingsMissing = '.claude/settings.json is missing';
 const _settingsMalformed =
     '.claude/settings.json is not one JSON object and `specstone migrate` '
     'refuses the file; repair it by hand';
@@ -51,7 +51,7 @@ String _stamped(String version) =>
 /// running Version.
 String _newer(String lead, String version) =>
     '$lead; the files come from specstone $version, newer than this '
-    'specstone $specstoneVersion; $_upgrade';
+    'specstone $specstoneVersion';
 
 /// A `.claude/settings.json` text holding the Specstone matcher group of each
 /// event, as the CLI writes them unless a parameter departs from the
@@ -287,22 +287,35 @@ void main() {
     expect(found.single.line, 2);
   });
 
-  test('a hand-edited block is one finding on its BEGIN line, no name', () async {
+  test(
+    'a hand-edited block is one finding on its BEGIN line, no name',
+    () async {
+      final found = await _staleOf({
+        'AGENTS.md': 'top\n${_inline().replaceFirst('Rules', 'Rule')}',
+        _agentMd: agentMdText,
+      });
+
+      expect(found, hasLength(1));
+      expect(found.single.path, 'AGENTS.md');
+      expect(found.single.line, 2);
+      expect(found.single.name, isNull);
+      expect(
+        found.single.message,
+        'the Specstone block differs from what the running CLI writes',
+      );
+      expect(found.single.waitsFor, WaitsFor.owner);
+      expect(found.single.textLines.first, endsWith(' (waits for the Owner)'));
+    },
+  );
+
+  test('agent_block_stale ends with run: specstone migrate', () async {
     final found = await _staleOf({
       'AGENTS.md': 'top\n${_inline().replaceFirst('Rules', 'Rule')}',
       _agentMd: agentMdText,
     });
 
-    expect(found, hasLength(1));
-    expect(found.single.path, 'AGENTS.md');
-    expect(found.single.line, 2);
-    expect(found.single.name, isNull);
-    expect(
-      found.single.message,
-      'the Specstone block differs from what the running CLI writes; $_migrate',
-    );
-    expect(found.single.waitsFor, WaitsFor.owner);
-    expect(found.single.textLines.single, endsWith(' (waits for the Owner)'));
+    expect(found.single.run, [_migrate]);
+    expect(found.single.textLines.last, '    run: $_migrate');
   });
 
   test('AGENT.md with other bytes is one finding on line 1', () async {
@@ -311,7 +324,7 @@ void main() {
     expect([for (final f in found) '${f.path}:${f.line}'], ['$_agentMd:1']);
     expect(
       found.single.message,
-      '$_agentMd differs from what the running CLI writes; $_migrate',
+      '$_agentMd differs from what the running CLI writes',
     );
     expect(found.single.waitsFor, WaitsFor.owner);
   });
@@ -322,7 +335,7 @@ void main() {
     expect([for (final f in found) '${f.path}:${f.line}'], ['CLAUDE.md:2']);
     expect(
       found.single.message,
-      'the block imports $_agentMd, which is missing; $_migrate',
+      'the block imports $_agentMd, which is missing',
     );
     expect(found.single.keys['targetPath'], _agentMd);
     expect(found.single.waitsFor, WaitsFor.owner);
@@ -402,7 +415,7 @@ void main() {
       expect(found.single.line, 1);
       expect(
         found.single.message,
-        'the repository top is not in agent_file_roots yet; $_migrate',
+        'the repository top is not in agent_file_roots yet',
       );
       expect(found.single.waitsFor, WaitsFor.owner);
       expect(found.single.name, isNull);
@@ -451,8 +464,7 @@ void main() {
       expect(found.single.line, 1);
       expect(
         found.single.message,
-        'the Specstone block differs from what the running CLI writes; '
-        '$_migrate',
+        'the Specstone block differs from what the running CLI writes',
       );
     });
 
@@ -502,7 +514,7 @@ void main() {
       expect(
         found.single.message,
         'the Specstone skill or agent file differs from what the running CLI '
-        'writes; $_migrate',
+        'writes',
       );
     });
 
@@ -516,7 +528,7 @@ void main() {
       expect(found.single.waitsFor, WaitsFor.owner);
       expect(
         found.single.message,
-        'the Specstone skill or agent file is missing; $_migrate',
+        'the Specstone skill or agent file is missing',
       );
     });
 
@@ -550,7 +562,7 @@ void main() {
       expect(found.single.waitsFor, WaitsFor.owner);
       expect(
         found.single.message,
-        'the running CLI does not ship this Specstone file; $_migrate',
+        'the running CLI does not ship this Specstone file',
       );
     });
 
@@ -631,7 +643,7 @@ void main() {
       expect(found.single.line, 1);
       expect(
         found.single.message,
-        'the codex_agents agent files are not offered yet; $_migrate',
+        'the codex_agents agent files are not offered yet',
       );
       expect(found.single.waitsFor, WaitsFor.owner);
     });
@@ -658,7 +670,7 @@ void main() {
             ('.codex/agents/', 'codex_agents'),
             ('.cursor/agents/', 'cursor_agents'),
           ])
-            path: 'the $name agent files are not offered yet; $_migrate',
+            path: 'the $name agent files are not offered yet',
         },
       );
       expect(found, hasLength(4));
@@ -717,6 +729,7 @@ void main() {
           versionAbove(specstoneVersion),
         ),
       );
+      expect(found.single.run, [_upgrade]);
     });
   });
 
@@ -848,13 +861,13 @@ void main() {
             'a stale file',
             '{}',
             '.codex/hooks.json lacks the Specstone hook or holds one that '
-                'differs from what the running CLI writes; $_migrate',
+                'differs from what the running CLI writes',
             WaitsFor.owner,
           ),
           (
             'a missing file',
             null,
-            '.codex/hooks.json is missing; $_migrate',
+            '.codex/hooks.json is missing',
             WaitsFor.owner,
           ),
           (
@@ -932,8 +945,8 @@ void main() {
         expect(
           {for (final f in found) f.path: f.message},
           {
-            'AGENTS.md': '$blockLead; $_migrate',
-            codexToml: '$skillLead; $_migrate',
+            'AGENTS.md': blockLead,
+            codexToml: skillLead,
             settingsFilePath: _settingsStale,
           },
         );

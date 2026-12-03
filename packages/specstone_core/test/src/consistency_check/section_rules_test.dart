@@ -31,20 +31,23 @@ import '../../helpers/shipped_pins.dart';
 import '../../helpers/temp_tree.dart';
 
 void main() {
-  test('a requirement with no Statement section names the file and the section', () async {
-    final report = await checkOf(
-      await writeCheckProject(
-        extra: fr('## Statement\n\n$checkPasswordStatement\n\n', ''),
-      ),
-    );
-    expect(
-      report.findings
-          .where((f) => f.kind == FindingKind.requiredSectionMissing)
-          .single
-          .textLine,
-      '$loginFr:1: required_section_missing: required section statement is missing',
-    );
-  });
+  test(
+    'a requirement with no Statement section names the file and the section',
+    () async {
+      final report = await checkOf(
+        await writeCheckProject(
+          extra: fr('## Statement\n\n$checkPasswordStatement\n\n', ''),
+        ),
+      );
+      expect(
+        report.findings
+            .where((f) => f.kind == FindingKind.requiredSectionMissing)
+            .single
+            .textLine,
+        'fr:login/email_login/check_password: required_section_missing: required section statement is missing',
+      );
+    },
+  );
 
   test("check on one feature reports only that feature's requirement", () async {
     const signupFr = 'prds/features/f02_signup/us01_create/fr01_store.md';
@@ -119,7 +122,10 @@ void main() {
       final finding = report.findings.singleWhere(
         (f) => f.kind == FindingKind.linesOverLimit,
       );
-      expect(finding.textLine, startsWith('$loginFr:1: lines_over_limit'));
+      expect(
+        finding.textLine,
+        startsWith('fr:login/email_login/check_password: lines_over_limit'),
+      );
       expect(finding.toJson(), containsPair('limit', 400));
       expect(finding.toJson(), containsPair('actual', 405));
     },
@@ -809,7 +815,7 @@ void main() {
           ),
           'docs/prds/journeys/login/JOURNEY.md':
               '# Sign in\n\n## Goal\n\nAn Agent reaches the home page.\n\n'
-              '## Steps\n\n### 1. Start\n\nstep: email_login S1\n'
+              '## Steps\n\n### 1. Start\n\nstep: email_login#S1\n'
               '${generatedOpenMarker('scenario_copy')}\n$given\n'
               '- **When** the Agent signs in\n$generatedEndMarker\n',
         },
@@ -1324,7 +1330,7 @@ void main() {
             '$given\n- **When** the Agent signs in',
           ),
           'docs/$journeyPath':
-              '# Sign in\n\n## Goal\n\nAn Agent reaches the home page.\n\n## Steps\n\n### 1. Start\n\nstep: email_login S1\n${generatedOpenMarker('scenario_copy')}\n$given\n- **When** the Agent signs in\n$generatedEndMarker\n',
+              '# Sign in\n\n## Goal\n\nAn Agent reaches the home page.\n\n## Steps\n\n### 1. Start\n\nstep: email_login#S1\n${generatedOpenMarker('scenario_copy')}\n$given\n- **When** the Agent signs in\n$generatedEndMarker\n',
         },
       );
       final onJourney = (await checkOf(project)).findings

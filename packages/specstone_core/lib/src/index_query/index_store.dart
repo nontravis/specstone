@@ -46,14 +46,12 @@ const specstoneGitignoreLines = [
 ];
 
 /// The message of the fault raised when another call holds the index.
-const indexBusyMessage =
-    'the index is busy; run the command again once the other call finishes';
+const indexBusyMessage = 'the index is busy; wait for the other call to finish';
 
 const _nestedWrite = 'nested_write';
 
 const _notWritableMessage =
-    'cannot write the index under .specstone/; make it writable and run the '
-    'command again';
+    'cannot write the index under .specstone/; make it writable';
 
 /// The layout of the index, kept in the `layout` column of the meta row.
 ///
@@ -119,7 +117,9 @@ const _notWritableMessage =
 /// holds them in `docs`, is rebuilt. Layout 44 adds each doc's `address_links`
 /// to the line facts, the links whose target opens with a doc-type-shaped
 /// scheme, so an index of layout 43, whose line facts hold none, is rebuilt.
-const indexLayoutVersion = 44;
+/// Layout 45 adds each cited-by row's `by_address`, so an index of layout 44,
+/// whose rows hold none, is rebuilt.
+const indexLayoutVersion = 45;
 
 const _schema = '''
 CREATE TABLE meta (
@@ -194,6 +194,7 @@ CREATE TABLE cited_by (
   by_doc TEXT NOT NULL,
   by_name TEXT NOT NULL,
   by_type TEXT NOT NULL,
+  by_address TEXT NOT NULL,
   by_item TEXT,
   by_section TEXT NOT NULL
 );
@@ -1077,7 +1078,8 @@ final class IndexStore {
     _db.execute('DELETE FROM cited_by');
     final insert = _db.prepare(
       'INSERT INTO cited_by (place_doc, place_kind, place_key, by_doc, '
-      'by_name, by_type, by_item, by_section) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      'by_name, by_type, by_address, by_item, by_section) '
+      'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     );
     try {
       for (final MapEntry(key: place, value: lines) in cited.entries) {
@@ -1089,6 +1091,7 @@ final class IndexStore {
             by.docPath,
             by.name,
             by.docType,
+            by.address,
             by.byItem,
             by.bySection,
           ]);
@@ -1105,7 +1108,7 @@ final class IndexStore {
     final cited = <CitedPlace, List<CitedBy>>{};
     for (final row in _db.select(
       'SELECT place_doc, place_kind, place_key, by_doc, by_name, by_type, '
-      'by_item, by_section FROM cited_by ORDER BY seq',
+      'by_address, by_item, by_section FROM cited_by ORDER BY seq',
     )) {
       final place = CitedPlace(
         docPath: row['place_doc'] as String,
@@ -1117,6 +1120,7 @@ final class IndexStore {
           docPath: row['by_doc'] as String,
           name: row['by_name'] as String,
           docType: row['by_type'] as String,
+          address: row['by_address'] as String,
           byItem: row['by_item'] as String?,
           bySection: row['by_section'] as String,
         ),

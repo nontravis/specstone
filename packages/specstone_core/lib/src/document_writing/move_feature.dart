@@ -9,7 +9,7 @@ import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart'
-    show nameWithType;
+    show printedName;
 import 'package:specstone_core/src/templates/merged_doc_type.dart';
 
 /// Returns the moves that put each of [features] last under [newParent], or
@@ -105,7 +105,8 @@ void _checkParent(
     if (index.childrenOf(newParent).any((c) => c.docTypeId == storyType)) {
       throw IndexFault(
         IndexFaultCode.argumentInvalid,
-        '${nameWithType(newParent)} holds stories, so it takes no sub-feature',
+        '${printedName(index, newParent)} holds stories, so it takes no '
+        'sub-feature',
       );
     }
   }

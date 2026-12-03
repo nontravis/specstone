@@ -158,6 +158,7 @@ void main() {
   _planInputTests();
   _testNameTests();
   _bulletLinesTests();
+  _journeyStepRefsTests();
   _dropSectionTests();
   _renameStampTests();
   _addedPinsTests();
@@ -296,9 +297,10 @@ sections:
                   'prds/runbooks/{slug}/RUNBOOK.md to '
                   'prds/runbooks/{slug}/PLAYBOOK.md, which the doc already '
                   'there holds; move, rename, or merge each listed doc or '
-                  'entry so the step no longer lands on it, then run '
-                  'specstone migrate again',
-            ),
+                  'entry so the step no longer lands on it',
+            )
+            .having((f) => f.rerun, 'rerun', isTrue)
+            .having((f) => f.run, 'run', isEmpty),
       ),
     );
     expect(
@@ -351,13 +353,13 @@ sections:
                   'prds/runbooks/{slug}/NOTES.md, which '
                   'prds/runbooks/deploy/RUNBOOK.md also moves to; move, '
                   'rename, or merge each listed doc or entry so the step no '
-                  'longer lands on it, then run specstone migrate again\n'
+                  'longer lands on it\n'
                   'prds/runbooks/deploy/RUNBOOK.md: move_file of runbook moves '
                   'prds/runbooks/{slug}/RUNBOOK.md to '
                   'prds/runbooks/{slug}/NOTES.md, which '
                   'prds/ops/deploy/RUNBOOK.md also moves to; move, rename, '
                   'or merge each listed doc or entry so the step no longer '
-                  'lands on it, then run specstone migrate again',
+                  'lands on it',
             ),
       ),
     );
@@ -729,13 +731,11 @@ sections:
                   'prds/runbooks/{slug}/RUNBOOK.md to '
                   'prds/runbooks/{slug}/PLAYBOOK.md, which the doc already '
                   'there holds; move, rename, or merge each listed doc or '
-                  'entry so the step no longer lands on it, then run '
-                  'specstone migrate again\n'
+                  'entry so the step no longer lands on it\n'
                   'prds/runbooks/other/PLAYBOOK.md: rename_field of runbook '
                   'renames owner to on_call, which the doc already holds; '
                   'move, rename, or merge each listed doc or entry so the '
-                  'step no longer lands on it, then run specstone migrate '
-                  'again',
+                  'step no longer lands on it',
             ),
       ),
     );
@@ -847,7 +847,7 @@ sections:
       'commit 2, rewrites:\n'
       '  from 1.0.0: rename_section runbook steps -> procedure: 2 docs\n'
       '  from 1.1.0: rename_field runbook owner -> on_call: 1 docs\n'
-      '  .specstone/config.yaml: acme 1.2.0\n',
+      '  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
     );
     final steps = plan.lists.steps;
     expect(steps.map((line) => line.from), ['1.0.0', '1.1.0']);
@@ -1065,7 +1065,7 @@ sections:
     expect(plan.toText(), '''
 pack upgrade: acme 1.0.0 -> 1.2.0
 commit 2, rewrites:
-  .specstone/config.yaml: acme 1.2.0
+  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion
 ''');
     expect(
       _rewriteAt(plan, '.specstone/config.yaml').text,
@@ -1128,7 +1128,7 @@ sections:
       '  from 1.0.0: move_file runbook prds/runbooks/{slug}/RUNBOOK.md -> '
       'ops/runbooks/{slug}/RUNBOOK.md: 1 docs\n'
       '  prds/notes.md: 1 link, 1 mention\n'
-      '  .specstone/config.yaml: acme 1.2.0\n',
+      '  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
     );
   });
 
@@ -1180,7 +1180,9 @@ sections:
 
       expect(
         plan.toText(),
-        endsWith('  mentions: 2\n  .specstone/config.yaml: acme 1.2.0\n'),
+        endsWith(
+          '  mentions: 2\n  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
+        ),
       );
       expect(plan.lists.mentions, [
         const StaleMention(
@@ -1389,7 +1391,7 @@ sections:
       plan.toText(),
       contains(
         '  format layout: 2 docs\n'
-        '  .specstone/config.yaml: acme 1.2.0\n',
+        '  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
       ),
     );
   });
@@ -1412,7 +1414,7 @@ sections:
       'pack upgrade: acme 1.0.0 -> 1.2.0\n'
       'commit 2, rewrites:\n'
       '  format layout: 1 docs\n'
-      '  .specstone/config.yaml: acme 1.2.0\n',
+      '  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
     );
     expect(plan.lists.formatLayout, ['prds/features/f01_a/FEATURE.md']);
     expect(plan.commit2Message, 'upgrade pack pins');
@@ -1462,7 +1464,7 @@ sections:
       'commit 2, rewrites:\n'
       '  format layout: 1 docs\n'
       '  agent files: 1 files\n'
-      '  .specstone/config.yaml: acme 1.2.0\n',
+      '  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
     );
     expect(plan.moves, isEmpty);
     final commit2 = plan
@@ -1615,7 +1617,8 @@ void _agentFilesTests() {
         plan.toText(),
         'pack upgrade: pins unchanged, agent files only\n'
         'commit 2, rewrites:\n'
-        '  agent files: 1 files\n',
+        '  agent files: 1 files\n'
+        '  .specstone/config.yaml: agent_files_version $specstoneVersion\n',
       );
       expect(plan.lists.agentFiles, [path]);
       expect(plan.agentFiles!.rootWrites.single.isNew, isFalse);
@@ -1637,7 +1640,8 @@ void _agentFilesTests() {
         plan.toText(),
         'pack upgrade: pins unchanged, agent files only\n'
         'commit 2, rewrites:\n'
-        '  agent files: 1 files\n',
+        '  agent files: 1 files\n'
+        '  .specstone/config.yaml: agent_files_version $specstoneVersion\n',
       );
       expect(plan.lists.agentFiles, [settingsFilePath]);
       expect(plan.agentFiles!.rootWrites.single.isNew, isTrue);
@@ -1711,7 +1715,8 @@ void _agentFilesTests() {
           plan.toText(),
           'pack upgrade: pins unchanged, agent files only\n'
           'commit 2, rewrites:\n'
-          '  agent files: 1 files\n',
+          '  agent files: 1 files\n'
+          '  .specstone/config.yaml: agent_files_version $specstoneVersion\n',
         );
         expect(plan.lists.agentFiles, [codexHooksFilePath]);
         expect(plan.agentFiles!.rootWrites.single.isNew, stale == null);
@@ -1986,7 +1991,8 @@ void _agentFilesTests() {
         plan.toText(),
         'pack upgrade: pins unchanged, agent files only\n'
         'commit 2, rewrites:\n'
-        '  agent files: 1 files\n',
+        '  agent files: 1 files\n'
+        '  .specstone/config.yaml: agent_files_version $specstoneVersion\n',
       );
       expect(plan.lists.agentFiles, ['CLAUDE.md']);
       expect(plan.commit2Message, 'refresh the Specstone agent files');
@@ -2010,7 +2016,8 @@ void _agentFilesTests() {
         'pack upgrade: pins unchanged, layout and agent files\n'
         'commit 2, rewrites:\n'
         '  format layout: 1 docs\n'
-        '  agent files: 1 files\n',
+        '  agent files: 1 files\n'
+        '  .specstone/config.yaml: agent_files_version $specstoneVersion\n',
       );
       expect(
         plan.commit2Message,
@@ -2284,6 +2291,120 @@ void _agentFilesTests() {
       expect(rewrite.changes, ['pins', 'agent_files_version']);
     });
 
+    test('a pin-moving upgrade over a lower stamp names agent_files_version on '
+        'its config line', () async {
+      final project = await writeTree({
+        '.specstone/config.yaml':
+            '${_oldPins}code_root: code\nagent_files_version: 1.0.0\n',
+        'code/lib/a.dart': 'class A {}\n',
+      });
+
+      final plan = _planAt(project);
+
+      expect(
+        plan.rewriteLines,
+        contains(
+          allOf(
+            startsWith('.specstone/config.yaml: '),
+            endsWith(', agent_files_version $specstoneVersion'),
+          ),
+        ),
+      );
+    });
+
+    test('an agent-files-only run over a lower stamp prints a config line '
+        'naming agent_files_version', () async {
+      final texts = skillFileTexts();
+      final path = texts.keys.first;
+      final project = await writeTree({
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}agent_files_version: 1.0.0\n',
+        ...texts,
+        path: '${texts[path]}hand edit\n',
+      });
+
+      final plan = _planAt(project);
+
+      expect(
+        plan.rewriteLines,
+        contains(
+          '.specstone/config.yaml: agent_files_version $specstoneVersion',
+        ),
+      );
+    });
+
+    test('a run that adds an agent file root names agent_file_roots on a '
+        'config line', () async {
+      final project = await writeTree({
+        '.specstone/config.yaml': '${shippedPinsConfig()}code_root: code\n',
+        'code/.git/HEAD': 'ref: refs/heads/main\n',
+      });
+
+      final plan = _planAt(project);
+
+      expect(plan.agentFiles!.addedRoots, ['code']);
+      expect(
+        plan.rewriteLines,
+        contains('.specstone/config.yaml: agent_file_roots code (added)'),
+      );
+    });
+
+    test('each config key the run writes has a config line', () async {
+      final texts = skillFileTexts();
+      final path = texts.keys.first;
+      final projects = [
+        await writeTree({
+          '.specstone/config.yaml':
+              '${_oldPins}code_root: code\nagent_files_version: 1.0.0\n',
+          'code/lib/a.dart': 'class A {}\n',
+        }),
+        await writeTree({
+          '.specstone/config.yaml':
+              '${shippedPinsConfig()}agent_files_version: 1.0.0\n',
+          ...texts,
+          path: '${texts[path]}hand edit\n',
+        }),
+        await writeTree({
+          '.specstone/config.yaml': '${shippedPinsConfig()}code_root: code\n',
+          'code/.git/HEAD': 'ref: refs/heads/main\n',
+        }),
+      ];
+
+      for (final project in projects) {
+        final plan = _planAt(project);
+        final configLines = [
+          for (final line in plan.rewriteLines!)
+            if (line.startsWith('.specstone/config.yaml:')) line,
+        ];
+        final keys = [
+          for (final change in _rewriteAt(
+            plan,
+            '.specstone/config.yaml',
+          ).changes)
+            if (change != 'pins') change,
+        ];
+        expect(keys, isNotEmpty);
+        for (final key in keys) {
+          expect(configLines.any((line) => line.contains(key)), isTrue);
+        }
+      }
+    });
+
+    test('a run whose stamp the config already holds names no '
+        'agent_files_version', () async {
+      final project = await writeTree({
+        '.specstone/config.yaml': '${_oldPins}code_root: code\n$_stamp',
+        'code/lib/a.dart': 'class A {}\n',
+      });
+
+      final plan = _planAt(project);
+
+      expect(
+        plan.rewriteLines,
+        isNot(anyElement(contains('agent_files_version'))),
+      );
+    });
+
     test('a pin-moving upgrade replaces a dev stamp of the next line with the '
         'running Version', () async {
       final project = await writeTree({
@@ -2511,7 +2632,9 @@ void _agentFilesTests() {
         plan.toText(),
         'pack upgrade: pins unchanged, agent files only\n'
         'commit 2, rewrites:\n'
-        '  agent files: ${1 + skillFileCount} files\n',
+        '  agent files: ${1 + skillFileCount} files\n'
+        '  .specstone/config.yaml: agent_file_roots code (added)\n'
+        '  .specstone/config.yaml: agent_files_version $specstoneVersion\n',
       );
       expect(plan.agentFiles!.rootWrites, isEmpty);
       expect(plan.agentFiles!.addedRoots, ['code']);
@@ -2537,12 +2660,15 @@ void _agentFilesTests() {
 
         final plan = _planAt(project);
 
-        final count = key == 'unlisted top' ? 1 + skillFileCount : 1;
+        final isTop = key == 'unlisted top';
+        final count = isTop ? 1 + skillFileCount : 1;
         expect(
           plan.toText(),
           'pack upgrade: pins unchanged, agent files only\n'
           'commit 2, rewrites:\n'
-          '  agent files: $count files\n',
+          '  agent files: $count files\n'
+          '${isTop ? '  $_configPath: agent_file_roots code (added)\n' : ''}'
+          '  $_configPath: agent_files_version $specstoneVersion\n',
           reason: key,
         );
         expect(plan.moves, isEmpty, reason: key);
@@ -3346,6 +3472,57 @@ Future<({Directory project, Directory home})> _bulletFixture({
   overrides: overrides,
 );
 
+String _journeyDoc(String step) =>
+    '# Sign in\n\n## Goal\n\nGet in.\n\n## Flow\n\n## Steps\n\n'
+    '### 1. Open\n\n$step\n';
+
+void _journeyStepRefsTests() {
+  test('an upgrade across the prd-core step plans journey_step_refs on each '
+      'journey', () async {
+    final tech = shippedPackVersions()['software-tech'];
+    final project = await writeTree({
+      _configPath:
+          '${_groupsBlock}packs:\n  prd-core: 1.34.0\n  software-tech: $tech\n',
+      'docs/prds/journeys/a/JOURNEY.md': _journeyDoc(
+        'step: shop/cart/add_item S1',
+      ),
+      'docs/prds/journeys/b/JOURNEY.md': _journeyDoc(
+        'step: [shop/cart/add_item S2](a.md#b)',
+      ),
+      'docs/prds/journeys/c/JOURNEY.md': _journeyDoc(
+        'step: shop/cart/add_item#S1',
+      ),
+    });
+
+    final plan = planUpgradeRun(
+      project,
+      templates: TemplateResolver(),
+      homeDirectory: null,
+      generators: shippedGenerators(),
+    );
+
+    expect(
+      _rewriteAt(plan, 'docs/prds/journeys/a/JOURNEY.md').text,
+      contains('step: shop/cart/add_item#S1\n'),
+    );
+    expect(
+      _rewriteAt(plan, 'docs/prds/journeys/b/JOURNEY.md').text,
+      contains('step: [shop/cart/add_item#S2](a.md#b)\n'),
+    );
+    expect(
+      plan.toText(),
+      contains('  from 1.34.0: journey_step_refs journey: 2 docs\n'),
+    );
+    expect(plan.lists.toJson()['steps'], [
+      {
+        'from': '1.34.0',
+        'step': 'journey_step_refs journey',
+        'paths': ['prds/journeys/a/JOURNEY.md', 'prds/journeys/b/JOURNEY.md'],
+      },
+    ]);
+  });
+}
+
 void _bulletLinesTests() {
   group('bullet_lines step', () {
     test(
@@ -3941,6 +4118,11 @@ void _floorPinsTests() {
         'step': 'regenerate: feature_catalog, group_feature_catalog',
         'paths': <String>[],
       },
+      {
+        'from': '1.34.0',
+        'step': 'journey_step_refs journey',
+        'paths': <String>[],
+      },
       {'from': '1.5.0', 'step': 'mark_retrim', 'paths': <String>[]},
       {'from': '1.26.0', 'step': 'mark_retrim', 'paths': <String>[]},
     ]);
@@ -3975,7 +4157,7 @@ void _addedPinsTests() {
         plan.toText(),
         contains(
           '  $_configPath: agent-skills $skills (added)\n'
-          '  $_configPath: acme 1.2.0\n',
+          '  $_configPath: acme 1.2.0, agent_files_version $specstoneVersion\n',
         ),
       );
     });
@@ -4646,7 +4828,7 @@ void _addedPinsTests() {
         contains(
           '  $_configPath: marketing $marketing (added)\n'
           '  $_configPath: agent-skills $skills (removed)\n'
-          '  $_configPath: acme 1.2.0\n',
+          '  $_configPath: acme 1.2.0, agent_files_version $specstoneVersion\n',
         ),
       );
       expect(
@@ -7368,7 +7550,7 @@ void _groupedStepPatternTests() {
         'commit 2, rewrites:\n'
         '  from 1.0.0: move_file api specs/f{nn}_{slug}/API.md -> '
         'specs/f{nn}_{slug}/api/API.md: 1 docs\n'
-        '  .specstone/config.yaml: acme 1.2.0\n',
+        '  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
       );
     });
 
@@ -7820,7 +8002,7 @@ void _groupedStepPatternTests() {
         'pack upgrade: acme 1.0.0 -> 1.2.0\n'
         'commit 2, rewrites:\n'
         '  from 1.0.0: merge_doc playbook -> api: 1 docs\n'
-        '  .specstone/config.yaml: acme 1.2.0\n',
+        '  .specstone/config.yaml: acme 1.2.0, agent_files_version $specstoneVersion\n',
       );
     });
 

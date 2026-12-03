@@ -33,12 +33,14 @@ enum OwnerConfirmation {
   /// Refuses when the Owner can confirm neither way.
   ///
   /// Throws [WriteFault] `owner_terminal_required` for [missing]; its message
-  /// is [lead] followed by the two ways the Owner confirms.
-  void refuseIfMissing(String lead) {
+  /// is [lead] followed by the two ways the Owner confirms, and its `run:` line
+  /// is [run], the command with no `--yes`, for the Owner to run at a terminal.
+  void refuseIfMissing(String lead, {required String run}) {
     if (this != .missing) return;
     throw WriteFault(
       WriteFaultCode.ownerTerminalRequired,
       '$lead $ownerConfirmationWays',
+      run: [run],
     );
   }
 
@@ -46,12 +48,14 @@ enum OwnerConfirmation {
   ///
   /// For a command that takes no `--yes`: an agent cannot confirm it. Throws
   /// [WriteFault] `owner_terminal_required` for any way but [prompt]; its
-  /// message is [lead] followed by the one way the Owner confirms.
-  void requireTerminal(String lead) {
+  /// message is [lead] followed by the one way the Owner confirms, and its
+  /// `run:` line is [run], the command for the Owner to run at a terminal.
+  void requireTerminal(String lead, {required String run}) {
     if (prompts) return;
     throw WriteFault(
       WriteFaultCode.ownerTerminalRequired,
       '$lead at an interactive terminal',
+      run: [run],
     );
   }
 }

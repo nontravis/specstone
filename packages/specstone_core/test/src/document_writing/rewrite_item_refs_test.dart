@@ -854,7 +854,7 @@ void main() {
             isA<RenderFault>().having(
               (fault) => fault.message,
               'message',
-              'cannot write $_payDomain: changed since the move was planned',
+              'cannot write rulebook:shop/pay: changed since the move was planned',
             ),
           ),
         );

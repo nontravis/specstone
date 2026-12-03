@@ -1,9 +1,11 @@
 import 'package:specstone_core/src/doc_model/reference_grammar.dart';
+import 'package:specstone_core/src/doc_model/run_line.dart';
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart';
 import 'package:specstone_core/src/journeys/journey_steps.dart';
+import 'package:specstone_core/src/journeys/models/journey_path.dart';
 import 'package:specstone_core/src/journeys/step_scenarios.dart';
 import 'package:specstone_core/src/templates/models/record_status.dart';
 
@@ -12,6 +14,7 @@ const _implementsLabel = 'implements';
 const _skippedLabel = 'skipped';
 const _tracedFromKey = 'traced_from';
 const _pathsOption = '--paths';
+const _pathOption = '--path';
 const _codeOption = '--code';
 const _noPathLabel = 'no path';
 
@@ -24,7 +27,7 @@ final class _JourneyPart {
   final List<String> warnings;
 }
 
-typedef _JourneyBody = _JourneyPart Function(
+typedef _JourneyBody = _JourneyPart? Function(
   DocIndex index,
   IndexedDoc journey,
   JourneySteps steps,
@@ -42,6 +45,67 @@ ReadAnswer answerJourneyPaths(
   String name, {
   String? codeTarget,
 }) => _answerJourneys(index, name, _pathsOption, _pathsOf, codeTarget);
+
+/// Returns the one path [pathName] of every journey [name] addresses, as
+/// [answerJourneyPaths] prints it, with no off-path group.
+///
+/// Throws an [IndexFault] when [name] is not a journey or the journey has no
+/// path [pathName].
+ReadAnswer answerJourneyPath(
+  DocIndex index,
+  String name,
+  String pathName, {
+  String? codeTarget,
+}) {
+  final misses = <String>[];
+  final answer = _answerJourneys(index, name, _pathOption, (
+    index,
+    journey,
+    steps,
+    codeTarget,
+  ) {
+    final part = _pathsOf(index, journey, steps, codeTarget, only: pathName);
+    if (part == null) {
+      final names = _pathNames(index, journey, steps, codeTarget);
+      misses.add(
+        '${printedName(index, journey)} has no path $pathName; '
+        'its paths: ${names.isEmpty ? 'none' : names.join(', ')}',
+      );
+    }
+    return part;
+  }, codeTarget);
+  if (misses.isEmpty) return answer;
+  if ((answer.json['journeys']! as List).isEmpty) {
+    throw IndexFault(IndexFaultCode.argumentInvalid, misses.join('; '));
+  }
+  return ReadAnswer(
+    text: answer.text,
+    json: answer.json,
+    warnings: [...answer.warnings, ...misses],
+  );
+}
+
+List<String> _pathNames(
+  DocIndex index,
+  IndexedDoc journey,
+  JourneySteps steps,
+  String? codeTarget,
+) {
+  final resolved = [
+    for (final step in steps.steps)
+      _ResolvedStep(index, journey, step, codeTarget: codeTarget),
+  ];
+  return [
+    for (final path in _pathEntries(
+      index,
+      journey,
+      steps,
+      resolved,
+      codeTarget,
+    ))
+      path.name,
+  ];
+}
 
 /// Returns, per step of every journey [name] addresses, the record code paths
 /// of its story and of the FRs traced from its scenario.
@@ -62,7 +126,10 @@ ReadAnswer _answerJourneys(
   _JourneyBody body,
   String? codeTarget,
 ) {
-  final journeys = index.resolve(name, codeTarget: codeTarget);
+  final journeys = index.resolve(
+    index.withoutBase(name),
+    codeTarget: codeTarget,
+  );
   final other = journeys.where((doc) => doc.docTypeId != journeyTypeId);
   if (other.isNotEmpty) {
     final doc = other.first;
@@ -84,7 +151,8 @@ ReadAnswer _answerJourneys(
       stepsOfIndexed(index, journey),
       codeTarget,
     );
-    blocks.add('${[namingLine(journey), ...part.lines].join('\n')}\n');
+    if (part == null) continue;
+    blocks.add('${[namingLine(index, journey), ...part.lines].join('\n')}\n');
     json.add({'name': journey.name, 'path': journey.docPath, ...part.json});
     warnings.addAll(part.warnings);
   }
@@ -97,60 +165,111 @@ ReadAnswer _answerJourneys(
 
 // MARK: - Paths
 
-_JourneyPart _pathsOf(
+/// One start-to-end path of a journey: its name, printed lines, and JSON.
+final class _PathEntry {
+  const new({required this.name, required this.lines, required this.json});
+
+  final String name;
+  final List<String> lines;
+  final Map<String, Object?> json;
+}
+
+List<_PathEntry> _pathEntries(
   DocIndex index,
   IndexedDoc journey,
   JourneySteps steps,
+  List<_ResolvedStep> resolved,
   String? codeTarget,
 ) {
+  final paths = steps.paths;
+  return [
+    for (final path in paths)
+      _pathEntry(index, journey, steps, resolved, paths, path, codeTarget),
+  ];
+}
+
+_PathEntry _pathEntry(
+  DocIndex index,
+  IndexedDoc journey,
+  JourneySteps steps,
+  List<_ResolvedStep> resolved,
+  List<JourneyPath> paths,
+  JourneyPath path,
+  String? codeTarget,
+) {
+  final id = resolved[path.steps.last].step.number;
+  final endsShared =
+      paths.where((p) => p.steps.last == path.steps.last).length > 1;
+  final viaNumbers = [for (final i in path.via) steps.steps[i].number];
+  final via = endsShared && viaNumbers.isNotEmpty
+      ? '-via-${viaNumbers.join('-')}'
+      : '';
+  final name = '$id$via';
+  final heading = specstoneCommand([
+    'get',
+    printedName(index, journey),
+    '--path',
+    name,
+    if (codeTarget != null) ...['--target', codeTarget],
+  ]);
+  return _PathEntry(
+    name: name,
+    lines: [heading, for (final i in path.steps) ...resolved[i].scenarioLines],
+    json: {
+      'id': id,
+      'command': heading,
+      'via': viaNumbers,
+      'steps': [for (final i in path.steps) resolved[i].pathJson],
+    },
+  );
+}
+
+/// Builds the paths part: every path and the off-path group, or, with
+/// [only], that one path and no off-path group.
+_JourneyPart? _pathsOf(
+  DocIndex index,
+  IndexedDoc journey,
+  JourneySteps steps,
+  String? codeTarget, {
+  String? only,
+}) {
   final resolved = [
     for (final step in steps.steps)
       _ResolvedStep(index, journey, step, codeTarget: codeTarget),
   ];
-  final lines = <String>[];
-  final pathsJson = <Object>[];
-  final paths = steps.paths;
-  for (final path in paths) {
-    final id = resolved[path.steps.last].step.number;
-    final endsShared =
-        paths.where((p) => p.steps.last == path.steps.last).length > 1;
-    final viaNumbers = [for (final i in path.via) steps.steps[i].number];
-    final via = endsShared && viaNumbers.isNotEmpty
-        ? ' via ${viaNumbers.join(',')}'
-        : '';
-    final cite = 'journey:${journey.name} path $id$via';
-    lines.add(cite);
-    for (final i in path.steps) {
-      lines.addAll(resolved[i].scenarioLines);
-    }
-    pathsJson.add({
-      'id': id,
-      'cite': cite,
-      'via': viaNumbers,
-      'steps': [for (final i in path.steps) resolved[i].pathJson],
-    });
-  }
-  if (steps.offPathIndexes.isNotEmpty) {
-    lines.add('journey:${journey.name} $_noPathLabel');
+  final all = _pathEntries(index, journey, steps, resolved, codeTarget);
+  final shown = only == null
+      ? all
+      : [
+          for (final path in all)
+            if (path.name == only) path,
+        ];
+  if (only != null && shown.isEmpty) return null;
+  final lines = [for (final path in shown) ...path.lines];
+  if (only == null && steps.offPathIndexes.isNotEmpty) {
+    lines.add('${printedName(index, journey)} $_noPathLabel');
     for (final i in steps.offPathIndexes) {
       lines.addAll(resolved[i].scenarioLines);
     }
   }
+  final pathsJson = [for (final path in shown) path.json];
 
   final duplicates = {
     for (final i in steps.duplicateIndexes) steps.steps[i].number,
   };
+  final name = printedName(index, journey);
   final warnings = [
     for (final step in resolved)
       if (step.scenario == null)
-        '${journey.name}: step ${step.step.number} names no scenario',
-    for (final i in steps.offPathIndexes) _offPathWarning(journey, steps, i),
+        '$name: step ${step.step.number} names no scenario',
+    for (final i in steps.offPathIndexes)
+      _offPathWarning(index, journey, steps, i),
     for (final i in steps.unresolvedThenIndexes)
-      _thenWarning(journey, steps, i, closesLoop: false),
+      _thenWarning(index, journey, steps, i, closesLoop: false),
     for (final i in steps.loopThenIndexes)
-      _thenWarning(journey, steps, i, closesLoop: true),
+      _thenWarning(index, journey, steps, i, closesLoop: true),
     for (final number in duplicates)
-      '${journey.name}: step number $number is written twice',
+      '$name: step number $number is written twice',
   ];
   return _JourneyPart(
     lines: lines,
@@ -160,25 +279,32 @@ _JourneyPart _pathsOf(
 }
 
 String _thenWarning(
+  DocIndex index,
   IndexedDoc journey,
   JourneySteps steps,
   int i, {
   required bool closesLoop,
 }) {
   final step = steps.steps[i];
-  final head = '${journey.name}: step ${step.number} goes on to';
+  final head = '${printedName(index, journey)}: step ${step.number} goes on to';
   return closesLoop
       ? '$head step ${step.thenValue}, which closes a loop'
       : '$head no step ${shownKeyValue(step.thenValue!)}';
 }
 
-String _offPathWarning(IndexedDoc journey, JourneySteps steps, int i) {
+String _offPathWarning(
+  DocIndex index,
+  IndexedDoc journey,
+  JourneySteps steps,
+  int i,
+) {
   final number = steps.steps[i].number;
   final followed = steps.followedIndex(i);
+  final name = printedName(index, journey);
   return followed == null
-      ? '${journey.name}: step $number follows no step above it, '
+      ? '$name: step $number follows no step above it, '
             'so it is on no path'
-      : '${journey.name}: step $number follows step '
+      : '$name: step $number follows step '
             '${steps.steps[followed].number}, which is on no path';
 }
 
@@ -243,7 +369,9 @@ _JourneyPart _codeOf(
         ? null
         : storyNamed(index, target.identity, codeTarget: codeTarget);
     if (resolved.scenario == null || story == null) {
-      warnings.add('${journey.name}: step ${step.number} names no scenario');
+      warnings.add(
+        '${printedName(index, journey)}: step ${step.number} names no scenario',
+      );
       stepsJson.add({...resolved.baseJson, 'frs': <Object>[]});
       continue;
     }
@@ -323,7 +451,7 @@ List<String> _codeLines(DocIndex index, IndexedDoc doc, String? codeTarget) {
     ],
   ];
   return [
-    '  ${nameWithType(doc)}',
+    '  ${printedName(index, doc)}',
     if (entries.isEmpty) '  - none' else ...entries,
   ];
 }

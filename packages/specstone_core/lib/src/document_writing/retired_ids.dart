@@ -26,19 +26,19 @@ final class RetiredIds {
   RetiredIds grownBy(Iterable<String> removed) =>
       RetiredIds({...ids, ...removed});
 
-  /// Returns [lfText], the text of the doc at [docPath], with its
+  /// Returns [lfText], the text of the doc [docAddress] names, with its
   /// `retired_ids` set to this list.
   ///
   /// An empty list leaves [lfText] as it is; a list on disk keeps its style.
   /// Throws [IndexFault] `argument_invalid` for a list on disk that does not
   /// read whole ([isRetiredIdListWhole]), which a write would lose entries of.
-  String writeInto(String lfText, {required String docPath}) {
+  String writeInto(String lfText, {required String docAddress}) {
     if (ids.isEmpty) return lfText;
     if (!isRetiredIdListWhole(lfText)) {
       throw IndexFault(
         IndexFaultCode.argumentInvalid,
-        '$docPath: its $retiredIdsField is not a YAML list of IDs; fix it by '
-        'hand before a write that retires an ID',
+        '$docAddress: its $retiredIdsField is not a YAML list of IDs; fix it '
+        'by hand before a write that retires an ID',
       );
     }
     return withKeyBlock(
@@ -53,13 +53,13 @@ final class RetiredIds {
   }
 }
 
-/// Returns [after], the text of the doc at [docPath], with each item ID that
-/// [before] holds and [after] lacks added to its `retired_ids`; [after]
+/// Returns [after], the text of the doc [docAddress] names, with each item ID
+/// that [before] holds and [after] lacks added to its `retired_ids`; [after]
 /// itself when none is lost.
 ///
 /// Throws as [RetiredIds.writeInto] does.
 String retireRemovedIds({
-  required String docPath,
+  required String docAddress,
   required String before,
   required String after,
   required MergedDocType type,
@@ -68,7 +68,7 @@ String retireRemovedIds({
   if (removed.isEmpty) return after;
   return RetiredIds.readFrom(after)
       .grownBy(removed)
-      .writeInto(after, docPath: docPath);
+      .writeInto(after, docAddress: docAddress);
 }
 
 /// Returns each item ID that [before] holds and [after] lacks, in the order

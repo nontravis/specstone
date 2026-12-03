@@ -110,8 +110,8 @@ final class UpdateNotice {
     if (latest == null || running == null || latest.compareTo(running) <= 0) {
       return null;
     }
-    return 'specstone $latest is out (this is $running); '
-        'run specstone upgrade';
+    return 'specstone $latest is out (this is $running)\n'
+        '${runLine('specstone upgrade')}';
   }
 
   /// Closes the request when it is still open, so nothing keeps the process

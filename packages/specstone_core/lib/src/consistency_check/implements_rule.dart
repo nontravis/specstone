@@ -62,16 +62,23 @@ Iterable<Finding> _resolve(
   final pointer = CodePointer(code);
   final path = pointer.path;
   final verdict = context.exactPaths.resolve(context.codeRootOf(target), path);
+  String shown(String path) => context.projectPathOfCode(target, path);
   if (codePathFindingOf(CodePathField.implements, verdict) case final kind?) {
     yield context.finding(
       doc,
       kind,
       line: line,
-      message: codePathMessageOf(CodePathField.implements, path, verdict),
+      message: codePathMessageOf(
+        CodePathField.implements,
+        path,
+        verdict,
+        shown: shown,
+      ),
       keys: {
         'entry': code,
-        if (verdict.kind == CodePathKind.wrongCase)
-          'diskPath': ?verdict.diskPath,
+        if (shown(path) != path) 'codePath': shown(path),
+        if (verdict.kind == CodePathKind.wrongCase && verdict.diskPath != null)
+          'diskPath': shown(verdict.diskPath!),
       },
     );
     return;
@@ -101,8 +108,12 @@ Iterable<Finding> _resolve(
       doc,
       FindingKind.implementsSymbolUnresolved,
       line: line,
-      message: '$segment occurs nowhere in $path',
-      keys: {'entry': code, 'symbol': segment},
+      message: '$segment occurs nowhere in ${shown(path)}',
+      keys: {
+        'entry': code,
+        if (shown(path) != path) 'codePath': shown(path),
+        'symbol': segment,
+      },
     );
   }
 }

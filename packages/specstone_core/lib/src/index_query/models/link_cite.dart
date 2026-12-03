@@ -5,14 +5,15 @@ sealed class LinkCite {
   const new();
 
   /// Whether a follow prints a part of the cited doc for this cite: a doc,
-  /// section, item, or block link; never a broken or unplaced anchor.
+  /// section, item, or block link; never a broken anchor.
   bool get isFollowed => switch (this) {
     DocCite() || SectionCite() || ItemCite() || HeadingBlockCite() => true,
-    UnresolvedCite() || OtherAnchorCite() => false,
+    UnresolvedCite() => false,
   };
 }
 
-/// A doc link: no fragment, or an empty one.
+/// A doc link: no fragment, an empty one, or an anchor no section holds, such
+/// as the title's.
 final class DocCite extends LinkCite {
   const new();
 }
@@ -50,15 +51,5 @@ final class HeadingBlockCite extends LinkCite {
 /// a broken pointer. `check` reports it (`link_anchor_missing`);
 /// a follow skips it and never prints the doc.
 final class UnresolvedCite extends LinkCite {
-  const new();
-}
-
-/// A link whose fragment is an anchor of its target but names no `##`
-/// section and no `###` block the doc can place: an html id, the title, a
-/// heading below `###`, or a heading whose line the scan cannot pair, or an
-/// anchor set that is unknown. The anchor cannot be judged as a section or a
-/// block, so a reader skips it: `check` reports no finding for it
-/// and a follow never prints the doc.
-final class OtherAnchorCite extends LinkCite {
   const new();
 }

@@ -232,9 +232,8 @@ void main() {
         (s) => answerSet(
           s,
           SetRequest.parse(
-            _login,
+            '$_login@${_fieldBase(root, _login, 'summary')}',
             field: 'summary',
-            base: _fieldBase(root, _login, 'summary'),
           ),
           'Lets a person sign in.\n',
           generators: _generators,
@@ -411,11 +410,7 @@ void main() {
         root,
         () => answerSetDryRun(
           session,
-          DryRunRequest.parse(
-            '$_login#problem',
-            base: base,
-            index: session.index,
-          ),
+          DryRunRequest.parse('$_login#problem@$base', index: session.index),
           'Users forget their passwords.\n',
           homeDirectory: testHome(),
           generators: _generators,
@@ -533,9 +528,8 @@ void main() {
           (s) => answerSet(
             s,
             SetRequest.parse(
-              _login,
+              '$_login@${_fieldBase(root, _login, 'summary')}',
               field: 'summary',
-              base: _fieldBase(root, _login, 'summary'),
             ),
             'Lets a person sign in.\n',
             generators: _generators,
@@ -1181,7 +1175,7 @@ void main() {
       root,
       (s) => answerSet(
         s,
-        SetRequest.parse('$_story#use_case', base: useCase['base']! as String),
+        SetRequest.parse('$_story#use_case@${useCase['base']! as String}'),
         useCase['text']! as String,
         generators: _generators,
       ),
@@ -1207,11 +1201,7 @@ void main() {
       await expectLater(
         answerSetDryRun(
           session,
-          DryRunRequest.parse(
-            '$_login#problem',
-            base: base,
-            index: session.index,
-          ),
+          DryRunRequest.parse('$_login#problem@$base', index: session.index),
           'Users forget their passwords.\n',
           homeDirectory: testHome(),
           generators: _generators,
