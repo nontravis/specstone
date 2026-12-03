@@ -5,6 +5,7 @@ description: |-
   GUIDELINES holds each hard rule, such as "no raw colors", and the project's own lint verifies the code against it.
 title: Guidelines
 path: specs/design_system/GUIDELINES.md
+reach: on_demand
 sections:
   - id: reading_order
     header: Reading order

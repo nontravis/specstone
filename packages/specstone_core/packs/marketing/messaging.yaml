@@ -4,6 +4,7 @@ description: |-
   Write each pillar so no competitor could say it word for word.
 title: Messaging
 path: specs/marketing/MESSAGING.md
+reach: link
 sections:
   - id: core_message
     header: Core message

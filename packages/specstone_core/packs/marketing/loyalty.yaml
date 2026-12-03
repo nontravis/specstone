@@ -3,6 +3,7 @@ description: |-
   The loyalty doc: how the project keeps and rewards loyal customers.
 title: Loyalty
 path: specs/marketing/LOYALTY.md
+reach: link
 sections:
   - id: retention
     header: Retention

@@ -3,6 +3,7 @@ description: |-
   The content doc: the rules for writing UI text.
 title: Content
 path: specs/design_system/CONTENT.md
+reach: link
 sections:
   - id: writing_rules
     header: Writing rules

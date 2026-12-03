@@ -1,5 +1,5 @@
 ---
-approved: "891c6e9ac11e"
+approved: "d6eb2d558f49"
 summary: Real-run talks at developer meetups give organizers a live demo to repeat.
 vision:
   - PV-01
@@ -14,7 +14,7 @@ system: Meetup talks
 
 ## Problem
 
-A meetup organizer in Thailand or Southeast Asia must fill a speaker slot each event. A talk with no live demo leaves the audience nothing to repeat.
+A [meetup organizer](../../personas/meetup_organizer/PERSONA.md) in Thailand or Southeast Asia must fill a speaker slot each event. A talk with no live demo leaves the audience nothing to repeat.
 
 ## Benefit hypothesis
 

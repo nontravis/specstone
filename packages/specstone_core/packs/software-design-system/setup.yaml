@@ -4,6 +4,7 @@ description: |-
   The install contract is what a skill's install steps follow.
 title: Setup
 path: specs/design_system/SETUP.md
+reach: on_demand
 sections:
   - id: install_contract
     header: Install contract

@@ -81,9 +81,8 @@ void main() {
     final report = await checkOf(
       await writeCheckProject(
         extra: {
-          '.specstone/templates/runbook.yaml': 'id: runbook\ndescription: Run steps.\npath: ops/{slug}/runbook.md\n',
-          '.specstone/templates/playbook.yaml':
-              'id: playbook\ndescription: Plays.\npath: ops/deploy/{slug}.md\n',
+          '.specstone/templates/runbook.yaml': 'id: runbook\ndescription: Run steps.\npath: ops/{slug}/runbook.md\nreach: on_demand\n',
+          '.specstone/templates/playbook.yaml': 'id: playbook\ndescription: Plays.\npath: ops/deploy/{slug}.md\nreach: on_demand\n',
           'docs/ops/deploy/runbook.md': '# Deploy\n',
           'docs/ops/other.md': '# Other\n',
         },

@@ -1,5 +1,5 @@
 ---
-approved: "9902855f5499"
+approved: "9c48e8fccc6a"
 summary: A half-day workshop leaves a dev team with its first approved spec.
 vision:
   - PV-01
@@ -14,7 +14,7 @@ system: Workshop
 
 ## Problem
 
-A team lead's members each use a different AI coding agent, and the team's agent output stops matching what the team agreed. With no shared written spec that the whole team and every agent reads, each member prompts their own agent from chat.
+A [team lead](../../personas/team_lead/PERSONA.md)'s members each use a different AI coding agent, and the team's agent output stops matching what the team agreed. With no shared written spec that the whole team and every agent reads, each member prompts their own agent from chat.
 
 ## Benefit hypothesis
 

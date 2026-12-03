@@ -900,6 +900,22 @@ lint:
       });
     }
 
+    test('reach reads link and on_demand, and null when absent', () {
+      expect(_parse('reach: link\n').reach, DocReach.link);
+      expect(_parse('reach: on_demand\n').reach, DocReach.onDemand);
+      expect(_parse('path: f.md\n').reach, isNull);
+    });
+
+    test('a reach other than link or on_demand is unknown_value at reach', () {
+      for (final value in ['bundle', 'Link', 'true', '3', '[link]', "''"]) {
+        expect(
+          () => _parse('reach: $value\n'),
+          throwsA(_fault(FaultCode.unknownValue, key: 'reach')),
+          reason: value,
+        );
+      }
+    });
+
     test('a summary_for list is read as written', () {
       expect(_parse('summary_for: [project]\n').summaryFor, ['project']);
     });

@@ -1,5 +1,5 @@
 ---
-approved: "010bc322ec5f"
+approved: "69cbbd322213"
 traced_from:
   - S2
   - S3
@@ -24,7 +24,7 @@ The brand shall show ≥ 1 command with its unedited output from the run in each
 
 ## Rationale
 
-A reader can repeat the run on their own project only from the real command and output, the value the [positioning](../../../../specs/marketing/POSITIONING.md#value) names.
+A reader can repeat the run on their own project only from the real command and output, the value the [positioning](../../../../specs/marketing/POSITIONING.md#value) names. The [voice](../../../../specs/marketing/VOICE.md#writing-habits) shows the command and its real output, and the [X channel](../../../../specs/marketing/channels/x.md) posts it in a short form.
 
 ## Verification
 

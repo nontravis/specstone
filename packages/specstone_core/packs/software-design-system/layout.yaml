@@ -3,6 +3,7 @@ description: |-
   The layout doc: the page layouts and grids.
 title: Layouts
 path: specs/design_system/composition/LAYOUTS.md
+reach: link
 sections:
   - id: layouts
     header: Layouts

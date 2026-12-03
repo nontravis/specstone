@@ -926,6 +926,7 @@ final class TemplateResolver {
       summaryFor: target.summaryFor == null
           ? null
           : List.unmodifiable(target.summaryFor!),
+      reach: target.reach,
       generators: target.generators == null
           ? null
           : List.unmodifiable(target.generators!),

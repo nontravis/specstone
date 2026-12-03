@@ -87,6 +87,11 @@ void main() {
         await check.writeCheckProject(
           extra: {
             'docs/prds/references/court/court.pdf': 'ruling\n',
+            ...check.doc(
+              check.loginFeature,
+              'Users forget passwords.',
+              'Users forget passwords. See [Court](../../../$path).',
+            ),
             'docs/$path':
                 '---\nsource: Court\nfiles:\n  - court.pdf\n---\n\n'
                 '# Court\n\n## Summary\n\n- The court holds the ruling '

@@ -34,6 +34,7 @@ import 'package:specstone_core/src/consistency_check/mermaid_parse_rules.dart';
 import 'package:specstone_core/src/consistency_check/nesting_rules.dart';
 import 'package:specstone_core/src/consistency_check/override_lines.dart';
 import 'package:specstone_core/src/consistency_check/pattern_rules.dart';
+import 'package:specstone_core/src/consistency_check/reach_rules.dart';
 import 'package:specstone_core/src/consistency_check/readability_rules.dart';
 import 'package:specstone_core/src/consistency_check/record_rules.dart';
 import 'package:specstone_core/src/consistency_check/reference_rules.dart';
@@ -107,7 +108,9 @@ Future<CheckReport> runCheck(
       findings.addAll(_docFindings(context, work, doc));
       // Outside _docFindings, so an approved copy never runs it.
       if (doc.isTyped) {
-        findings.addAll(checkGeneratedBlocks(context, doc, registry));
+        findings
+          ..addAll(checkGeneratedBlocks(context, doc, registry))
+          ..addAll(checkDocReach(context, doc));
       }
     }
     for (final feature in _featuresReached(context, scope, docPath)) {
@@ -119,6 +122,7 @@ Future<CheckReport> runCheck(
         ..addAll(unresolvedTemplateReferences(context))
         ..addAll(staleAgentBlocks(context))
         ..addAll(codeTarget == null ? droppedTypeLayers(context) : const [])
+        ..addAll(undeclaredReachTypes(context))
         ..addAll(
           missingSingularDocs(context)
               .where((finding) => scope.contains(finding.path)),

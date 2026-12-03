@@ -301,11 +301,7 @@ final class _Walk {
   /// imported doc: a picked one has its stub printed already, so the link
   /// adds nothing, never a part of it.
   bool _isStubbed(_Cited cited) =>
-      switch (cited.cite) {
-        UnresolvedCite() || OtherAnchorCite() => false,
-        _ => true,
-      } &&
-      bundle.isImported(cited.view.doc);
+      cited.cite.isFollowed && bundle.isImported(cited.view.doc);
 
   /// Appends the stub of [doc] once, whatever links cite it; no part of the
   /// doc is appended.
@@ -317,10 +313,7 @@ final class _Walk {
   /// alone: the link cites a doc, section, item, or block, the doc's type
   /// leaves out the bundle's target, and the bundle does not print it whole.
   bool _namesOnly(_Cited cited) =>
-      switch (cited.cite) {
-        UnresolvedCite() || OtherAnchorCite() => false,
-        _ => true,
-      } &&
+      cited.cite.isFollowed &&
       !_whole.contains(cited.view.doc.docPath) &&
       !bundle.printsSummaryOf(cited.view.type);
 

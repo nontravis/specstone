@@ -157,6 +157,8 @@ void main() {
       'singular_doc_missing',
       'layer_doc_type_dropped',
       'generated_block_stale',
+      'doc_type_reach_undeclared',
+      'doc_unreached',
     ]);
     // document_writing/s05_errors.md's catalog, whose code F-04 does not import.
     const writeCodes = {
@@ -193,6 +195,7 @@ void main() {
         FindingKind.agentBlockStale,
         FindingKind.singularDocMissing,
         FindingKind.layerDocTypeDropped,
+        FindingKind.docTypeReachUndeclared,
       ],
     );
   });
@@ -205,6 +208,7 @@ void main() {
       FindingKind.charsOverLimit,
       FindingKind.coversEntryEmpty,
       FindingKind.coversPathOutside,
+      FindingKind.docTypeReachUndeclared,
       FindingKind.itemOverLimit,
       FindingKind.layerDocTypeDropped,
       FindingKind.linesOverLimit,

@@ -185,7 +185,9 @@ enum FindingKind {
   retrimDue('retrim_due'),
   singularDocMissing('singular_doc_missing'),
   layerDocTypeDropped('layer_doc_type_dropped'),
-  generatedBlockStale('generated_block_stale');
+  generatedBlockStale('generated_block_stale'),
+  docTypeReachUndeclared('doc_type_reach_undeclared'),
+  docUnreached('doc_unreached');
 
   new(this.wire);
 
@@ -199,6 +201,7 @@ enum FindingKind {
     charsOverLimit ||
     coversEntryEmpty ||
     coversPathOutside ||
+    docTypeReachUndeclared ||
     itemOverLimit ||
     layerDocTypeDropped ||
     linesOverLimit ||
@@ -212,7 +215,8 @@ enum FindingKind {
       this == referenceDocUnresolved ||
       this == agentBlockStale ||
       this == singularDocMissing ||
-      this == layerDocTypeDropped;
+      this == layerDocTypeDropped ||
+      this == docTypeReachUndeclared;
 }
 
 List<String> _unheld(

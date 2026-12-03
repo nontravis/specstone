@@ -539,6 +539,7 @@ void main() {
     expect(
       [for (final f in report.findings) f.textLine],
       [
+        "$measurementDoc:1: doc_unreached: no doc a bundle picks links this doc; link it from the feature, story, FR, or spec doc that uses it, or set its doc type's reach to on_demand",
         '$loginFeature:1: markdown_unparsed: the markdown parser failed on this doc; its links are not checked',
       ],
     );

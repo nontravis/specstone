@@ -4,6 +4,7 @@ description: |-
   Start from the competitive alternatives; each other section depends on them.
 title: Positioning
 path: specs/marketing/POSITIONING.md
+reach: link
 sections:
   - id: competitive_alternatives
     header: Competitive alternatives

@@ -3,6 +3,7 @@ description: |-
   The tokens doc: the closed token list.
 title: Tokens
 path: specs/design_system/foundations/TOKENS.md
+reach: link
 sections:
   - id: source_of_truth
     header: Source of truth

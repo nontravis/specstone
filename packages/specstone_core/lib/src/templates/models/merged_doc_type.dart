@@ -1,3 +1,4 @@
+import 'package:specstone_core/src/templates/models/doc_reach.dart';
 import 'package:specstone_core/src/templates/models/merged_field.dart';
 import 'package:specstone_core/src/templates/models/merged_lint.dart';
 import 'package:specstone_core/src/templates/models/merged_section.dart';
@@ -29,6 +30,7 @@ final class MergedDocType {
     this.bundle,
     this.bundleRefs,
     this.summaryFor,
+    this.reach,
     this.generators,
     this.reference,
     this.pack,
@@ -149,6 +151,10 @@ final class MergedDocType {
   /// in summary; null when no layer sets it.
   final List<String>? summaryFor;
 
+  /// How docs of this type no other key brings into a bundle reach one; null
+  /// when no layer sets it.
+  final DocReach? reach;
+
   /// Whether a bundle whose target has the doc type [targetTypeId] prints a
   /// cited doc of this type in summary, not as its naming line alone.
   ///
@@ -216,6 +222,7 @@ final class MergedDocType {
     List<String>? bundle,
     bool? bundleRefs,
     List<String>? summaryFor,
+    DocReach? reach,
     List<String>? generators,
     List<MergedField>? fields,
     List<MergedSection>? sections,
@@ -251,6 +258,7 @@ final class MergedDocType {
     bundle: bundle ?? this.bundle,
     bundleRefs: bundleRefs ?? this.bundleRefs,
     summaryFor: summaryFor ?? this.summaryFor,
+    reach: reach ?? this.reach,
     generators: generators ?? this.generators,
     fields: fields ?? this.fields,
     sections: sections ?? this.sections,

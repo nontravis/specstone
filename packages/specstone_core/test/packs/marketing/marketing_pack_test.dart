@@ -121,7 +121,7 @@ void main() {
 
   group('manifest', () {
     test(
-      'marketing ships at 1.5.0 with no migrations and extends prd-core',
+      'marketing ships at 1.6.0 with no migrations and extends prd-core',
       () {
         final bytes = shippedPackFiles['marketing/pack.yaml'];
         expect(bytes, isNotNull);
@@ -130,7 +130,7 @@ void main() {
           file: 'packs/marketing/pack.yaml',
         );
         expect(manifest.name, 'marketing');
-        expect(manifest.version.toString(), '1.5.0');
+        expect(manifest.version.toString(), '1.6.0');
         expect(manifest.migrations, isEmpty);
         expect(manifest.extendsPack, 'prd-core');
       },
@@ -542,6 +542,12 @@ void main() {
         await _findings(
           _positioningDoc,
           '# Positioning\n\n## Market category\n\nLogin tools.\n',
+          extra: doc(
+            loginFeature,
+            'Users forget passwords.',
+            'Users forget passwords. See '
+                '[Positioning](../../../$_positioningDoc).',
+          ),
         ),
         isEmpty,
       );

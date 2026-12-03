@@ -129,6 +129,7 @@ id: charter
 description: |-
   A rule set two or more features apply, tied to its code.
 path: specs/topics/{slug}.md
+reach: on_demand
 per_target: true
 fields:
   - id: covers

@@ -1,5 +1,5 @@
 ---
-approved: "15f7969724a6"
+approved: "6042237009d6"
 lifecycle: beta
 feature: today_tasks
 ---
@@ -12,7 +12,7 @@ Task row shows one task in a list, with its done state, title, due date label, a
 
 ## When to use
 
-- Use Task row for each task on the Today list and the All tasks list.
+- Use Task row for each task on the Today list and the All tasks list, inside the [App layout](../../composition/LAYOUTS.md#layouts).
 - Use no Task row for content other than a task.
 
 ## Anatomy
@@ -28,6 +28,19 @@ Task row shows one task in a list, with its done state, title, due date label, a
 - **Deleted** (`state: deleted`) — the row shows "Task deleted" and an "Undo" Button in place of the task.
 - **Done** (`done: true`) — the title shows struck through, in muted text, and the due date label never reads "Overdue".
 - **Overdue** (`overdue: true`) — the due date label shows "Overdue" in the danger color.
+
+## Specs
+
+| Element | Token |
+|---|---|
+| [Row fill](../../foundations/COLOR.md#color-roles) | [`--tidy-color-surface`](../../foundations/TOKENS.md#token-list) |
+| [Corners and border](../../foundations/SHAPE.md#shapes) | [`--tidy-radius-control`](../../foundations/TOKENS.md#token-list), [`--tidy-border-width`](../../foundations/TOKENS.md#token-list) |
+| [Row padding](../../foundations/SPACING.md#spacing-scale) | [`--tidy-space-3`](../../foundations/TOKENS.md#token-list) vertical, [`--tidy-space-4`](../../foundations/TOKENS.md#token-list) horizontal |
+| [Title text](../../foundations/TYPOGRAPHY.md#type-scale) | [`--tidy-type-body-size`](../../foundations/TOKENS.md#token-list) |
+| [Due date label](../../foundations/TYPOGRAPHY.md#type-scale) | [`--tidy-type-small-size`](../../foundations/TOKENS.md#token-list) |
+| [State change](../../foundations/MOTION.md#durations) | [`--tidy-duration-short`](../../foundations/TOKENS.md#token-list) |
+| [Elevation](../../foundations/ELEVATION.md#elevation-levels) | None; the row lies flat |
+| [Dark and light colors](../../foundations/THEME.md#token-mapping) | The row's color tokens take the active theme's value |
 
 ## Props
 

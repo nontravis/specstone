@@ -3,6 +3,7 @@ description: |-
   The color doc: the color roles and their usage; it links the tokens doc and writes no token value.
 title: Color
 path: specs/design_system/foundations/COLOR.md
+reach: link
 sections:
   - id: color_roles
     header: Color roles

@@ -3,6 +3,7 @@ description: |-
   The story doc: the person's story and what they stand for.
 title: Story
 path: specs/marketing/STORY.md
+reach: link
 sections:
   - id: story
     header: Story

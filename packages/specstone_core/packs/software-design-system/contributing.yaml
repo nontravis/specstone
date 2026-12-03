@@ -3,6 +3,7 @@ description: |-
   The contributing doc: the definition of done for a component.
 title: Contributing
 path: specs/design_system/CONTRIBUTING.md
+reach: on_demand
 sections:
   - id: definition_of_done
     header: Definition of done

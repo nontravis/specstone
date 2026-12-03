@@ -3,6 +3,7 @@ description: |-
   The relationships doc: the people and groups to build ties with, for a network.
 title: Relationships
 path: specs/marketing/RELATIONSHIPS.md
+reach: link
 sections:
   - id: people
     header: People

@@ -197,34 +197,28 @@ void main() {
       );
     },
   );
-  test('a top doc with no children joins features, persona, anti_persona, reference, and topic docs', () async {
+  test('a childless top doc joins only the doc types whose shipped bundle list holds the mode', () async {
     final joining = await indexWith({
-      for (final id in [
-        'features',
-        'persona',
-        'anti_persona',
-        'reference',
-        'charter',
-      ])
-        '.specstone/templates/$id.yaml':
-            '${id == 'charter' ? charterLayer : ''}bundle: [implement]\n',
+      charterLayerFile: '${charterLayer}bundle: [implement]\n',
+      'docs/prds/GLOSSARY.md': '# Glossary\n',
+      'docs/prds/GOAL.md': '# Goals\n\n## Long-term goals\n- **PG-01** One.\n',
+      'docs/specs/ARCHITECTURE.md': '# Project architecture\n',
     });
-    final b = pickBundle(
-      joining,
-      ['project'],
-      BundleMode.implement,
-      noProject: false,
-    );
-    expect(b.docPaths, {'prds/PROJECT.md'});
-    expect(b.joinedPaths, {
-      'prds/FEATURES.md',
-      'prds/personas/buyer/PERSONA.md',
-      'prds/personas/buyer/ANTI_PERSONA.md',
-      'prds/references/password_rules/REFERENCE.md',
-      'specs/topics/auth_tokens.md',
+    const shipped = {
       'prds/GNFR.md',
       'specs/TECH_STACK.md',
-    });
+      'prds/GLOSSARY.md',
+      'prds/GOAL.md',
+      'specs/ARCHITECTURE.md',
+    };
+    for (final mode in [BundleMode.implement, BundleMode.design]) {
+      final b = pickBundle(joining, ['project'], mode, noProject: false);
+      expect(b.docPaths, {'prds/PROJECT.md'}, reason: mode.wire);
+      expect(b.joinedPaths, {
+        ...shipped,
+        if (mode == BundleMode.implement) 'specs/topics/auth_tokens.md',
+      }, reason: mode.wire);
+    }
   });
   test(
     'a goal target with --no-project keeps the goal doc, joining nothing',

@@ -162,6 +162,7 @@ final class DocTypeMerger {
       ),
       bundleRefs: layer.bundleRefs,
       summaryFor: layer.summaryFor,
+      reach: layer.reach,
       fields: List.unmodifiable(
         _mergeFields(
           base.fields,

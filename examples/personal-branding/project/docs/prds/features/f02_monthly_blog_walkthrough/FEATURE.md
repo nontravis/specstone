@@ -1,5 +1,5 @@
 ---
-approved: "dc006bed0e90"
+approved: "2bc99e4a9847"
 summary: A monthly blog walkthrough lets developers repeat one real run step by step.
 vision:
   - PV-01
@@ -15,7 +15,7 @@ system: Blog
 
 ## Problem
 
-A developer sees a short real-run post but cannot repeat the run on their own project from a few lines. AI coding content that teaches theory or prompt tips gives them no step-by-step run to follow.
+A [developer](../../personas/agent_builder/PERSONA.md) sees a short real-run post but cannot repeat the run on their own project from a few lines. AI coding content that teaches theory or prompt tips gives them no step-by-step run to follow.
 
 ## Benefit hypothesis
 

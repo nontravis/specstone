@@ -4,6 +4,7 @@ description: |-
   The component catalog is a generated block that `specstone format` fills; write the rest by hand.
 title: Discovery
 path: specs/design_system/DISCOVERY.md
+reach: on_demand
 generators: [component_catalog]
 sections:
   - id: finding_a_component

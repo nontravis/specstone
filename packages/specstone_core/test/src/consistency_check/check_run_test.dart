@@ -673,6 +673,74 @@ void main() {
     expect(await run(codeTarget: 'jaspr'), isEmpty);
   });
 
+  test('doc_type_reach_undeclared is held by a whole-project run with or without --target, not by a doc or name run', () async {
+    final project = await writeTwinProject(
+      extra: {
+        '.specstone/config.yaml':
+            '${shippedPinsConfig()}targets:\n'
+            '  flutter:\n    code_root: flutter_ws\n'
+            '  jaspr:\n    code_root: jaspr_ws\n',
+        '.specstone/templates/x.yaml':
+            'id: x\ndescription: X.\npath: specs/x/{slug}.md\n',
+      },
+    );
+    Future<List<String>> run({
+      String? target,
+      String? docPath,
+      String? codeTarget,
+    }) async {
+      final session = ReadSession.open(
+        templates: TemplateResolver(),
+        workingDirectory: project,
+        homeDirectory: null,
+      );
+      addTearDown(session.close);
+      final report = await runCheck(
+        session,
+        target: target,
+        docPath: docPath,
+        codeTarget: codeTarget,
+      );
+      return spots(report, FindingKind.docTypeReachUndeclared);
+    }
+
+    const held = ['.specstone/templates/x.yaml:1: doc_type_reach_undeclared'];
+    expect(await run(), held);
+    expect(await run(codeTarget: 'jaspr'), held);
+    expect(await run(docPath: loginFr), isEmpty);
+    expect(await run(target: 'login'), isEmpty);
+  });
+
+  test('doc_unreached is held by a whole-project run and a run on that doc, not by a run on another doc or an approved-copy check', () async {
+    const notePath = 'specs/notes/one.md';
+    final project = await writeCheckProject(
+      extra: {
+        '.specstone/templates/note.yaml': 'id: note\ndescription: A note.\npath: specs/notes/{slug}.md\nreach: link\n',
+        'docs/$notePath': '# Note one\n\n## Points\n\nOne.\n',
+      },
+    );
+    final session = openSession(project);
+    addTearDown(session.close);
+    Future<List<String>> run({String? docPath}) async => spots(
+      await runCheck(session, docPath: docPath),
+      FindingKind.docUnreached,
+    ).where((spot) => spot.startsWith(notePath)).toList();
+
+    const held = ['$notePath:1: doc_unreached'];
+    expect(await run(), held);
+    expect(await run(docPath: notePath), held);
+    expect(await run(docPath: loginFr), isEmpty);
+
+    final draft = CheckContext(session).index.docs
+        .firstWhere((doc) => doc.docPath == notePath);
+    final copy = await runCopyCheck(
+      session,
+      draft: draft,
+      copyLf: File('${project.path}/docs/$notePath').readAsStringSync(),
+    );
+    expect(spots(copy, FindingKind.docUnreached), isEmpty);
+  });
+
   test(
     'a doc check holds no singular_doc_missing and no agent_block_stale',
     () async {

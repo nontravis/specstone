@@ -4,6 +4,7 @@ description: |-
   Link each segment's `persona` doc and restate none of it; persona and goals stay in the PRD.
 title: Audience
 path: specs/marketing/AUDIENCE.md
+reach: link
 sections:
   - id: segments
     header: Segments

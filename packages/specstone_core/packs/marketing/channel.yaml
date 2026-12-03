@@ -3,6 +3,7 @@ description: |-
   A channel: one place the project's marketing reaches its audience, with its format, cadence, and measures.
   Title it `# <Channel name>`, with no number.
 path: specs/marketing/channels/{slug}.md
+reach: link
 sections:
   - id: audience
     header: Audience

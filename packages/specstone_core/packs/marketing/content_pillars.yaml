@@ -3,6 +3,7 @@ description: |-
   The content pillars doc: the themes all the project's content draws from.
 title: Content pillars
 path: specs/marketing/CONTENT_PILLARS.md
+reach: link
 sections:
   - id: themes
     header: Themes

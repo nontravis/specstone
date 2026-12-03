@@ -103,6 +103,9 @@ final class CheckContext {
   /// lists none.
   List<String> get numberLabelPrefixes => _session.project.numberLabelPrefixes;
 
+  /// The user's home folder, or null when the environment names none.
+  Directory? get homeDirectory => _session.project.trust.homeDirectory;
+
   /// The merged doc types of the project.
   MergedSet get set => _session.project.set;
 

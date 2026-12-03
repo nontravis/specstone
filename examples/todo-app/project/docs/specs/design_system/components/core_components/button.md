@@ -1,5 +1,5 @@
 ---
-approved: "22e4ef37439c"
+approved: "2591b445c32e"
 lifecycle: beta
 feature: today_tasks
 ---
@@ -30,7 +30,7 @@ Button starts one action on the current screen, such as adding a task or undoing
 
 | Prop | Type | Notes |
 |---|---|---|
-| label | text | The visible text and the accessible name |
+| label | text | The visible text and the accessible name, worded per the [writing rules](../../CONTENT.md#writing-rules) |
 | variant | choice | primary, secondary, or danger |
 | icon | choice | none, plus, or trash; default none; plus shows `icon-plus` and trash shows `icon-trash`, per [Icons](../../ICON.md#icon-set) |
 | disabled | boolean | True stops the button from acting |

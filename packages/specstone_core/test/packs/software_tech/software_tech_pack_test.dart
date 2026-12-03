@@ -204,7 +204,7 @@ const _builtIns = [
 
 void main() {
   group('software-tech manifest', () {
-    test('software-tech ships at 1.27.0 and extends prd-core', () {
+    test('software-tech ships at 1.28.0 and extends prd-core', () {
       final bytes = shippedPackFiles['software-tech/pack.yaml'];
       expect(bytes, isNotNull);
       final manifest = PackManifest.parse(
@@ -212,7 +212,7 @@ void main() {
         file: 'packs/software-tech/pack.yaml',
       );
       expect(manifest.name, 'software-tech');
-      expect(manifest.version.toString(), '1.27.0');
+      expect(manifest.version.toString(), '1.28.0');
       expect(manifest.extendsPack, 'prd-core');
     });
 

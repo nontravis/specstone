@@ -3,6 +3,13 @@
 /// holds.
 sealed class LinkCite {
   const new();
+
+  /// Whether a follow prints a part of the cited doc for this cite: a doc,
+  /// section, item, or block link; never a broken or unplaced anchor.
+  bool get isFollowed => switch (this) {
+    DocCite() || SectionCite() || ItemCite() || HeadingBlockCite() => true,
+    UnresolvedCite() || OtherAnchorCite() => false,
+  };
 }
 
 /// A doc link: no fragment, or an empty one.

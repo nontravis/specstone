@@ -5,6 +5,7 @@ description: |-
   Write one rule per item, since the `features` section holds no IDs.
 path_from: feature_groups
 file: FEATURES.md
+reach: on_demand
 generators: [group_feature_catalog]
 sections:
   - id: features

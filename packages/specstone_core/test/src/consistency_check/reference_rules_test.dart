@@ -56,6 +56,11 @@ void main() {
         '.specstone/templates/fr.yaml': template,
         'docs/$rules': ruleDoc.replaceFirst('  - notes.md\n', ''),
         'docs/prds/references/login_rules/spec.pdf': 'pdf',
+        ...doc(
+          loginFeature,
+          'Users forget passwords.',
+          'Users forget passwords. See [Login rules](../../../$rules).',
+        ),
       },
     );
     expect(spots(await checkOf(found)), isEmpty);
@@ -76,6 +81,7 @@ void main() {
       ),
     );
     expect(spots(report), [
+      '$rules:1: doc_unreached',
       '$rules:6: listed_file_missing',
       '$loginArchitecture:21: concerns_target_unresolved',
     ]);
@@ -125,6 +131,7 @@ void main() {
       ),
     );
     expect(spots(report), [
+      '$rules:1: doc_unreached',
       '$rules:6: listed_file_missing',
       '$loginArchitecture:21: concerns_target_unresolved',
     ]);
@@ -144,7 +151,10 @@ void main() {
     File('${root.path}/docs/prds/references/login_rules/a\\b.pdf')
         .writeAsStringSync('text');
 
-    expect(spots(await checkOf(root)), ['$rules:6: listed_file_missing']);
+    expect(spots(await checkOf(root)), [
+      '$rules:1: doc_unreached',
+      '$rules:6: listed_file_missing',
+    ]);
   }, skip: Platform.isWindows ? 'Windows cannot hold such a name' : null);
 
   test('an N/A line that still ends with see resolves its target', () async {

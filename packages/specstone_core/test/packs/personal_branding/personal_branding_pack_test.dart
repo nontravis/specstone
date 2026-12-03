@@ -81,7 +81,7 @@ void main() {
   setUpAll(() async => set = await resolvePersonalBranding());
 
   group('manifest', () {
-    test('personal-branding ships at 1.2.0 with no migrations and extends '
+    test('personal-branding ships at 1.3.0 with no migrations and extends '
         'marketing', () {
       final bytes = shippedPackFiles['personal-branding/pack.yaml'];
       expect(bytes, isNotNull);
@@ -90,7 +90,7 @@ void main() {
         file: 'packs/personal-branding/pack.yaml',
       );
       expect(manifest.name, 'personal-branding');
-      expect(manifest.version.toString(), '1.2.0');
+      expect(manifest.version.toString(), '1.3.0');
       expect(manifest.migrations, isEmpty);
       expect(manifest.extendsPack, 'marketing');
     });

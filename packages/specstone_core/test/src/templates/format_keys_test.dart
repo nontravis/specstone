@@ -21,6 +21,7 @@ const _docTypeTopKeys = [
   'bundle',
   'bundle_refs',
   'summary_for',
+  'reach',
   'generators',
 ];
 
@@ -229,6 +230,13 @@ void main() {
     ]) {
       expect(text, contains('\n- `$dotted` ($rule, '), reason: dotted);
     }
+  });
+
+  test('the reach key prints as optional with its two values', () {
+    expect(
+      renderFileFormat(),
+      contains('\n- `reach` (optional, link or on_demand) — '),
+    );
   });
 
   test('the migration step kinds come from the table', () {

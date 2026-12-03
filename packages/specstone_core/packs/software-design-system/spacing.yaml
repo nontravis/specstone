@@ -3,6 +3,7 @@ description: |-
   The spacing doc: the spacing scale and its usage; it links the tokens doc and writes no token value.
 title: Spacing
 path: specs/design_system/foundations/SPACING.md
+reach: link
 sections:
   - id: spacing_scale
     header: Spacing scale

@@ -7,6 +7,7 @@ import 'package:specstone_core/src/templates/doc_type_layer.dart';
 import 'package:specstone_core/src/templates/generator_kinds.dart';
 import 'package:specstone_core/src/templates/layer.dart';
 import 'package:specstone_core/src/templates/layer_source.dart';
+import 'package:specstone_core/src/templates/merged_doc_type.dart';
 import 'package:specstone_core/src/templates/merged_set.dart';
 import 'package:specstone_core/src/templates/pack_floors.dart';
 import 'package:specstone_core/src/templates/pack_version.dart';
@@ -1876,6 +1877,27 @@ path: prds/notes/{slug}/NOTE.md
       final memo = merged.lookup('memo')!;
       expect(memo.bundle, ['implement']);
       expect(memo.bundleRefs, isTrue);
+    });
+
+    test('an extending doc type takes reach from its target and may set its '
+        'own', () async {
+      final home = await writeTree({});
+      Future<MergedDocType> memoWith(String extra) async {
+        final project = await writeTree({
+          _configPath: 'packs:\n  prd-core: 1.1.0\n',
+          '.specstone/templates/note.yaml':
+              'id: note\ndescription: A note\n'
+              'path: prds/notes/{slug}/NOTE.md\nreach: link\n',
+          '.specstone/templates/memo.yaml':
+              'id: memo\nextends: note\npath: memos/{slug}.md\n$extra',
+        });
+        return TemplateResolver(shippedFiles: shipped())
+            .resolve(workingDirectory: project, homeDirectory: home)
+            .lookup('memo')!;
+      }
+
+      expect((await memoWith('')).reach, DocReach.link);
+      expect((await memoWith('reach: on_demand\n')).reach, DocReach.onDemand);
     });
 
     test('an extending doc type sets bundle_refs false over an inherited '

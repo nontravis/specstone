@@ -152,7 +152,7 @@ Map<String, String> checkProjectFiles() => {
   'docs/$loginFeature':
       '---\nsummary: Lets an agent sign in.\nvision:\n  - PV-01\ngoals:\n  - PG-01\n---\n\n# Login page\n\n'
       '## Problem\n\nUsers forget passwords.\n\n## Benefit hypothesis\n\nFewer resets.\n\n'
-      '## Success measures\n\nResets per week.\n\n## Current alternatives\n\nEmail links.\n\n'
+      '## Success measures\n\nResets per week, measured in [Fewer resets](../../../$measurementDoc).\n\n## Current alternatives\n\nEmail links.\n\n'
       '## Feature flow\n\nSign in, then work.\n\n## Out-of-scope\n\n- Social sign-in — not planned\n',
   'docs/$loginStory':
       '---\ngoals:\n  - PG-01\n---\n\n# Agent signs in with email\n\n## Use Case\n\n'

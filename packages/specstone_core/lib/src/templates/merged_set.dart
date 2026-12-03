@@ -117,6 +117,27 @@ final class MergedSet {
       type.parent == null &&
       type.extendsChain.any((id) => lookup(id)?.parent != null);
 
+  /// The id of each doc type some doc type of the set names as its parent.
+  late final Set<String> _parentIds = {
+    for (final docType in docTypes) ?docType.parent,
+  };
+
+  /// Returns how docs of [type] get into a bundle.
+  TypeReach reachOf(MergedDocType type) {
+    if (_reachesByKeys(type)) return TypeReach.keys;
+    return switch (type.reach) {
+      DocReach.link => TypeReach.link,
+      DocReach.onDemand => TypeReach.onDemand,
+      null => TypeReach.undeclared,
+    };
+  }
+
+  bool _reachesByKeys(MergedDocType type) =>
+      (type.parent?.isNotEmpty ?? false) ||
+      _parentIds.contains(type.id) ||
+      (type.bundle?.isNotEmpty ?? false) ||
+      type.fields.any((field) => field.bundleWith?.joins ?? false);
+
   /// Returns the feature pattern [id], or null when the set holds none.
   FeaturePattern? featurePattern(String id) {
     for (final pattern in featurePatterns) {

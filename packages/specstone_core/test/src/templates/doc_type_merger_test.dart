@@ -2078,6 +2078,15 @@ lint: {banned_words: [simply]}
       expect(shipped().fixedNumbers, isFalse);
     });
 
+    test('a higher layer replaces reach; a layer that writes none keeps the '
+        'lower value', () {
+      final base = project(shipped(), 'reach: link');
+      expect(base.reach, DocReach.link);
+      expect(project(base, 'reach: on_demand').reach, DocReach.onDemand);
+      expect(project(base, 'description: Another').reach, DocReach.link);
+      expect(shipped().reach, isNull);
+    });
+
     test('a later layer sets bundle_refs false', () {
       final base = project(shipped(), 'bundle_refs: true');
       expect(base.bundleRefs, isTrue);

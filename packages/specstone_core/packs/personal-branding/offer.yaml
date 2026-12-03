@@ -3,6 +3,7 @@ description: |-
   The offer doc: the offer ladder that opens opportunities.
 title: Offer
 path: specs/marketing/OFFER.md
+reach: link
 sections:
   - id: ladder
     header: Ladder

@@ -1123,6 +1123,12 @@ const docTypeFileFormat = <FormatKey>[
         'summary',
   ),
   FormatKey(
+    'reach',
+    whenRequired: 'optional',
+    valueForm: 'link or on_demand',
+    meaning: 'how docs of a type no other key brings into a bundle reach one',
+  ),
+  FormatKey(
     'generators',
     whenRequired: 'optional',
     valueForm: 'list of strings or an add and remove map',

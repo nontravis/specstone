@@ -71,7 +71,17 @@ void main() {
 
   group('check', () {
     Future<List<String>> kindsAt(String text) async {
-      final project = await writeCheckProject(extra: {'docs/$_docPath': text});
+      final project = await writeCheckProject(
+        extra: {
+          'docs/$_docPath': text,
+          ...doc(
+            loginFeature,
+            '[Fewer resets](../../../$measurementDoc).',
+            '[Fewer resets](../../../$measurementDoc) and '
+                '[Grounding cost](../../../$_docPath).',
+          ),
+        },
+      );
       return [
         for (final f in (await checkOf(project)).findings)
           if (f.path == _docPath) f.kind.wire,

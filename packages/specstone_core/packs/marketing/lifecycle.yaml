@@ -3,6 +3,7 @@ description: |-
   The lifecycle doc: a customer's stages from awareness to loyalty, and what moves the customer on.
 title: Lifecycle
 path: specs/marketing/LIFECYCLE.md
+reach: link
 sections:
   - id: stages
     header: Stages

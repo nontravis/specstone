@@ -3,6 +3,7 @@ description: |-
   The theme doc: the themes and how each maps the tokens.
 title: Themes
 path: specs/design_system/foundations/THEME.md
+reach: link
 sections:
   - id: themes
     header: Themes

@@ -1,5 +1,5 @@
 ---
-approved: "59ce0a83031d"
+approved: "87917c36f33c"
 summary: Weekly real-run posts on X and LinkedIn show developers Specstone at work.
 vision:
   - PV-01
@@ -14,7 +14,7 @@ system: Social posts
 
 ## Problem
 
-A developer builds daily with Claude Code, Codex, or Cursor, and the agent drifts from intent once a session ends. The AI coding posts they read teach theory or prompt tips with no real run, so they never see a method work before adopting it.
+A [developer](../../personas/agent_builder/PERSONA.md) builds daily with Claude Code, Codex, or Cursor, and the agent drifts from intent once a session ends. The AI coding posts they read teach theory or prompt tips with no real run, so they never see a method work before adopting it.
 
 ## Benefit hypothesis
 

@@ -328,6 +328,7 @@ final class DocTypeLayer {
     required this.bundle,
     required this.bundleRefs,
     required this.summaryFor,
+    required this.reach,
     required this.generators,
   });
 
@@ -407,6 +408,7 @@ final class DocTypeLayer {
       bundle: _parseBundle(map, file: file),
       bundleRefs: optionalValue<bool>(map, 'bundle_refs', file: file),
       summaryFor: _parseSummaryFor(map, file: file),
+      reach: _parseReach(map, file: file),
       generators: _listWrite(
         map,
         'generators',
@@ -491,6 +493,10 @@ final class DocTypeLayer {
   /// `TemplateResolver` checks each id against the merged set.
   final List<String>? summaryFor;
 
+  /// How docs of this type no other key brings into a bundle reach one, when
+  /// written.
+  final DocReach? reach;
+
   /// The generated-block kinds this layer writes, plain or as changes.
   ///
   /// Each entry is checked as a string only; `TemplateResolver` checks the
@@ -561,6 +567,24 @@ String? _parsePathFrom(YamlMap map, {required String file}) {
 List<String>? _parseSummaryFor(YamlMap map, {required String file}) {
   final list = optionalValue<YamlList>(map, 'summary_for', file: file);
   return list == null ? null : stringsOf(list, 'summary_for', file: file);
+}
+
+/// Reads the `reach` key of [map]; null when absent.
+///
+/// Throws `unknown_value` at `reach` for any other value, a non-string
+/// included.
+DocReach? _parseReach(YamlMap map, {required String file}) {
+  final value = map['reach'];
+  if (value == null) return null;
+  for (final reach in DocReach.values) {
+    if (reach.wire == value) return reach;
+  }
+  throw TemplateFault(
+    FaultCode.unknownValue,
+    'the key reach must be link or on_demand',
+    file: file,
+    key: 'reach',
+  );
 }
 
 /// Reads the `summary_rows` of the section at [index]: a positive integer, or

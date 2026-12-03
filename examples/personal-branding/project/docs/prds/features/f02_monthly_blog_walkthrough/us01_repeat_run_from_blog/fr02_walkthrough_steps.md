@@ -1,5 +1,5 @@
 ---
-approved: "22076a73ce5d"
+approved: "2e0afa044266"
 traced_from:
   - S2
 verify_method: inspection
@@ -27,7 +27,7 @@ No edge case: the Statement and the Output rows state every outcome of the decid
 
 ## Rationale
 
-A reader repeats the run only from each step's real command and output, the value the [positioning](../../../../specs/marketing/POSITIONING.md#value) names.
+A reader repeats the run only from each step's real command and output, the value the [positioning](../../../../specs/marketing/POSITIONING.md#value) names. The step-by-step run is the trigger from Engaged to Trying in the [lifecycle](../../../../specs/marketing/LIFECYCLE.md#triggers). The release link leads to the [GitHub repository](../../../../specs/marketing/channels/github.md), which holds the release notes.
 
 ## Verification
 

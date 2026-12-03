@@ -195,8 +195,8 @@ void main() {
         file: 'packs/prd-core/pack.yaml',
       );
       expect(manifest.name, 'prd-core');
-      // D13: 1.33.0 names codes in gnfr and nf statements.
-      expect(manifest.version.toString(), '1.33.0');
+      // 1.34.0 sets reach on the keyless doc types.
+      expect(manifest.version.toString(), '1.34.0');
       expect(manifest.extendsPack, isNull);
     });
 

@@ -3,6 +3,7 @@ description: |-
   The voice doc: the tone of the project's writing, and the words to use and avoid.
 title: Voice
 path: specs/marketing/VOICE.md
+reach: link
 sections:
   - id: tone
     header: Tone

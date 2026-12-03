@@ -1,5 +1,5 @@
 ---
-approved: "d5ba90a9592e"
+approved: "5e2ff2d7a90a"
 traced_from:
   - S1
 verify_method: inspection
@@ -19,7 +19,7 @@ The brand shall publish ≥ 1 walkthrough on the blog in each calendar month.
 
 ## Rationale
 
-A walkthrough each month brings readers back, the retention the [loyalty](../../../../specs/marketing/LOYALTY.md#retention) doc names.
+A walkthrough each month brings readers back, the retention the [loyalty](../../../../specs/marketing/LOYALTY.md#retention) doc names. The [blog channel](../../../../specs/marketing/channels/blog.md) sets the cadence of 1 post a month.
 
 ## Verification
 

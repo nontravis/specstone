@@ -9,6 +9,7 @@ description: |-
   When no fold fits, say why; the Owner may raise the cap in the project layer.
 title: Feature map
 path: prds/FEATURES.md
+reach: on_demand
 generators: [feature_catalog]
 sections:
   - id: features

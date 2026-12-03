@@ -3,6 +3,7 @@ description: |-
   The accessibility doc: the design-system-wide accessibility bar.
 title: Accessibility
 path: specs/design_system/ACCESSIBILITY.md
+reach: link
 sections:
   - id: accessibility_bar
     header: Accessibility bar

@@ -3,6 +3,7 @@ description: |-
   The proof doc: the results, testimonials, and credentials that earn trust.
 title: Proof
 path: specs/marketing/PROOF.md
+reach: link
 sections:
   - id: results
     header: Results

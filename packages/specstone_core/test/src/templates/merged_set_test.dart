@@ -17,13 +17,18 @@ MergedDocType _docType(
   String? description,
   String? parent,
   List<String> extendsChain = const [],
+  List<String>? bundle,
+  List<MergedField> fields = const [],
+  DocReach? reach,
 }) => MergedDocType(
   id: id,
   pack: pack,
   description: description,
   parent: parent,
   extendsChain: extendsChain,
-  fields: const [],
+  bundle: bundle,
+  reach: reach,
+  fields: fields,
   sections: const [],
   lint: const MergedLint(),
   files: const [],
@@ -262,6 +267,66 @@ path: b/{slug}.md
       expect(dropped.droppedDocTypes, {'x'});
       expect(dropped.foldedDocTypes, isEmpty);
       expect(none.droppedDocTypes, isEmpty);
+    });
+  });
+
+  group('reachOf', () {
+    MergedField bundleWithField(bool joins) => MergedField(
+      id: 'links',
+      type: FieldType.docRef,
+      bundleWith: BundleWith.flag(joins),
+    );
+
+    test('a parent, a child type, a bundle mode, or a joining bundle_with '
+        'field reaches by keys', () {
+      final child = _docType('child', parent: 'owner');
+      final owner = _docType('owner');
+      final moded = _docType('moded', bundle: ['design']);
+      final joined = _docType('joined', fields: [bundleWithField(true)]);
+      final listed = _docType(
+        'listed',
+        fields: [
+          MergedField(
+            id: 'links',
+            type: FieldType.docRef,
+            bundleWith: BundleWith.modes(['design']),
+          ),
+        ],
+      );
+      final merged = MergedSet(docTypes: [child, owner, moded, joined, listed]);
+
+      for (final type in [child, owner, moded, joined, listed]) {
+        expect(merged.reachOf(type), TypeReach.keys, reason: type.id);
+      }
+    });
+
+    test('a type that reaches by keys leaves its reach value unread', () {
+      final child = _docType('child', parent: 'owner', reach: DocReach.link);
+      final merged = MergedSet(docTypes: [child, _docType('owner')]);
+
+      expect(merged.reachOf(child), TypeReach.keys);
+    });
+
+    test('with no such key, reach link is link, on_demand is onDemand, and '
+        'none is undeclared', () {
+      final linked = _docType('linked', reach: DocReach.link);
+      final demanded = _docType('demanded', reach: DocReach.onDemand);
+      final bare = _docType('bare');
+      final merged = MergedSet(docTypes: [linked, demanded, bare]);
+
+      expect(merged.reachOf(linked), TypeReach.link);
+      expect(merged.reachOf(demanded), TypeReach.onDemand);
+      expect(merged.reachOf(bare), TypeReach.undeclared);
+    });
+
+    test('an emptied bundle list and a bundle_with false field bring no '
+        'reach', () {
+      final emptied = _docType('emptied', bundle: const []);
+      final off = _docType('off', fields: [bundleWithField(false)]);
+      final merged = MergedSet(docTypes: [emptied, off]);
+
+      expect(merged.reachOf(emptied), TypeReach.undeclared);
+      expect(merged.reachOf(off), TypeReach.undeclared);
     });
   });
 }

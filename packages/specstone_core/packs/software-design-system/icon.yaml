@@ -3,6 +3,7 @@ description: |-
   The icon doc: the icon set, its sizes, and its naming.
 title: Icons
 path: specs/design_system/ICON.md
+reach: link
 sections:
   - id: icon_set
     header: Icon set
