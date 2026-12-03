@@ -1,6 +1,10 @@
 import 'package:specstone_core/src/consistency_check/scenario_blocks.dart';
 import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/reference_grammar.dart';
+import 'package:specstone_core/src/document_writing/keyed_units.dart'
+    show headingAnchorsByLine;
+import 'package:specstone_core/src/document_writing/moved_paths.dart'
+    show relativeDocHref;
 import 'package:specstone_core/src/document_writing/rewrite_refs.dart'
     show rebaseDocLinks;
 import 'package:specstone_core/src/index_query/doc_index.dart';
@@ -77,6 +81,46 @@ String? scenarioCopyFor(
     toDocPath: journeyPath,
   );
 }
+
+/// Returns `<path>#<anchor>` for the scenario [target] names, or null when
+/// [scenarioBlockOf] finds no block or the story's anchors cannot be read.
+///
+/// `<path>` reaches the story from the folder of the journey at
+/// [journeyPath]. `<anchor>` is the anchor the doc model gives the scenario's
+/// heading in the whole story, a repeat suffix included, so `check` and the
+/// html build read the same one.
+String? stepDestinationFor(
+  DocIndex index,
+  StepTarget target, {
+  required String journeyPath,
+}) {
+  final story = storyNamed(index, target.identity);
+  if (story == null) return null;
+  final content = index.contentOf(story);
+  final heading = scenarioHeadingLinesOfContent(
+    content,
+    index.typeOf(story),
+  )[target.scenarioLabel];
+  if (heading == null) return null;
+  final anchor = headingAnchorsByLine(content)[heading];
+  if (anchor == null) return null;
+  final path = encodedDocHref(journeyPath, story.docPath);
+  return '$path#$anchor';
+}
+
+/// Returns the path from the folder of the doc [fromDocPath] to the doc
+/// [toDocPath], each segment percent-encoded, `(` and `)` included, so the
+/// path reads as the destination of an inline link.
+String encodedDocHref(String fromDocPath, String toDocPath) =>
+    relativeDocHref(fromDocPath, toDocPath)
+        .split('/')
+        .map(
+          (segment) =>
+              Uri.encodeComponent(segment)
+                  .replaceAll('(', '%28')
+                  .replaceAll(')', '%29'),
+        )
+        .join('/');
 
 /// Returns the lines of [block] after its heading line, in the format layout.
 ///

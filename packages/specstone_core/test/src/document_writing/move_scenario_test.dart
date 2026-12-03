@@ -805,6 +805,36 @@ void main() {
     },
   );
 
+  test('a step link to a moved scenario and one to a renumbered scenario each take the new identity, path, and anchor', () async {
+    const add = '../../features/f02_shop/f01_cart/us01_add_item/USER_STORY.md';
+    const drop =
+        '../../features/f02_shop/f01_cart/us02_drop_item/USER_STORY.md';
+    final root = await _project(
+      extra: {
+        'docs/$_journey':
+            '# Buy\n\n## Goal\nBuy.\n\n## Flow\n\n## Steps\n'
+            '### 1. Add\n'
+            'step: [shop/cart/add_item S2]($add#scenario-2--edge-case-2)\n\n'
+            '### 2. Again\n'
+            'step: [shop/cart/add_item S3]($add#scenario-3--edge-case-3)\n',
+      },
+    );
+
+    _move(root, ['$_addItem#S2']);
+
+    final journey = readDoc(root, _journey);
+    expect(
+      journey,
+      contains(
+        'step: [shop/cart/drop_item S3]($drop#scenario-3--edge-case-2)\n',
+      ),
+    );
+    expect(
+      journey,
+      contains('step: [shop/cart/add_item S2]($add#scenario-2--edge-case-3)\n'),
+    );
+  });
+
   group('references', () {
     test("a source-story fr's bare trace and confirmed entry name the target story and new number, the landed fingerprint stamped, no draft", () async {
       final root = await _citedProject();

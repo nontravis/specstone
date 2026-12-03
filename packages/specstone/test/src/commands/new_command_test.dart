@@ -458,6 +458,32 @@ void main() {
       },
     );
 
+    test('new journey writes each resolving step as a link', () async {
+      final root = await writeWriteProject();
+      final (:runner, :out, :err) = writeRunner(
+        root,
+        console: FakeConsole(
+          input:
+              '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n'
+              '## Steps\n### 1. Open\nstep: login/email_login S1\n'
+              '### 2. Lost\nstep: login/email_login S9\n',
+        ),
+      );
+
+      expect(
+        await runner.run(['new', 'journey', '--slug', 'sign_in']),
+        0,
+        reason: err.toString(),
+      );
+
+      final text = readDoc(root, journeyDoc);
+      const destination =
+          '../../features/f01_login/us01_email_login/USER_STORY.md#scenario-1--happy-sign-in';
+      expect(text, contains('\nstep: [login/email_login S1]($destination)\n'));
+      expect(text, contains('\nstep: login/email_login S9\n'));
+      expect(text, contains('confirmed:\n  - login/email_login#S1 '));
+    });
+
     test(
       'new journey --json takes base and bases after the generators ran',
       () async {

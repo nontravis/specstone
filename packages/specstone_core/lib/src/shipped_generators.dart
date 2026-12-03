@@ -19,5 +19,6 @@ GeneratorRegistry<DocIndex> shippedGenerators() {
       componentCatalogKind: componentCatalogBlocks,
     },
     companions: {featureCatalogKind: featureCatalogCompanions},
+    lineRewrites: journeys.lineRewrites,
   );
 }

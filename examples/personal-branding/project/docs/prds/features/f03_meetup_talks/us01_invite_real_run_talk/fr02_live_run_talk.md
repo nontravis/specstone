@@ -1,5 +1,5 @@
 ---
-approved: "f567b5ca2587"
+approved: "c642b9dccc9c"
 traced_from:
   - S4
 verify_method: inspection
@@ -19,7 +19,7 @@ No edge case: the decided behavior names no refusal, limit, default, or fallback
 
 ## Rationale
 
-A talk built around a live run is what the [messaging](../../../../specs/marketing/MESSAGING.md#per-audience) offers meetup organizers. It follows the brand's [story](../../../../specs/marketing/STORY.md#story): Nonthawit shows spec-driven development through real runs.
+A talk built around a live run is what the [messaging](../../../../specs/marketing/MESSAGING.md#per-audience) offers meetup organizers. It follows the brand's [story](../../../../specs/marketing/STORY.md): Nonthawit shows spec-driven development through real runs.
 
 ## Verification
 

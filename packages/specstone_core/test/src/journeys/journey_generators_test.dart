@@ -1,4 +1,6 @@
 import 'package:specstone_core/src/doc_model/doc.dart';
+import 'package:specstone_core/src/doc_model/reference_grammar.dart'
+    show readStepLine;
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/journeys/journey_generators.dart';
 import 'package:specstone_core/src/journeys/journey_steps.dart';
@@ -168,6 +170,75 @@ void main() {
       expect(text, contains('  s2 --> s3'));
       expect(text, isNot(contains('s1 --> s2')));
     });
+
+    test('a then: line draws one more edge', () async {
+      final f = await _open([
+        '### 1. A',
+        '### 2. B',
+        '### 3. C',
+        '### 2x. Branch',
+        'after: 1',
+        'then: 3',
+      ]);
+
+      expect(
+        _flow(f).single.text,
+        '```mermaid\n'
+        'flowchart TD\n'
+        '  s1["1. A"]\n'
+        '  s2["2. B"]\n'
+        '  s3["3. C"]\n'
+        '  s2x["2x. Branch"]\n'
+        '  s1 --> s2\n'
+        '  s2 --> s3\n'
+        '  s1 --> s2x\n'
+        '  s2x --> s3\n'
+        '```',
+      );
+    });
+
+    test('a then: that closes a loop draws no edge', () async {
+      final f = await _open([
+        '### 1. A',
+        '### 2x. X',
+        'after: 1',
+        'then: 3y',
+        '### 2y. Y',
+        'after: 1',
+        '### 3y. Z',
+        'after: 2y',
+        'then: 2x',
+      ]);
+
+      final text = _flow(f).single.text;
+
+      expect(text, contains('  s2y --> s3y'));
+      expect(text, isNot(contains('s2x --> s3y')));
+      expect(text, isNot(contains('s3y --> s2x')));
+    });
+
+    test('a then: to an off-path step draws its edge', () async {
+      final f = await _open([
+        '### 1. A',
+        '### 2. B',
+        '### 3. C',
+        '### 4x. Off',
+        'after: 9',
+        '### 2x. Branch',
+        'after: 1',
+        'then: 4x',
+      ]);
+
+      expect(_flow(f).single.text, contains('  s2x --> s4x\n```'));
+    });
+
+    test('a then: onto the step that follows it draws one edge', () async {
+      final f = await _open(['### 1. A', '### 2. B', 'then: 3', '### 3. C']);
+
+      final text = _flow(f).single.text;
+
+      expect('s2 --> s3'.allMatches(text), hasLength(1));
+    });
   });
 
   group('scenario_copy', () {
@@ -200,6 +271,21 @@ void main() {
         expect(blocks[1].text, startsWith('- **Given** an account\n'));
       },
     );
+
+    test('the copy sits below the lowest key line', () async {
+      final f = await _open([
+        '### 1. Start',
+        '### 2. Next',
+        'then: 9',
+        'step: $_story S1',
+        'after: 1',
+        '### 3. Third',
+        'after: 1',
+        'step: $_story S2',
+      ]);
+
+      expect(_copy(f).map(_below), [4, 7]);
+    });
 
     test('a Then line that wraps onto a second line is '
         'copied whole', () async {
@@ -328,6 +414,120 @@ void main() {
         await _copiedThen(tail),
         '- **Then** the Agent sees the home page $tail',
       );
+    });
+  });
+
+  group('step links', () {
+    const anchor = 'scenario-1--happy-sign-in';
+
+    Future<String> linked(List<String> stepLines) async {
+      final f = await _open(stepLines);
+      return withStepLinks(
+        _journeyText(stepLines),
+        f.doc,
+        f.type,
+        f.index,
+        docPath: _journeyPath,
+      );
+    }
+
+    test('a resolving step: becomes a link', () async {
+      final text = await linked(['### 1. Start', 'step: $_story S1']);
+
+      expect(
+        text,
+        _journeyText([
+          '### 1. Start',
+          'step: [$_story S1]($_ownStory#$anchor)',
+        ]),
+      );
+    });
+
+    test('an old link takes the current path and anchor', () async {
+      final text = await linked([
+        '### 1. Start',
+        'step: [$_story S1](../old/USER_STORY.md#scenario-3-gone)',
+      ]);
+
+      expect(text, contains('step: [$_story S1]($_ownStory#$anchor)\n'));
+      expect(text, isNot(contains('old')));
+    });
+
+    test('an old link keeps a code span and an escape in its text', () async {
+      for (final text in ['`$_story S1`', r'login/email\_login S1']) {
+        final text2 = await linked([
+          '### 1. Start',
+          'step: [$text](../old.md#x)',
+        ]);
+
+        expect(text2, contains('step: [$text]($_ownStory#$anchor)\n'));
+      }
+    });
+
+    test('an old link keeps every byte outside its destination', () async {
+      final cases = {
+        '[$_story S1](../old.md#x "the start")':
+            '[$_story S1]($_ownStory#$anchor "the start")',
+        '[$_story S1](<../old x.md#x>)': '[$_story S1](<$_ownStory#$anchor>)',
+        '[$_story S1]($_ownStory#$anchor "the start")':
+            '[$_story S1]($_ownStory#$anchor "the start")',
+      };
+      for (final MapEntry(key: written, value: expected) in cases.entries) {
+        final text = await linked(['### 1. Start', 'step: $written']);
+
+        expect(text, contains('step: $expected\n'), reason: written);
+      }
+    });
+
+    test('a link takes the suffixed anchor when an earlier heading of the '
+        'story shares its scenario heading slug', () async {
+      const lines = ['### 1. Start', 'step: $_story S1'];
+      final f = await _open(
+        lines,
+        extra: edit(loginStory, [
+          (
+            '## Acceptance Criteria',
+            '### Scenario 1 — [happy] Sign in\n\n## Acceptance Criteria',
+          ),
+        ]),
+      );
+
+      final text = withStepLinks(
+        _journeyText(lines),
+        f.doc,
+        f.type,
+        f.index,
+        docPath: _journeyPath,
+      );
+
+      expect(text, contains('step: [$_story S1]($_ownStory#$anchor-1)\n'));
+    });
+
+    test('a story path with a space and a ) is written encoded and read '
+        'back as a link', () {
+      final path = encodedDocHref(
+        _journeyPath,
+        'prds/features/f01_login/us09_a b)c/USER_STORY.md',
+      );
+
+      final read = readStepLine('[$_story S1]($path#x)');
+
+      expect(path, '../../features/f01_login/us09_a%20b%29c/USER_STORY.md');
+      expect(read.value, '$_story S1');
+      expect(read.destination, '$path#x');
+    });
+
+    test('a step: naming no scenario stays as written', () async {
+      const lines = [
+        '### 1. Start',
+        'step: $_story S9',
+        '### 2. Next',
+        'step: [no/such_story S1](../gone.md#x)',
+        '### 3. Third',
+        'step: not a target',
+      ];
+
+      expect(await linked(lines), _journeyText(lines));
     });
   });
 

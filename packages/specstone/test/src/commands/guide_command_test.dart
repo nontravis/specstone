@@ -1413,6 +1413,11 @@ items:
             '## Goal\nRequired; ≤ 1 line.\n',
             '## Flow\nRequired.\n',
             '## Steps\nRequired.\n',
+            'the step it follows, which for an alternate of step N is step N-1',
+            '`### 3x`, an alternate of step 3, takes `after: 2`',
+            '`then: <number>` names the step a branch goes on to',
+            '`then: 4`',
+            '`step:`, `after:`, and `then:` lines may come in any order',
           ]),
         );
         expect(err.toString(), isEmpty);

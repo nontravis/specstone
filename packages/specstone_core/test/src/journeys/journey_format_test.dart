@@ -89,6 +89,23 @@ void main() {
     expect(text, contains('  s4 --> s5'));
   });
 
+  test('format links each step and check finds no link fault', () async {
+    final root = await _project(
+      _journey([_step('1', 'Open', 'S1'), _step('2', 'Type', 'S2')]),
+    );
+
+    _format(root);
+
+    final text = _read(root);
+    expect(text, contains('step: [$_story S1]('));
+    expect(text, contains('step: [$_story S2]('));
+    final findings = (await checkOf(
+      root,
+      docPath: 'prds/journeys/sign_in/JOURNEY.md',
+    )).findings;
+    expect(findings.where((f) => f.kind.wire.startsWith('link_')), isEmpty);
+  });
+
   test('a step added by hand gets its scenario text and its node', () async {
     final root = await _project(
       _journey([_step('1', 'Open', 'S1'), _step('2', 'Wrong', 'S2')]),
@@ -187,10 +204,10 @@ void main() {
     _format(root);
     final file = File.fromUri(root.uri.resolve(_journeyKey));
     final text = _read(root);
-    final second = text.lastIndexOf('step: $_story S1');
+    final second = text.lastIndexOf('step: [$_story S1](');
     final edited = text.replaceRange(
       second,
-      second + 'step: $_story S1'.length,
+      text.indexOf('\n', second),
       'step: $_story S9',
     );
     file.writeAsStringSync(edited);
@@ -199,6 +216,57 @@ void main() {
     _format(root);
 
     expect(_read(root), edited);
+  });
+
+  final belowCopy = {
+    'then: 4': _branched,
+    'after: 2': _journey([
+      for (final n in ['1', '2', '3', '4', '5']) _step(n, 'Go', 'S1'),
+      _step('3x', 'Wrong password', 'S2'),
+    ]),
+  };
+  for (final MapEntry(key: keyLine, value: journey) in belowCopy.entries) {
+    test('a key line written below a step copy leaves the step one copy, '
+        'under that line: $keyLine', () async {
+      final root = await _project(journey);
+      _format(root);
+      File.fromUri(root.uri.resolve(_journeyKey))
+          .writeAsStringSync('${_read(root).trimRight()}\n$keyLine\n');
+
+      _format(root);
+
+      final text = _read(root);
+      expect(_count(text, generatedOpenMarker(scenarioCopyKind)), 6);
+      expect(
+        text,
+        contains('$keyLine\n${generatedOpenMarker(scenarioCopyKind)}'),
+      );
+      _format(root);
+      expect(_read(root), text);
+      expect(_format(root, check: true).exitStatus, 0);
+    });
+  }
+
+  test('a copy written between blank lines above its step: line moves in one '
+      'format, and a second format changes nothing', () async {
+    final pair =
+        '${generatedOpenMarker(scenarioCopyKind)}\nold copy\n'
+        '$generatedEndMarker';
+    final root = await _project(
+      _journey([
+        _step('1', 'Open', 'S1'),
+        '### 2. Two\n\n$pair\n\nstep: $_story S1\n',
+      ]),
+    );
+
+    _format(root);
+
+    final once = _read(root);
+    expect(once, isNot(contains('old copy')));
+    expect(once, isNot(contains('\n\n\n')));
+    _format(root);
+    expect(_read(root), once);
+    expect(_format(root, check: true).exitStatus, 0);
   });
 
   test('prose a person writes inside a step survives format byte for '
@@ -261,6 +329,7 @@ void main() {
       );
 
       _format(root);
+      rewrite(root, approved);
 
       expect(_read(root), contains('sees the dashboard'));
       final suspect = (await check(root)).single;
@@ -301,6 +370,7 @@ void main() {
       );
 
       _format(root);
+      rewrite(root, approved);
       final first = _read(root);
       final report = _format(root);
 
@@ -326,6 +396,7 @@ void main() {
         ], frontMatter: front(['$label1 $scenario1'])),
       );
       _format(root);
+      rewrite(root, approved);
       expect(await check(root), isEmpty);
       rewrite(
         root,

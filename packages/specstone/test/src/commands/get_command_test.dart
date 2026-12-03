@@ -299,6 +299,29 @@ void main() {
         expect(err.toString(), isEmpty);
       },
     );
+    test('get --paths prints a via path', () async {
+      const steps =
+          '### 1. A\nstep: login/email_login S1\n'
+          '### 2. B\nstep: login/email_login S1\n'
+          '### 3. C\nstep: login/email_login S1\n'
+          '### 2x. Branch\nstep: login/email_login S1\nafter: 1\nthen: 3\n';
+      final (:runner, :out, :err) = readRunner(
+        await project(
+          text:
+              '# Sign in\n\n## Goal\nReach home.\n\n## Flow\n\n## Steps\n'
+              '$steps',
+        ),
+      );
+      expect(await runner.run(['get', 'sign_in', '--paths']), 0);
+      final text = out.toString();
+      expect(text, contains('journey:sign_in path 3\n'));
+      expect(text, contains('journey:sign_in path 3 via 2x\n'));
+      expect(
+        text.indexOf('path 3 via 2x'),
+        greaterThan(text.indexOf('path 3\n')),
+      );
+      expect(err.toString(), isEmpty);
+    });
     test(
       'a step naming no scenario warns on stderr and still exits 0',
       () async {

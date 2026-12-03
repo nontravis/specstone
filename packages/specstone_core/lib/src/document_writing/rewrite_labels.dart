@@ -222,10 +222,17 @@ String? rewriteScenarioSteps(
         )
         .firstOrNull;
     if (relabel == null) return null;
+    final story = relabel.targetStory;
+    final number = 'S${relabel.toNumber}';
+    if (_isStepLink(value)) {
+      return _withLinkText(value, (text) {
+        final storied = text.replaceFirst(target.identity, story);
+        return storied.replaceFirst(RegExp(r'S[^\s`\]]*(?=`?$)'), number);
+      });
+    }
     final written = value.trim();
     final at = value.indexOf(written);
-    return '${value.substring(0, at)}'
-        '${relabel.targetStory} S${relabel.toNumber}'
+    return '${value.substring(0, at)}$story $number'
         '${value.substring(at + written.length)}';
   }
 
@@ -348,9 +355,31 @@ void _rewriteSteps(
 
 /// Returns the step value [value] with [target]'s story set to its new name,
 /// or null when [renamed] holds none for it.
+///
+/// A link keeps its destination: the link pass owns every path.
 String? _renamedStep(String value, StepTarget target, RenamedNames renamed) {
   final name = renamed.newNameOf(_storyType, target.identity);
-  return name == null ? null : value.replaceFirst(target.identity, name);
+  if (name == null) return null;
+  if (!_isStepLink(value)) return value.replaceFirst(target.identity, name);
+  return _withLinkText(
+    value,
+    (text) => text.replaceFirst(target.identity, name),
+  );
+}
+
+bool _isStepLink(String value) =>
+    readStepLine(value.trim()).destination != null;
+
+/// Returns the link [value] with the raw text between its `[` and `](` set to
+/// [rewrite] of it, every other byte as written.
+String? _withLinkText(String value, String Function(String text) rewrite) {
+  final text = readStepLine(value.trim()).text;
+  if (text == null) return null;
+  final open = value.indexOf('[') + 1;
+  final rewritten = rewrite(text);
+  return rewritten == text
+      ? null
+      : value.replaceRange(open, open + text.length, rewritten);
 }
 
 void _rewriteFrRows(

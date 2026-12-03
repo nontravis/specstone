@@ -25,10 +25,23 @@ final class SectionTop extends BlockPlace {
 
 /// Directly under body line [index] of a section, counted from 0.
 final class BelowBodyLine extends BlockPlace {
-  const new(this.index);
+  const new(this.index, {this.span});
 
   /// The 0-based index among the lines of the section's body.
   final int index;
+
+  /// The body lines the block owns, [index] among them: the block keeps one
+  /// pair of its kind there, moved under [index], and drops any other. Null
+  /// owns only the run of pairs under [index].
+  final BodySpan? span;
+}
+
+/// The body lines `[start, end)` of a section, counted from 0.
+final class BodySpan {
+  const new(this.start, this.end);
+
+  final int start;
+  final int end;
 }
 
 /// The text one generator returns for one place in one section.
@@ -97,17 +110,35 @@ typedef CompanionsOf<R> = CompanionDocs Function(
   R resolver,
 );
 
-/// The generators of a run, keyed by kind, and the companions some of them
-/// keep.
+/// A function that returns [lfText], the doc at [docPath] parsed as [doc], with
+/// some of its lines rewritten.
+///
+/// It keeps the line count, so a [BelowBodyLine] index still holds.
+typedef LineRewrite<R> = String Function(
+  String lfText,
+  Doc doc,
+  MergedDocType docType,
+  R resolver, {
+  required String docPath,
+});
+
+/// The generators of a run, keyed by kind, the companions some of them keep,
+/// and the line rewrites some of them run first.
 final class GeneratorRegistry<R> {
   new(
     Map<String, Generator<R>> generators, {
     Map<String, CompanionsOf<R>> companions = const {},
+    Map<String, LineRewrite<R>> lineRewrites = const {},
   }) : _generators = Map.unmodifiable(generators),
-       _companions = Map.unmodifiable(companions);
+       _companions = Map.unmodifiable(companions),
+       _lineRewrites = Map.unmodifiable(lineRewrites);
 
   final Map<String, Generator<R>> _generators;
   final Map<String, CompanionsOf<R>> _companions;
+  final Map<String, LineRewrite<R>> _lineRewrites;
+
+  /// The line rewrites, keyed by the kind that runs them.
+  Map<String, LineRewrite<R>> get lineRewrites => _lineRewrites;
 
   /// The registered kinds.
   Set<String> get kinds => _generators.keys.toSet();
@@ -118,7 +149,11 @@ final class GeneratorRegistry<R> {
   /// Returns the companions function of [kind], or null when it keeps none.
   CompanionsOf<R>? companionsOf(String kind) => _companions[kind];
 
-  /// Returns the registry of the [kinds] alone, each with its companions.
+  /// Returns the line rewrite of [kind], or null when it runs none.
+  LineRewrite<R>? lineRewriteOf(String kind) => _lineRewrites[kind];
+
+  /// Returns the registry of the [kinds] alone, each with its companions and
+  /// line rewrite.
   GeneratorRegistry<R> only(Set<String> kinds) => GeneratorRegistry(
     {
       for (final MapEntry(:key, :value) in _generators.entries)
@@ -126,6 +161,10 @@ final class GeneratorRegistry<R> {
     },
     companions: {
       for (final MapEntry(:key, :value) in _companions.entries)
+        if (kinds.contains(key)) key: value,
+    },
+    lineRewrites: {
+      for (final MapEntry(:key, :value) in _lineRewrites.entries)
         if (kinds.contains(key)) key: value,
     },
   );
@@ -248,10 +287,15 @@ List<GeneratedBlock> runGenerators<R>(
 /// listed generators written.
 ///
 /// A block rewrites the pair of its kind at its place, or inserts one that
-/// writes its own layout whitespace. Every other byte stays as written, a pair
-/// outside every block's place and a pair of an unlisted kind included.
+/// writes its own layout whitespace; a block with a [BelowBodyLine.span] also
+/// drops every other pair of its kind there. Every other byte stays as
+/// written, a pair outside every block's place and a pair of an unlisted kind
+/// included.
 /// [lfText] comes back unchanged when [docType] lists no generator and when
 /// it holds an opening marker with no end marker.
+///
+/// Before the blocks, each listed kind's line rewrite runs on the text, in
+/// list order, and the blocks are made from the rewritten doc.
 String fillGeneratedBlocks<R>(
   String lfText,
   MergedDocType docType,
@@ -260,7 +304,20 @@ String fillGeneratedBlocks<R>(
   required String docPath,
 }) {
   if (docType.listedGenerators.isEmpty) return lfText;
-  final doc = Doc.parse(lfText);
+  final parsed = Doc.parse(lfText);
+  if (openBlockOf(parsed, docType.listedGenerators.toSet()) != null) {
+    return lfText;
+  }
+  var text = lfText;
+  var doc = parsed;
+  for (final kind in docType.listedGenerators) {
+    final rewrite = registry.lineRewriteOf(kind);
+    if (rewrite == null) continue;
+    final rewritten = rewrite(text, doc, docType, resolver, docPath: docPath);
+    if (rewritten == text) continue;
+    text = rewritten;
+    doc = Doc.parse(text);
+  }
   final blocks = runGenerators(
     doc,
     docType,
@@ -268,7 +325,7 @@ String fillGeneratedBlocks<R>(
     resolver,
     docPath: docPath,
   );
-  return switch (_writeBlocks(lfText, doc, docType, blocks)) {
+  return switch (_writeBlocks(text, doc, docType, blocks)) {
     BlocksWritten(lfText: final written) => written,
     OpenBlock() => lfText,
   };
@@ -277,8 +334,9 @@ String fillGeneratedBlocks<R>(
 /// Returns the first block of [docType]'s listed generators on [doc], the doc
 /// at [docPath], that a format run would rewrite or insert, or null.
 ///
-/// It reads the edits [fillGeneratedBlocks] applies, so a doc is stale here
-/// exactly when that function changes it. A block whose generator returns none,
+/// It reads the block edits [fillGeneratedBlocks] applies, so a doc is stale
+/// here exactly when that function changes one of its blocks; a line rewrite
+/// alone does not make it stale. A block whose generator returns none,
 /// a doc holding an opening marker with no end marker, and a type that lists no
 /// generator give null.
 StaleBlock? staleBlockOf<R>(
@@ -292,7 +350,7 @@ StaleBlock? staleBlockOf<R>(
   final lfText = doc.text;
   final kinds = docType.listedGenerators.toSet();
   final lines = _Lines.split(lfText);
-  final scan = _scan(lines, kinds, bodyStart: _bodyStart(lfText, doc));
+  final scan = _scan(lines, kinds, bodyStart: bodyStartLine(lfText, doc));
   if (scan.openBlock != null) return null;
   final blocks = runGenerators(
     doc,
@@ -322,7 +380,7 @@ BlockWrite _writeBlocks(
 ) {
   final kinds = docType.listedGenerators.toSet();
   final lines = _Lines.split(lfText);
-  final scan = _scan(lines, kinds, bodyStart: _bodyStart(lfText, doc));
+  final scan = _scan(lines, kinds, bodyStart: bodyStartLine(lfText, doc));
   final open = scan.openBlock;
   if (open != null) return open;
 
@@ -343,7 +401,7 @@ String _slotKey(GeneratedBlock block) => switch (block.place) {
 };
 
 /// The edits that bring one block current, and the pair of its kind they
-/// rewrite, null when they insert one.
+/// rewrite or move, null when they insert one.
 final class _BlockEdits {
   const new(this.edits, [this.pair]);
 
@@ -372,6 +430,11 @@ _BlockEdits _editFor(
 
   final inner = _innerLines(block.text);
   final pair = _pairAt(lines, scan, anchor + 1, block.kind);
+  final spanned = _spannedPairs(block, header, scan);
+  final dropped = [
+    for (final other in spanned)
+      if (!identical(other, pair)) _dropPair(lines, other),
+  ];
   if (pair == null) {
     // The inserted pair carries the layout whitespace around itself,
     // so no later layout pass over the doc is needed: exactly one
@@ -394,11 +457,41 @@ _BlockEdits _editFor(
           generatedEndMarker,
         ],
       ),
-    ]);
+      ...dropped,
+    ], spanned.firstOrNull);
   }
   return _BlockEdits([
     _Edit(from: pair.open + 1, to: pair.end, replacement: inner),
+    ...dropped,
   ], pair);
+}
+
+/// The edit that removes [pair] and, when it sits between two blank lines,
+/// the blank below it, so the drop leaves no blank run for layout to collapse.
+_Edit _dropPair(_Lines lines, _Pair pair) {
+  bool isBlank(int i) => i >= 0 && i < lines.length && lines[i].trim().isEmpty;
+  final betweenBlanks = isBlank(pair.open - 1) && isBlank(pair.end + 1);
+  return _Edit(
+    from: pair.open,
+    to: pair.end + (betweenBlanks ? 2 : 1),
+    replacement: const [],
+  );
+}
+
+/// The pairs of [block]'s kind inside its [BelowBodyLine.span], in the
+/// section whose header is line [header]; none when it has no span.
+List<_Pair> _spannedPairs(GeneratedBlock block, int header, _Scan scan) {
+  final span = switch (block.place) {
+    BelowBodyLine(:final span?) => span,
+    _ => null,
+  };
+  if (span == null) return const [];
+  final start = header + 1 + span.start;
+  final end = header + 1 + span.end;
+  return [
+    for (final pair in scan.pairs)
+      if (pair.kind == block.kind && pair.open >= start && pair.end < end) pair,
+  ];
 }
 
 bool _inPair(_Scan scan, int line) =>
@@ -459,9 +552,9 @@ List<String> _innerLines(String text) {
   return trimmed.split('\n');
 }
 
-/// The index of the first line after the frontmatter of [doc], parsed from
-/// [lfText].
-int _bodyStart(String lfText, Doc doc) {
+/// The 0-based index of the first line after the frontmatter of [doc], parsed
+/// from [lfText]; [Doc.sectionLineIndexes] count from it.
+int bodyStartLine(String lfText, Doc doc) {
   final after = doc.afterFrontmatter;
   final prefix = lfText.substring(0, lfText.length - after.length);
   return '\n'.allMatches(prefix).length;

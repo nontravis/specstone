@@ -126,6 +126,8 @@ enum FindingKind {
   journeyStepUnresolved('journey_step_unresolved'),
   journeyAfterUnresolved('journey_after_unresolved'),
   journeyStepDuplicate('journey_step_duplicate'),
+  journeyThenUnresolved('journey_then_unresolved'),
+  journeyThenLoop('journey_then_loop'),
   scenarioTraceUnresolved('scenario_trace_unresolved'),
   overrideKindMismatch('override_kind_mismatch'),
   overrideUnresolved('override_unresolved'),

@@ -1,5 +1,5 @@
 ---
-approved: "6042237009d6"
+approved: "873071d53fed"
 lifecycle: beta
 feature: today_tasks
 ---
@@ -12,7 +12,7 @@ Task row shows one task in a list, with its done state, title, due date label, a
 
 ## When to use
 
-- Use Task row for each task on the Today list and the All tasks list, inside the [App layout](../../composition/LAYOUTS.md#layouts).
+- Use Task row for each task on the Today list and the All tasks list, inside the [App layout](../../composition/LAYOUTS.md).
 - Use no Task row for content other than a task.
 
 ## Anatomy

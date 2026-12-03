@@ -3,7 +3,6 @@ import 'dart:io';
 
 import 'package:specstone_core/src/doc_model/doc.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart';
-import 'package:specstone_core/src/doc_model/sentences.dart' show sentencesOf;
 import 'package:specstone_core/src/document_writing/approval.dart';
 import 'package:specstone_core/src/document_writing/approval_view.dart';
 import 'package:specstone_core/src/document_writing/approval_writes.dart';
@@ -523,9 +522,8 @@ String? _answer(String? Function() readLine, StringSink out) {
 ///
 /// A re-shown draft reads its new bytes, and nothing else is read again.
 final class _RunReads {
-  new _(this._lookups, this._approved, this._treeSentences)
-    : _tree = _unionOf(_treeSentences.values),
-      _runCopies = sentenceSetOf(_approved.values);
+  new _(this._lookups, this._approved, this._treeSentences, this._runCopies)
+    : _tree = _unionOf(_treeSentences.values);
 
   /// Reads the approved copy of each of [drafts], through [history] from the
   /// commit that holds the `approved:` mark the doc carries, else from the
@@ -540,6 +538,7 @@ final class _RunReads {
   ) {
     final lookups = <String, ApprovalLookup>{};
     final approved = <String, String>{};
+    final runCopies = <String>{};
     for (final _ShownDraft(:doc, :bytes) in drafts) {
       final type = source.index.typeOf(doc);
       final lookup = _approvedCopyLookupIn(
@@ -552,15 +551,18 @@ final class _RunReads {
       lookups[doc.docPath] = lookup;
       switch (lookup) {
         case ApprovedCopy(:final text) || SavedApprovedCopy(:final text):
-          approved[doc.docPath] = comparableTextOf(text, type);
+          final copy = comparableTextOf(text, type);
+          approved[doc.docPath] = copy;
+          runCopies.addAll(sentenceSetOf([copy], docType: type));
         case NoApprovedCopy() || UnknownHistory():
       }
     }
     return _RunReads._(lookups, approved, {
       for (final doc in source.index.docs)
-        doc.docPath: sentencesOf(_textOnDisk(source.project, doc.docPath))
-            .toSet(),
-    });
+        doc.docPath: sentenceSetOf([
+          _textOnDisk(source.project, doc.docPath),
+        ], docType: source.index.typeOf(doc)),
+    }, runCopies);
   }
 
   final Map<String, ApprovalLookup> _lookups;
@@ -584,10 +586,11 @@ final class _RunReads {
   /// Returns the sentences [doc] dropped and added, [text] being its draft as
   /// shown now.
   SentenceChanges changesOf(IndexedDoc doc, String text, MergedDocType? type) {
-    final shown = sentencesOf(toLf(text)).toSet();
+    final shown = sentenceSetOf([toLf(text)], docType: type);
     return sentenceChangesOf(
       draft: comparableTextOf(text, type),
       approved: _approved[doc.docPath],
+      docType: type,
       tree: _isSameSet(shown, _treeSentences[doc.docPath])
           ? _tree
           : _unionOf([

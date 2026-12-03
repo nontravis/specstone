@@ -1858,6 +1858,49 @@ void main() {
     });
   });
 
+  group('the lists of a journey draft', () {
+    const journeyPath = 'prds/journeys/sign_in/JOURNEY.md';
+    final open = generatedOpenMarker('scenario_copy');
+
+    String step(String heading, String link, {String? then}) =>
+        '### $heading\n\nstep: $link\n'
+        '${then == null ? '' : '$open\n- **Then** $then\n$generatedEndMarker\n'}';
+
+    String journey(String mark, List<String> steps) =>
+        '---\n$mark\n---\n\n# Sign in\n\n## Goal\n\nA user signs in.\n\n'
+        '## Steps\n\n${steps.join('\n')}';
+
+    test('approve lists no generated marker as new', () async {
+      final root = await writeWriteProject(
+        extra: {
+          'docs/$journeyPath': journey('approved: true', [
+            step('1. Log in', 'login/email_login S1'),
+          ]),
+        },
+      );
+      expect(git(root, ['init', '-q']).exitCode, 0);
+      expect(git(root, ['config', 'core.autocrlf', 'false']).exitCode, 0);
+      commitAll(root, 'approved');
+      docFile(root, journeyPath).writeAsStringSync(
+        journey('draft: true', [
+          step('1. Log in', 'login/email_login S1', then: 'the user is in.'),
+        ]),
+      );
+      commitAll(root, 'edited as a draft');
+
+      final answer = writeIn(
+        root,
+        (s) => approveDryRun(s, generators: noGenerators),
+      );
+
+      final drafts = (answer.json['drafts']! as List)
+          .cast<Map<String, Object?>>();
+      final entry = drafts.singleWhere((d) => d['path'] == journeyPath);
+      expect(entry['new'], ['**Then** the user is in.']);
+      expect(entry['dropped'], isEmpty);
+    }, skip: skipGit);
+  });
+
   group('the dropped and new lists of the walk and the dry run', () {
     const approvedFeature =
         '---\napproved: true\n---\n\n# Signup\n\n## Problem\n\n'

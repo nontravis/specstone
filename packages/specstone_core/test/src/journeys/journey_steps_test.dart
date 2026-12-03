@@ -1,5 +1,5 @@
 import 'package:specstone_core/src/journeys/journey_steps.dart';
-import 'package:specstone_core/src/journeys/models/step_edge.dart';
+import 'package:specstone_core/src/journeys/models/journey_path.dart';
 import 'package:test/test.dart';
 
 JourneySteps _read(List<String> lines, {Set<String> blockKinds = const {}}) =>
@@ -9,9 +9,19 @@ List<String> _numbers(JourneySteps steps) => [
   for (final step in steps.steps) step.number,
 ];
 
-List<String> _pathNumbers(JourneySteps steps, List<int> path) => [
-  for (final i in path) steps.steps[i].number,
+List<String> _pathNumbers(JourneySteps steps, JourneyPath path) => [
+  for (final i in path.steps) steps.steps[i].number,
 ];
+
+List<List<int>> _stepIndexes(JourneySteps steps) => [
+  for (final path in steps.paths) path.steps,
+];
+
+List<List<int>> _viaIndexes(JourneySteps steps) => [
+  for (final path in steps.paths) path.via,
+];
+
+const _main = ['### 1. A', '### 2. B', '### 3. C', '### 4. D', '### 5. E'];
 
 void main() {
   group('constants', () {
@@ -38,18 +48,11 @@ void main() {
         'after: 2',
       ]);
 
-      expect(steps.paths, [
+      expect(_stepIndexes(steps), [
         [0, 1, 2, 3, 4],
         [0, 1, 5],
       ]);
-      expect(steps.edges.last, const StepEdge(from: 1, to: 5));
-      expect(steps.edges, [
-        const StepEdge(from: 0, to: 1),
-        const StepEdge(from: 1, to: 2),
-        const StepEdge(from: 2, to: 3),
-        const StepEdge(from: 3, to: 4),
-        const StepEdge(from: 1, to: 5),
-      ]);
+      expect(_viaIndexes(steps), [<int>[], <int>[]]);
       expect(steps.offPathIndexes, isEmpty);
     });
 
@@ -81,7 +84,6 @@ void main() {
 
       expect(withAfter.followedIndex(1), 0);
       expect(withAfter.paths, without.paths);
-      expect(withAfter.edges, without.edges);
       expect(withAfter.unresolvedAfterIndexes, isEmpty);
     });
 
@@ -90,7 +92,7 @@ void main() {
       final none = _read(['### 1. A', '### 2. B', 'step: a/b S1', 'after: 7']);
       expect(none.unresolvedAfterIndexes, [1]);
       expect(none.offPathIndexes, [1]);
-      expect(none.paths, [
+      expect(_stepIndexes(none), [
         [0],
       ]);
       expect(none.followedIndex(1), isNull);
@@ -104,7 +106,7 @@ void main() {
       ]);
       expect(below.unresolvedAfterIndexes, [1]);
       expect(below.offPathIndexes, [1, 2]);
-      expect(below.paths, [
+      expect(_stepIndexes(below), [
         [0],
       ]);
     });
@@ -130,18 +132,17 @@ void main() {
       final steps = _read(['### 1. A', 'step: a/b S1', 'after: 1', '### 2. B']);
 
       expect(steps.unresolvedAfterIndexes, [0]);
-      expect(steps.paths, [
+      expect(_stepIndexes(steps), [
         [0, 1],
       ]);
     });
 
     test('one step gives one path and no step gives none', () {
       final one = _read(['### 1. Only']);
-      expect(one.paths, [
+      expect(_stepIndexes(one), [
         [0],
       ]);
       expect(one.followedIndex(0), isNull);
-      expect(one.edges, isEmpty);
 
       final none = _read(['just text', '']);
       expect(none.steps, isEmpty);
@@ -155,6 +156,252 @@ void main() {
       expect(_numbers(steps), ['1']);
       expect(steps.steps.single.stepValue, isNull);
       expect(steps.steps.single.headingIndex, 2);
+    });
+  });
+
+  group('then: edges', () {
+    test('an after: above the step: line names the branch', () {
+      final steps = _read([
+        '### 1. A',
+        '### 2. B',
+        '### 3. C',
+        '### 2x. Branch',
+        'after: 1',
+        'step: a/b S1',
+      ]);
+
+      expect(steps.followedIndex(3), 0);
+      expect(steps.unresolvedAfterIndexes, isEmpty);
+      expect(_stepIndexes(steps), [
+        [0, 1, 2],
+        [0, 3],
+      ]);
+    });
+
+    test('then: 3 on 2x gives the path 5 via 2x', () {
+      final steps = _read([..._main, '### 2x. Branch', 'after: 1', 'then: 3']);
+
+      expect(steps.steps[5].thenValue, '3');
+      expect(steps.steps[5].thenIndex, 7);
+      expect(steps.thenTargetIndex(5), 2);
+      expect(_stepIndexes(steps), [
+        [0, 1, 2, 3, 4],
+        [0, 5, 2, 3, 4],
+      ]);
+      expect(_viaIndexes(steps), [
+        <int>[],
+        [5],
+      ]);
+    });
+
+    test('a then: naming no step is dropped', () {
+      final steps = _read([..._main, '### 2x. Branch', 'after: 1', 'then: 9']);
+
+      expect(steps.unresolvedThenIndexes, [5]);
+      expect(steps.loopThenIndexes, isEmpty);
+      expect(steps.thenTargetIndex(5), isNull);
+      expect(_stepIndexes(steps), [
+        [0, 1, 2, 3, 4],
+        [0, 5],
+      ]);
+    });
+
+    test('a then: naming its own step is dropped', () {
+      final steps = _read(['### 1. A', '### 2x. Branch', 'then: 2x']);
+
+      expect(steps.unresolvedThenIndexes, [1]);
+      expect(steps.loopThenIndexes, isEmpty);
+      expect(steps.thenTargetIndex(1), isNull);
+    });
+
+    test('a then: to an off-path step puts it on a path', () {
+      final steps = _read([
+        '### 1. A',
+        '### 2. B',
+        '### 3. C',
+        '### 4x. Off',
+        'after: 9',
+        '### 2x. Branch',
+        'after: 1',
+        'then: 4x',
+      ]);
+
+      expect(steps.offPathIndexes, isEmpty);
+      expect(_stepIndexes(steps), [
+        [0, 1, 2],
+        [0, 4, 3],
+      ]);
+      expect(_viaIndexes(steps), [
+        <int>[],
+        [4],
+      ]);
+    });
+
+    test('a then: of an off-path step leaves both ends as they are', () {
+      final steps = _read([
+        '### 1. A',
+        '### 2. B',
+        '### 3x. Off',
+        'after: 9',
+        'then: 2',
+      ]);
+
+      expect(steps.offPathIndexes, [2]);
+      expect(_stepIndexes(steps), [
+        [0, 1],
+      ]);
+    });
+
+    test('two then: lines closing a loop are both dropped', () {
+      final steps = _read([
+        '### 1. A',
+        '### 2x. X',
+        'after: 1',
+        'then: 3y',
+        '### 2y. Y',
+        'after: 1',
+        '### 3y. Z',
+        'after: 2y',
+        'then: 2x',
+      ]);
+
+      expect(steps.loopThenIndexes, [1, 3]);
+      expect(steps.unresolvedThenIndexes, isEmpty);
+      expect(steps.thenTargetIndex(1), isNull);
+      expect(steps.thenTargetIndex(3), isNull);
+      expect(_stepIndexes(steps), [
+        [0, 1],
+        [0, 2, 3],
+      ]);
+    });
+
+    test('a then: naming an earlier step is dropped', () {
+      final steps = _read([
+        '### 1. A',
+        '### 2x. Branch',
+        'after: 1',
+        'then: 1',
+      ]);
+
+      expect(steps.loopThenIndexes, [1]);
+      expect(steps.thenTargetIndex(1), isNull);
+      expect(_stepIndexes(steps), [
+        [0, 1],
+      ]);
+    });
+
+    test('paths with longer via lists order by each via step', () {
+      final steps = _read([
+        ..._main,
+        '### 2x. A branch',
+        'after: 1',
+        'then: 3',
+        '### 3x. B branch',
+        'after: 3',
+        'then: 5',
+        '### 3y. C branch',
+        'after: 3',
+        'then: 5',
+      ]);
+
+      expect(_viaIndexes(steps), [
+        <int>[],
+        [5],
+        [5, 6],
+        [5, 7],
+        [6],
+        [7],
+      ]);
+    });
+
+    test('paths ending at one step print bare, then by via', () {
+      final steps = _read([
+        ..._main,
+        '### 4x. Late branch',
+        'after: 2',
+        'then: 5',
+        '### 2x. Early branch',
+        'after: 1',
+        'then: 5',
+      ]);
+
+      expect(_stepIndexes(steps), [
+        [0, 1, 2, 3, 4],
+        [0, 1, 5, 4],
+        [0, 6, 4],
+      ]);
+      expect(_viaIndexes(steps), [
+        <int>[],
+        [5],
+        [6],
+      ]);
+    });
+
+    test('a journey with no then: keeps its paths', () {
+      final steps = _read([..._main, '### 3x. Branch', 'after: 2']);
+
+      expect(_stepIndexes(steps), [
+        [0, 1, 2, 3, 4],
+        [0, 1, 5],
+      ]);
+      expect(_viaIndexes(steps), [<int>[], <int>[]]);
+      expect(steps.unresolvedThenIndexes, isEmpty);
+      expect(steps.loopThenIndexes, isEmpty);
+    });
+
+    test('a then: step another step follows gives both routes', () {
+      final steps = _read([
+        ..._main,
+        '### 2x. Branch',
+        'after: 1',
+        'then: 3',
+        '### 2y. Below',
+      ]);
+
+      expect(_stepIndexes(steps), [
+        [0, 1, 2, 3, 4],
+        [0, 5, 2, 3, 4],
+        [0, 5, 6],
+      ]);
+      expect(_viaIndexes(steps), [
+        <int>[],
+        [5],
+        <int>[],
+      ]);
+    });
+
+    test('a then: naming a repeated number names the first', () {
+      final steps = _read([
+        '### 1. A',
+        '### 3. First',
+        '### 3. Second',
+        '### 2x. Branch',
+        'after: 1',
+        'then: 3',
+      ]);
+
+      expect(steps.thenTargetIndex(3), 1);
+      expect(steps.unresolvedThenIndexes, isEmpty);
+    });
+
+    test('a then: naming the step already below it adds no second route', () {
+      final steps = _read(['### 1. A', '### 2. B', 'then: 3', '### 3. C']);
+
+      expect(_stepIndexes(steps), [
+        [0, 1, 2],
+      ]);
+      expect(_viaIndexes(steps), [<int>[]]);
+    });
+
+    test('a JourneyPath compares by its two lists', () {
+      expect(
+        const JourneyPath(steps: [0, 1], via: [1]),
+        const JourneyPath(steps: [0, 1], via: [1]),
+      );
+      expect(
+        const JourneyPath(steps: [0, 1], via: [1]),
+        isNot(const JourneyPath(steps: [0, 1], via: [])),
+      );
     });
   });
 
@@ -210,7 +457,7 @@ void main() {
       expect(steps.steps[0].stepIndex, 3);
       expect(steps.steps[0].afterIndex, 5);
       expect(steps.steps[1].afterIndex, 8);
-      expect(steps.paths, [
+      expect(_stepIndexes(steps), [
         [0, 1],
       ]);
     });
@@ -222,16 +469,25 @@ void main() {
       expect(step.stepValue, isNull);
       expect(step.stepIndex, isNull);
       expect(step.target, isNull);
-      expect(step.afterValue, isNull);
-      expect(step.anchorIndex, 0);
+      expect(step.afterValue, '1');
+      expect(step.anchorIndex, 1);
     });
 
-    test('anchorIndex is after, then step, then heading', () {
+    test('anchorIndex is the lowest key line, else heading', () {
       final steps = _read(['### 1. A', 'step: a/b S1', 'after: 1']).steps;
       expect(steps.single.anchorIndex, 1 + 1);
 
+      final afterAbove = _read(['### 1. A', 'after: 1', 'step: a/b S1']);
+      expect(afterAbove.steps.single.anchorIndex, 1 + 1);
+
       final stepOnly = _read(['### 1. A', 'step: a/b S1']).steps.single;
       expect(stepOnly.anchorIndex, 1);
+
+      final thenLast = _read(['### 1. A', 'step: a/b S1', 'then: 2']);
+      expect(thenLast.steps.single.anchorIndex, 1 + 1);
+
+      final bare = _read(['### 1. A']).steps.single;
+      expect(bare.anchorIndex, 0);
     });
 
     test('two spaces before S1 do not read, a trailing space '
@@ -245,12 +501,24 @@ void main() {
       expect(trailing.target!.label, 'a/b#S1');
     });
 
-    test('the after: below the step: line is the branch', () {
+    test('a step: link names the scenario its text names', () {
+      final step = _read([
+        '### 1. A',
+        'step: [a/b S2](../other/c.md#scenario-9)',
+      ]).steps.single;
+
+      expect(step.stepWritten, '[a/b S2](../other/c.md#scenario-9)');
+      expect(step.stepValue, 'a/b S2');
+      expect(step.stepDestination, '../other/c.md#scenario-9');
+      expect(step.target!.label, 'a/b#S2');
+    });
+
+    test('the first after: line counts in any order', () {
       final steps = _read(['### 1. A', 'after: 9', 'step: a/b S1', 'after: 1'])
           .steps;
 
-      expect(steps.single.afterIndex, 3);
-      expect(steps.single.afterValue, '1');
+      expect(steps.single.afterIndex, 1);
+      expect(steps.single.afterValue, '9');
     });
   });
 

@@ -258,6 +258,10 @@ void main() {
     final restored = text
         .replaceFirst('draft: true\n', '')
         .replaceFirst('confirmed:\n${_entry(1)}${_entry(2)}', '')
+        .replaceAllMapped(
+          RegExp(r'^step: \[([^\]]*)\]\([^)]*\)$', multiLine: true),
+          (link) => 'step: ${link[1]}',
+        )
         .replaceAll(
           RegExp(
             '${RegExp.escape('<!-- specstone:generated ')}[a-z_]+'

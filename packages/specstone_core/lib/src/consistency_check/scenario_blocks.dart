@@ -134,6 +134,24 @@ Map<String, String> scenarioBlocksOfContent(
   );
 }
 
+/// Returns the file line of the heading of each block
+/// [scenarioBlocksOfContent] gives, by the same key.
+Map<String, int> scenarioHeadingLinesOfContent(
+  DocContent content,
+  MergedDocType? type,
+) {
+  final section = heldSectionIndex(content, type, acceptanceSectionId);
+  if (section == null) return const {};
+  final headings = <String, int>{};
+  for (final HeadingBlock(:key, :lines) in headingBlocksOf(
+    sectionBodyLines(content.sections, content.lineFacts, section),
+    _scenarioKeyOf,
+  )) {
+    headings.putIfAbsent(key, () => lines.first.line);
+  }
+  return headings;
+}
+
 String? _scenarioKeyOf(String heading) =>
     switch (readScenarioHeading(heading)) {
       ItemId(:final number) => 'S$number',

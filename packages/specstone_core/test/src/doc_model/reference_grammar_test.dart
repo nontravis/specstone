@@ -480,6 +480,39 @@ void main() {
     });
   });
 
+  group('readStepLine', () {
+    test('a step: link reads its text as the value', () {
+      final line = readStepLine(
+        '[login/reset_password S3](../login/reset_password.md#scenario-3)',
+      );
+      expect(line.value, 'login/reset_password S3');
+      expect(line.destination, '../login/reset_password.md#scenario-3');
+    });
+
+    test('a step: link with a title or an angle destination reads its '
+        'text as the value', () {
+      final titled = readStepLine('[a/b S1](x.md "t (1)")');
+      expect(titled.value, 'a/b S1');
+      expect(titled.destination, 'x.md');
+
+      final angled = readStepLine('[a/b S1](<x (1).md>)');
+      expect(angled.value, 'a/b S1');
+      expect(angled.destination, 'x%20(1).md');
+    });
+
+    test('plain text reads as itself', () {
+      for (final text in [
+        'login/reset_password S3',
+        '[login/reset_password S3] (a.md)',
+        '[a S1](a.md) and [b S2](b.md)',
+      ]) {
+        final line = readStepLine(text);
+        expect(line.value, text);
+        expect(line.destination, isNull);
+      }
+    });
+  });
+
   group('readLeadingLinkTarget', () {
     test('reads the target of a link that opens the text', () {
       expect(

@@ -4,8 +4,9 @@ import 'package:specstone_core/src/index_query/indexed_doc.dart';
 import 'package:specstone_core/src/journeys/journey_steps.dart';
 import 'package:specstone_core/src/journeys/step_scenarios.dart';
 
-/// Returns the `journey_step_unresolved`, `journey_after_unresolved`, and
-/// `journey_step_duplicate` findings of [doc].
+/// Returns the `journey_step_unresolved`, `journey_after_unresolved`,
+/// `journey_step_duplicate`, `journey_then_unresolved`, and
+/// `journey_then_loop` findings of [doc].
 ///
 /// Yields nothing unless [doc] is a journey whose type holds the `steps`
 /// section. Each finding sits on the line of the key it reports, else
@@ -26,14 +27,14 @@ Iterable<Finding> checkJourneySteps(
   final steps = stepsOfIndexed(context.index, doc);
   for (final step in steps.steps) {
     if (_resolves(context, step)) continue;
-    final value = step.stepValue;
+    final value = step.stepWritten;
     yield context.finding(
       doc,
       FindingKind.journeyStepUnresolved,
       line: lineOf(step.stepIndex ?? step.headingIndex),
       message: value == null
           ? 'the step has no step: line'
-          : 'step: $value names no scenario a story holds',
+          : 'step: ${shownKeyValue(value)} names no scenario a story holds',
       keys: {'step': value ?? ''},
     );
   }
@@ -43,7 +44,9 @@ Iterable<Finding> checkJourneySteps(
       doc,
       FindingKind.journeyAfterUnresolved,
       line: lineOf(step.afterIndex!),
-      message: 'after: ${step.afterValue} names no step written above it',
+      message:
+          'after: ${shownKeyValue(step.afterValue!)} names no step written '
+          'above it',
       keys: {'after': step.afterValue!},
     );
   }
@@ -55,6 +58,30 @@ Iterable<Finding> checkJourneySteps(
       line: lineOf(step.headingIndex),
       message: 'step number ${step.number} is carried by a step above',
       keys: {'number': step.number},
+    );
+  }
+  for (final i in steps.unresolvedThenIndexes) {
+    final step = steps.steps[i];
+    yield context.finding(
+      doc,
+      FindingKind.journeyThenUnresolved,
+      line: lineOf(step.thenIndex!),
+      message:
+          'step ${step.number} goes on to no step '
+          '${shownKeyValue(step.thenValue!)}',
+      keys: {'then': step.thenValue!},
+    );
+  }
+  for (final i in steps.loopThenIndexes) {
+    final step = steps.steps[i];
+    yield context.finding(
+      doc,
+      FindingKind.journeyThenLoop,
+      line: lineOf(step.thenIndex!),
+      message:
+          'step ${step.number} goes on to step ${step.thenValue}, '
+          'which closes a loop',
+      keys: {'then': step.thenValue!},
     );
   }
 }

@@ -125,6 +125,100 @@ void main() {
     expect(await _unresolvedSteps(root), 1);
   });
 
+  test('rename of a story rewrites its step link text', () async {
+    final root = await writeCheckProject(
+      extra: {
+        'docs/$_journeyPath': _journey().replaceFirst(
+          'step: login/email_login S1\n$_copy',
+          'step: [login/email_login S1](../../features/f01_login/us01_email_login/USER_STORY.md#scenario-1--happy-sign-in)\n$_copy',
+        ),
+      },
+    );
+    _rename(root, 'user_story:login/email_login', 'password_login');
+    final text = readDoc(root, _journeyPath);
+    expect(
+      text,
+      contains(
+        'step: [login/password_login S1](../../features/f01_login/us01_password_login/USER_STORY.md#scenario-1--happy-sign-in)\n',
+      ),
+    );
+  });
+
+  group('a step link keeps every byte outside its identity', () {
+    const story = '../../features/f01_login/us01_email_login/USER_STORY.md';
+    const renamed =
+        '../../features/f01_login/us01_password_login/USER_STORY.md';
+    const anchor = '#scenario-1--happy-sign-in';
+    for (final (name, written, expected) in [
+      (
+        'a title',
+        '[login/email_login S1]($story$anchor "why")',
+        '[login/password_login S1]($renamed$anchor "why")',
+      ),
+      (
+        'an angle destination with a space',
+        '[login/email_login S1](<../x y/USER_STORY.md#a>)',
+        '[login/password_login S1](<../x y/USER_STORY.md#a>)',
+      ),
+      (
+        'a code span in the text',
+        '[`login/email_login` S1]($story$anchor)',
+        '[`login/password_login` S1]($renamed$anchor)',
+      ),
+    ]) {
+      test('rename keeps $name as written', () async {
+        final root = await writeCheckProject(
+          extra: {
+            'docs/$_journeyPath': _journey().replaceFirst(
+              'step: login/email_login S1\n$_copy',
+              'step: $written\n$_copy',
+            ),
+          },
+        );
+        _rename(root, 'user_story:login/email_login', 'password_login');
+        expect(readDoc(root, _journeyPath), contains('step: $expected\n'));
+      });
+    }
+  });
+
+  for (final (name, open, close) in [
+    ('a step link text', '', ''),
+    ('a step link text that is a code span', '`', '`'),
+  ]) {
+    test('a scenario relabel rewrites $name and keeps its destination', () async {
+      const path =
+          '../../features/f01_login/us01_email_login/USER_STORY.md#scenario-2--error-wrong-password';
+      final written = '[${open}login/email_login S2$close]($path)';
+      final root = await writeCheckProject(
+        extra: {
+          'docs/$_journeyPath': _journey().replaceFirst(
+            'step: other/story S2\n',
+            'step: $written\n',
+          ),
+        },
+      );
+      final text = writeIn(
+        root,
+        (s) => rewriteScenarioSteps(
+          readDoc(root, _journeyPath),
+          docType: s.docTypeAt(_journeyPath)!,
+          relabels: [
+            ScenarioRelabel(
+              fromNumber: 2,
+              targetStory: 'login/email_login',
+              toNumber: 1,
+              isSourceStory: (name) => name == 'login/email_login',
+            ),
+          ],
+        ),
+      );
+      expect(
+        text,
+        contains('step: [${open}login/email_login S1$close]($path)\n'),
+      );
+    });
+  }
+
   test('rename of shop/set_up_cart rewrites its step and its confirmed entry, and the check reports no suspect, unconfirmed, or stale finding', () async {
     String shop(String text) => text
         .replaceAll('email_login', 'set_up_cart')

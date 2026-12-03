@@ -97,6 +97,8 @@ void main() {
       'journey_step_unresolved',
       'journey_after_unresolved',
       'journey_step_duplicate',
+      'journey_then_unresolved',
+      'journey_then_loop',
       'scenario_trace_unresolved',
       'override_kind_mismatch',
       'override_unresolved',

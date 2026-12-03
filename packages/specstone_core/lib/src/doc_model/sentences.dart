@@ -15,6 +15,8 @@ const spacedTerminators = {0x2E, 0x3F, 0x21};
 /// and the section headers.
 const _firstTextHeadingLevel = 3;
 
+const _sectionHeadingLevel = 2;
+
 final _quotePrefix = RegExp(r'^[ \t]*>[ \t]?');
 final _listMarker = RegExp(r'^[ \t]*(?:[-+*]|\d{1,9}[.)])(?:[ \t]+|$)');
 
@@ -64,23 +66,67 @@ String collapseWhitespace(String text) {
   return (out..write(text.substring(copied))).toString();
 }
 
+/// Reads that [textBlocksOf] and [sentencesOf] make beyond the shared cut.
+final class ExtraReading {
+  const new({required this.htmlBlockEndAt, this.isOwnSentenceLine});
+
+  /// Returns the line after the HTML block that starts at a line of the
+  /// lines it is given, or that line itself when none starts there.
+  ///
+  /// An HTML block holds no text, so it gives no block and ends the open one.
+  final int Function(List<String> lines, int i) htmlBlockEndAt;
+
+  /// Whether a line of the section whose `##` header text is the first
+  /// argument is one sentence of its own, cut no further.
+  final bool Function(String sectionHeader, String line)? isOwnSentenceLine;
+}
+
 /// Returns the sentences of [lfText], a doc's LF text, whitespace collapsed.
 ///
 /// They come from paragraphs, list items, table cells, and `###` or deeper
 /// headings, outside the frontmatter, the title, the `##` headers, and fenced
 /// code. Inline markup stays in each sentence.
-List<String> sentencesOf(String lfText) => [
-  for (final block in textBlocksOf(lfText)) ..._cut(block.text),
+///
+/// With [extra], a heading that opens with a step number such as `1.` or `3x.`
+/// is not cut at that number's `.`, and [extra] decides the HTML blocks and the
+/// lines of their own.
+List<String> sentencesOf(String lfText, {ExtraReading? extra}) => [
+  for (final block in textBlocksOf(lfText, extra: extra))
+    ..._cutBlock(block, hasExtra: extra != null),
 ];
+
+List<String> _cutBlock(TextBlock block, {required bool hasExtra}) {
+  if (!hasExtra) return _cut(block.text);
+  if (block.isOwnSentence) {
+    final text = collapseWhitespace(block.text).trim();
+    return [if (text.isNotEmpty) text];
+  }
+  return _cut(
+    block.text,
+    skipAt: block.isHeading ? _stepDotAt(block.text) : -1,
+  );
+}
+
+final _stepNumber = RegExp(r'^[0-9]+[a-z]*\.');
+
+/// Returns the index of the `.` that ends the step number [text] opens with,
+/// or -1.
+int _stepDotAt(String text) {
+  final match = _stepNumber.firstMatch(text);
+  return match == null ? -1 : match.end - 1;
+}
 
 /// Returns the text blocks of [lfText], a doc's LF text, in doc order: its
 /// paragraphs, list items, table cells, and `###` or deeper headings, read past
 /// block quote and list markers, outside the frontmatter, the title, the `##`
 /// headers, and fenced code.
-List<TextBlock> textBlocksOf(String lfText) {
+///
+/// With [extra], an HTML block gives no block, and a line [extra] calls its own
+/// is one block.
+List<TextBlock> textBlocksOf(String lfText, {ExtraReading? extra}) {
   final lines = _linesOf(Doc.parse(lfText).afterFrontmatter);
   final scan = blockScan(lines);
-  final reader = _BlockReader();
+  final reader = _BlockReader(extra?.isOwnSentenceLine);
   _Stripped? textAt(int i) => i < lines.length && !scan.fenced[i]
       ? _withoutContainers(lines[i], scan.continuesParagraph[i])
       : null;
@@ -89,16 +135,29 @@ List<TextBlock> textBlocksOf(String lfText) {
   _Stripped? delimiterAt(int i) => i < lines.length && !scan.fenced[i]
       ? _withoutContainers(lines[i], true)
       : null;
-  for (var i = 0; i < lines.length; i++) {
+  final htmlBlockEndAt = extra?.htmlBlockEndAt;
+  var i = 0;
+  while (i < lines.length) {
     if (scan.fenced[i]) {
       reader.close();
-    } else {
-      reader.read(
-        textAt(i),
-        below: delimiterAt(i + 1),
-        continuesParagraph: scan.continuesParagraph[i],
-      );
+      i++;
+      continue;
     }
+    // A line that continues a paragraph starts no HTML block.
+    final htmlEnd = htmlBlockEndAt == null || scan.continuesParagraph[i]
+        ? i
+        : htmlBlockEndAt(lines, i);
+    if (htmlEnd > i) {
+      reader.close();
+      i = htmlEnd;
+      continue;
+    }
+    reader.read(
+      textAt(i),
+      below: delimiterAt(i + 1),
+      continuesParagraph: scan.continuesParagraph[i],
+    );
+    i++;
   }
   reader.close();
   return reader.blocks;
@@ -112,8 +171,15 @@ List<String> _linesOf(String lfText) {
 
 /// Collects the text blocks of a doc, line by line.
 final class _BlockReader {
+  new(this._isOwnSentenceLine);
+
   /// The blocks closed so far, in doc order.
   final blocks = <TextBlock>[];
+
+  final bool Function(String sectionHeader, String line)? _isOwnSentenceLine;
+
+  /// The text of the last `##` header read.
+  var _section = '';
 
   final _open = <String>[];
 
@@ -155,6 +221,7 @@ final class _BlockReader {
     final heading = atxHeadingOf(text);
     if (heading != null) {
       close();
+      if (heading.level == _sectionHeadingLevel) _section = heading.text;
       if (heading.level >= _firstTextHeadingLevel) {
         _add(heading.text, isHeading: true);
       }
@@ -177,6 +244,13 @@ final class _BlockReader {
       _delimiterNext = true;
       _tableQuotes = line.quotes;
       return _readTableRow(line.written);
+    }
+    if (_isOwnSentenceLine?.call(_section, text.trim()) ?? false) {
+      close();
+      blocks.add(
+        TextBlock(text: text.trim(), isHeading: false, isOwnSentence: true),
+      );
+      return;
     }
     if (!continuesParagraph) close();
     _open.add(text.trim());
@@ -256,14 +330,17 @@ _Stripped? _withoutContainers(String line, bool continuesParagraph) {
 /// the end of the block follows and no code span holds.
 ///
 /// The marks of a code span are blanked before the cut, so a sentence never
-/// ends inside one; the span's own text stays in each sentence as written.
-List<String> _cut(String block) {
+/// ends inside one; the span's own text stays in each sentence as written. The
+/// mark at index [skipAt] of [block] cuts nothing.
+List<String> _cut(String block, {int skipAt = -1}) {
   final text = collapseWhitespace(block).trim();
   final cuttable = _outsideCodeSpans(text);
   final sentences = <String>[];
   var start = 0;
   for (var i = 0; i < cuttable.length; i++) {
-    if (!spacedTerminators.contains(cuttable.codeUnitAt(i))) continue;
+    if (i == skipAt || !spacedTerminators.contains(cuttable.codeUnitAt(i))) {
+      continue;
+    }
     final end = i + 1;
     if (end < cuttable.length && cuttable.codeUnitAt(end) != _space) continue;
     sentences.add(text.substring(start, end).trim());

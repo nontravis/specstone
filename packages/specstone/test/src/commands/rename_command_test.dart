@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import '../../../../specstone_core/test/helpers/check_fixture.dart'
+    show fingerprintFor, loginScenario1, writeCheckProject;
 import '../../../../specstone_core/test/helpers/grouped_fixture.dart';
 import '../../../../specstone_core/test/helpers/nested_fixture.dart'
     show cartRecord;
@@ -34,6 +36,43 @@ void main() {
         'moved prds/features/f01_login/us03_reset_password/ to prds/features/f01_login/us03_recover_account/\n',
       ),
     );
+  });
+
+  test('rename keeps a step link opening its scenario', () async {
+    const journey = 'prds/journeys/sign_in/JOURNEY.md';
+    const anchor = '#scenario-1--happy-sign-in';
+    const target = '../../features/f01_login/us01_email_login/USER_STORY.md';
+    const renamedTarget =
+        '../../features/f01_login/us01_password_login/USER_STORY.md';
+    final fingerprint = fingerprintFor(loginScenario1);
+    final root = await writeCheckProject(
+      extra: {
+        'docs/$journey':
+            '---\nconfirmed:\n  - login/email_login#S1 $fingerprint\n---\n\n'
+            '# Sign in\n\n## Goal\nGet in.\n\n## Flow\n\n## Steps\n\n'
+            '### 1. Sign in\n\n'
+            'step: [login/email_login S1]($target$anchor)\n',
+      },
+    );
+    final (:runner, :out, :err) = writeRunner(root);
+    expect(
+      await runner.run([
+        'rename',
+        'user_story:login/email_login',
+        '--to',
+        'password_login',
+      ]),
+      0,
+    );
+    final text = File('${root.path}/docs/$journey').readAsStringSync();
+    expect(
+      text,
+      contains('step: [login/password_login S1]($renamedTarget$anchor)\n'),
+    );
+    expect(text, contains('  - login/password_login#S1 $fingerprint\n'));
+    final check = writeRunner(root);
+    await check.runner.run(['check']);
+    expect(check.out.toString(), isNot(contains('$journey:')));
   });
 
   test('rename takes no --base', () async {

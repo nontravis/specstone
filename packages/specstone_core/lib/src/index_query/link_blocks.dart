@@ -205,6 +205,38 @@ bool _isBlankLine(String line) {
   return true;
 }
 
+/// Returns the line after the HTML block that starts at line [i] of [lines],
+/// which takes in each HTML block that starts on the line right after it
+/// (`HtmlBlockSyntax.parseChildLines`), or [i] when no HTML block starts there.
+int htmlBlockEndAt(List<String> lines, int i) {
+  if (!_htmlStart.hasMatch(lines[i])) return i;
+  var next = _htmlBlockEnd(lines, i);
+  while (next < lines.length && _htmlStart.hasMatch(lines[next])) {
+    next = _htmlBlockEnd(lines, next);
+  }
+  return next;
+}
+
+int _htmlBlockEnd(List<String> lines, int i) {
+  final match = _htmlStart.firstMatch(lines[i])!;
+  var condition = 0;
+  while (match.namedGroup('condition_${condition + 1}') == null) {
+    condition++;
+  }
+  final end = _htmlEndConditions[condition];
+  if (end == null) {
+    var j = i + 1;
+    while (j < lines.length && !_isBlankLine(lines[j])) {
+      j++;
+    }
+    return j;
+  }
+  for (var j = i; j < lines.length; j++) {
+    if (end.hasMatch(lines[j])) return j + 1;
+  }
+  return lines.length;
+}
+
 /// Returns [text] as a definition label, as `markdown`'s `normalizeLinkLabel`
 /// makes it: trimmed, each run of blanks one space, and each UTF-16 unit
 /// folded by [markdownCaseFolding].
@@ -762,36 +794,7 @@ final class _BlockPass {
     return _lines.length;
   }
 
-  /// Returns the line after the HTML block that starts at line [i], which
-  /// takes in each HTML block that starts on the line right after it
-  /// (`HtmlBlockSyntax.parseChildLines`).
-  int _skipHtml(int i) {
-    var next = _skipHtmlBlock(i);
-    while (next < _lines.length && _htmlStart.hasMatch(_lines[next])) {
-      next = _skipHtmlBlock(next);
-    }
-    return next;
-  }
-
-  int _skipHtmlBlock(int i) {
-    final match = _htmlStart.firstMatch(_lines[i])!;
-    var condition = 0;
-    while (match.namedGroup('condition_${condition + 1}') == null) {
-      condition++;
-    }
-    final end = _htmlEndConditions[condition];
-    if (end == null) {
-      var j = i + 1;
-      while (j < _lines.length && !_isBlankLine(_lines[j])) {
-        j++;
-      }
-      return j;
-    }
-    for (var j = i; j < _lines.length; j++) {
-      if (end.hasMatch(_lines[j])) return j + 1;
-    }
-    return _lines.length;
-  }
+  int _skipHtml(int i) => htmlBlockEndAt(_lines, i);
 
   /// Returns the line after the indented code that starts at line [i]
   /// (`CodeBlockSyntax.parseChildLines`): blank lines belong to it only when

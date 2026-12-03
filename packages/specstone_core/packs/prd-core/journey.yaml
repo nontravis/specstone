@@ -42,7 +42,11 @@ sections:
     required: true
     description: |-
       One `### <number>. <heading>` line per step, then `step: <story identity> S<N>` naming one scenario.
-      A branch step adds `after: <number>`, the step it follows; without it a step follows the one above.
+      A branch step adds `after: <number>`, the step it follows, which for an alternate of step N is step N-1.
+      Without it a step follows the one above.
+      For example, `### 3x`, an alternate of step 3, takes `after: 2`.
+      `then: <number>` names the step a branch goes on to, such as `then: 4`.
+      A step's `step:`, `after:`, and `then:` lines may come in any order.
       Write the main line first and its branch steps after it; a number is digits, then letters, such as `3x`.
       The system pastes each step's scenario text under it; never edit that block by hand.
     template: |-

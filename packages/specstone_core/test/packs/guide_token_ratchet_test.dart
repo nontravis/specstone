@@ -36,7 +36,7 @@ const _guideTokenRows = <String, int>{
   'prd-core/gnfr': 2666,
   'prd-core/goal': 644,
   'prd-core/group_features': 275,
-  'prd-core/journey': 593,
+  'prd-core/journey': 656,
   'prd-core/measurement': 668,
   'prd-core/nf': 1061,
   'prd-core/persona': 1400,
@@ -78,7 +78,7 @@ const _guideTokenRows = <String, int>{
 ///
 /// Recorded by hand with the rows; a guide line added pays for itself by a
 /// cut (D5).
-const _guideTokenSum = 38607;
+const _guideTokenSum = 38670;
 
 const _yamlExtension = '.yaml';
 

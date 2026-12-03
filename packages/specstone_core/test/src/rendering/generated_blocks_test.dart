@@ -111,6 +111,50 @@ void main() {
       expect(_write(once, type, blocks), once);
     });
 
+    test('a BelowBodyLine block with a span keeps one pair of its kind in '
+        'the span, under its line', () async {
+      final type = await _noteType();
+      final pair = '$_toc\nold\n$_end';
+      // The span is the body lines between `### S` and `### Next`.
+      final cases = {
+        'above': '## Steps\n### S\n$pair\nanchor\n### Next\n',
+        'below prose': '## Steps\n### S\nanchor\nnote\n$pair\n### Next\n',
+        'twice': '## Steps\n### S\n$pair\nanchor\n$pair\n### Next\n',
+        'between blanks': '## Steps\n### S\n\n$pair\n\nanchor\n### Next\n',
+      };
+      // A generator reads its places from the text it is given.
+      List<GeneratedBlock> blocksOf(String text) {
+        final lines = text.split('\n');
+        return [
+          _block(
+            'A',
+            sectionId: 'steps',
+            place: BelowBodyLine(
+              lines.indexOf('anchor') - 1,
+              span: BodySpan(1, lines.indexOf('### Next') - 1),
+            ),
+          ),
+        ];
+      }
+
+      for (final MapEntry(key: name, value: disk) in cases.entries) {
+        final once = _write(disk, type, blocksOf(disk));
+
+        expect(once.split(_toc), hasLength(2), reason: name);
+        expect(once, contains('anchor\n$_toc\nA\n$_end\n'), reason: name);
+        expect(once, isNot(contains('\n\n\n')), reason: name);
+        expect(_write(once, type, blocksOf(once)), once, reason: name);
+        final stale = staleBlockOf(
+          Doc.parse(disk),
+          type,
+          _given(blocksOf(disk)),
+          0,
+          docPath: 'notes/a.md',
+        );
+        expect(stale?.line, isNotNull, reason: name);
+      }
+    });
+
     test('a pair of a kind the doc type does not list '
         'stays as text', () async {
       final type = await _noteType();

@@ -109,17 +109,25 @@ _JourneyPart _pathsOf(
   ];
   final lines = <String>[];
   final pathsJson = <Object>[];
-  for (final path in steps.paths) {
-    final id = resolved[path.last].step.number;
-    final cite = 'journey:${journey.name} path $id';
+  final paths = steps.paths;
+  for (final path in paths) {
+    final id = resolved[path.steps.last].step.number;
+    final endsShared =
+        paths.where((p) => p.steps.last == path.steps.last).length > 1;
+    final viaNumbers = [for (final i in path.via) steps.steps[i].number];
+    final via = endsShared && viaNumbers.isNotEmpty
+        ? ' via ${viaNumbers.join(',')}'
+        : '';
+    final cite = 'journey:${journey.name} path $id$via';
     lines.add(cite);
-    for (final i in path) {
+    for (final i in path.steps) {
       lines.addAll(resolved[i].scenarioLines);
     }
     pathsJson.add({
       'id': id,
       'cite': cite,
-      'steps': [for (final i in path) resolved[i].pathJson],
+      'via': viaNumbers,
+      'steps': [for (final i in path.steps) resolved[i].pathJson],
     });
   }
   if (steps.offPathIndexes.isNotEmpty) {
@@ -137,6 +145,10 @@ _JourneyPart _pathsOf(
       if (step.scenario == null)
         '${journey.name}: step ${step.step.number} names no scenario',
     for (final i in steps.offPathIndexes) _offPathWarning(journey, steps, i),
+    for (final i in steps.unresolvedThenIndexes)
+      _thenWarning(journey, steps, i, closesLoop: false),
+    for (final i in steps.loopThenIndexes)
+      _thenWarning(journey, steps, i, closesLoop: true),
     for (final number in duplicates)
       '${journey.name}: step number $number is written twice',
   ];
@@ -145,6 +157,19 @@ _JourneyPart _pathsOf(
     json: {'paths': pathsJson},
     warnings: warnings,
   );
+}
+
+String _thenWarning(
+  IndexedDoc journey,
+  JourneySteps steps,
+  int i, {
+  required bool closesLoop,
+}) {
+  final step = steps.steps[i];
+  final head = '${journey.name}: step ${step.number} goes on to';
+  return closesLoop
+      ? '$head step ${step.thenValue}, which closes a loop'
+      : '$head no step ${shownKeyValue(step.thenValue!)}';
 }
 
 String _offPathWarning(IndexedDoc journey, JourneySteps steps, int i) {

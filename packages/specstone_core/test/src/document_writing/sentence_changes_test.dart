@@ -1,5 +1,9 @@
+import 'package:specstone_core/src/doc_model/sentences.dart';
 import 'package:specstone_core/src/document_writing/sentence_changes.dart';
+import 'package:specstone_core/src/rendering/generated_blocks.dart';
 import 'package:test/test.dart';
+
+import '../../helpers/prd_core.dart';
 
 String _doc(String body) => '---\nverify_method: test\n---\n\n# T\n\n$body';
 
@@ -311,6 +315,62 @@ void main() {
         tree: ['## Notes\n### Moved here.\n'],
       );
       expect(changes.dropped, isEmpty);
+    });
+  });
+  group('the shared cut', () {
+    test('keeps an HTML marker line and cuts a step-number heading', () {
+      final text = _doc(
+        '## Steps\n\n${generatedOpenMarker('scenario_copy')}\n\n'
+        '### 1. Log in\n',
+      );
+
+      expect(sentencesOf(text), [
+        generatedOpenMarker('scenario_copy'),
+        '1.',
+        'Log in',
+      ]);
+    });
+  });
+
+  group('the approval cut', () {
+    final open = generatedOpenMarker('scenario_copy');
+
+    test('an HTML block line gives no sentence', () {
+      final text = _doc(
+        '## Steps\n\nstep: a S1\n$open\n- **Given** one. Two.\n'
+        '$generatedEndMarker\n\n'
+        '<details>\nHidden text here.\nMore hidden.\n</details>\n\nAfter.\n',
+      );
+
+      final sentences = approvalSentencesOf(text);
+
+      expect(sentences, ['step: a S1', '**Given** one.', 'Two.', 'After.']);
+    });
+
+    test('a step-number heading is one sentence', () {
+      final sentences = approvalSentencesOf(
+        _doc('## Steps\n\n### 1. Log in\n\n### 3x. Fails\n'),
+      );
+
+      expect(sentences, ['1. Log in', '3x. Fails']);
+    });
+
+    test('each journey key line is its own sentence', () async {
+      final journey = prdCoreDocType(await resolvePrdCore(), 'journey');
+      final text = _doc(
+        '## Steps\n\n### 1. Log in\n\nstep: a/b/c S1\nafter: 1\nthen: 2\n',
+      );
+
+      expect(approvalSentencesOf(text, docType: journey), [
+        '1. Log in',
+        'step: a/b/c S1',
+        'after: 1',
+        'then: 2',
+      ]);
+      expect(approvalSentencesOf(text), [
+        '1. Log in',
+        'step: a/b/c S1 after: 1 then: 2',
+      ]);
     });
   });
 }

@@ -29,9 +29,10 @@ String _storyText() {
   return '$base\n${[for (var n = 3; n <= 5; n++) _scenario(n)].join('\n\n')}\n';
 }
 
-String _step(String number, int scenario, {String? after}) =>
+String _step(String number, int scenario, {String? after, String? then}) =>
     '### $number. Heading $number\nstep: $_story S$scenario\n'
-    '${after == null ? '' : 'after: $after\n'}';
+    '${after == null ? '' : 'after: $after\n'}'
+    '${then == null ? '' : 'then: $then\n'}';
 
 String _journey(List<String> steps, {String front = ''}) =>
     '$front# First project to html\n\n## Goal\nReach html.\n\n## Flow\n\n'
@@ -74,6 +75,15 @@ Future<ReadAnswer> _paths(
   front: front,
   extra: extra,
 );
+
+List<Map<String, Object?>> _pathsJson(ReadAnswer answer) {
+  final journeys = answer.json['journeys']! as List<Object?>;
+  final journey = journeys.single! as Map<String, Object?>;
+  return [
+    for (final path in journey['paths']! as List<Object?>)
+      path! as Map<String, Object?>,
+  ];
+}
 
 Future<ReadAnswer> _code(
   List<String> steps, {
@@ -315,6 +325,7 @@ void main() {
               {
                 'id': '2',
                 'cite': 'journey:$_slug path 2',
+                'via': <String>[],
                 'steps': [
                   {
                     'number': '1',
@@ -335,6 +346,105 @@ void main() {
         ],
       });
       expect(answer.warnings, ['$_slug: step 2 names no scenario']);
+    });
+
+    test('--paths prints a step link as its value', () async {
+      final answer = await _paths([
+        '### 1. Heading 1\nstep: [$_story S1](../../../docs/specs/other.md#scenario-2)\n',
+      ]);
+
+      expect(answer.text, contains('${_stepLine('1', 1)}\n${_lines(1)}\n'));
+      expect(answer.text, isNot(contains('](')));
+      final steps = _pathsJson(answer).single['steps']! as List<Object?>;
+      expect((steps.single! as Map<String, Object?>)['step'], '$_story S1');
+      expect(answer.warnings, isEmpty);
+    });
+
+    List<String> viaBranch() => [
+      for (var n = 1; n <= 5; n++) _step('$n', n),
+      _step('2x', 2, after: '1', then: '3'),
+    ];
+
+    test('a then: path prints as path 5 via 2x', () async {
+      final answer = await _paths(viaBranch());
+
+      expect(answer.text, contains('journey:$_slug path 5 via 2x\n'));
+      final paths = _pathsJson(answer);
+      expect(paths[1]['cite'], 'journey:$_slug path 5 via 2x');
+    });
+
+    test('paths ending at one step print bare first', () async {
+      final answer = await _paths(viaBranch());
+
+      final bare = answer.text.indexOf('journey:$_slug path 5\n');
+      final via = answer.text.indexOf('journey:$_slug path 5 via 2x\n');
+      expect(bare, isNonNegative);
+      expect(via, greaterThan(bare));
+      expect(_pathsJson(answer).map((p) => p['cite']), [
+        'journey:$_slug path 5',
+        'journey:$_slug path 5 via 2x',
+      ]);
+    });
+
+    test('a dropped then: warns, in --json too', () async {
+      final answer = await _paths([
+        _step('1', 1),
+        _step('2x', 2, after: '1', then: '3y'),
+        _step('2y', 3, after: '1'),
+        _step('3y', 4, after: '2y', then: '2x'),
+        _step('4z', 5, after: '3y', then: '9'),
+      ]);
+
+      const unresolved = '$_slug: step 4z goes on to no step 9';
+      final loops = [
+        '$_slug: step 2x goes on to step 3y, which closes a loop',
+        '$_slug: step 3y goes on to step 2x, which closes a loop',
+      ];
+      expect(answer.warnings, unorderedEquals([unresolved, ...loops]));
+    });
+
+    test('an empty then: warns with (empty) for its number', () async {
+      final answer = await _paths([_step('1', 1), _step('2', 2, then: '')]);
+
+      expect(answer.warnings, ['$_slug: step 2 goes on to no step (empty)']);
+    });
+
+    test('--json gives each path its via list', () async {
+      final answer = await _paths(viaBranch());
+
+      final paths = _pathsJson(answer);
+      expect(paths.map((p) => p['id']), ['5', '5']);
+      expect(paths[0]['via'], <String>[]);
+      expect(paths[1]['via'], ['2x']);
+    });
+
+    test('a path through two then: lines prints both via steps', () async {
+      final answer = await _paths([
+        for (var n = 1; n <= 4; n++) _step('$n', n),
+        _step('2x', 2, after: '1', then: '3x'),
+        _step('3x', 3, after: '9', then: '4'),
+      ]);
+
+      expect(answer.text, contains('journey:$_slug path 4 via 2x,3x\n'));
+      final paths = _pathsJson(answer);
+      expect(paths.last['cite'], 'journey:$_slug path 4 via 2x,3x');
+      expect(paths.last['via'], ['2x', '3x']);
+    });
+
+    test('a lone then: path keeps its bare name', () async {
+      final answer = await _paths([
+        _step('1', 1),
+        _step('2', 2),
+        _step('3', 3),
+        _step('4x', 4, after: '9'),
+        _step('2x', 5, after: '1', then: '4x'),
+      ]);
+
+      expect(answer.text, contains('journey:$_slug path 4x\n'));
+      expect(answer.text, isNot(contains('path 4x via')));
+      final paths = _pathsJson(answer);
+      expect(paths.last['cite'], 'journey:$_slug path 4x');
+      expect(paths.last['via'], ['2x']);
     });
 
     test(

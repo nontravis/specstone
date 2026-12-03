@@ -170,6 +170,89 @@ void main() {
     expect(found.map((f) => f.kind), [FindingKind.journeyStepDuplicate]);
   });
 
+  test('a then: naming no step is journey_then_unresolved', () async {
+    final found = await _check([
+      '### 1. One',
+      'step: $_story S1',
+      'then: 9',
+      '### 2. Two',
+      'step: $_story S1',
+    ]);
+    expect(found, hasLength(1));
+    final finding = found.single;
+    expect(finding.kind, FindingKind.journeyThenUnresolved);
+    expect(finding.path, _journeyPath);
+    expect(finding.line, _firstStepLine + _entryLines + 3);
+    expect(finding.message, 'step 1 goes on to no step 9');
+    expect(finding.toJson(), containsPair('then', '9'));
+  });
+
+  test('a then: naming its own step is unresolved', () async {
+    final found = await _check([
+      '### 1. One',
+      'step: $_story S1',
+      '### 2. Two',
+      'step: $_story S1',
+      'then: 2',
+    ]);
+    expect(found, hasLength(1));
+    expect(found.single.kind, FindingKind.journeyThenUnresolved);
+    expect(found.single.line, _firstStepLine + _entryLines + 6);
+    expect(found.single.message, 'step 2 goes on to no step 2');
+    expect(found.single.toJson(), containsPair('then', '2'));
+  });
+
+  test('an empty step:, then:, or after: names nothing, and the message shows '
+      '(empty)', () async {
+    final cases = {
+      'then:': 'step 2 goes on to no step (empty)',
+      'after:': 'after: (empty) names no step written above it',
+    };
+    final emptyStep = await _check(['### 1. One', 'step:']);
+    expect(
+      emptyStep.single.message,
+      'step: (empty) names no scenario a story holds',
+    );
+    expect(emptyStep.single.toJson(), containsPair('step', ''));
+    for (final MapEntry(key: keyLine, value: message) in cases.entries) {
+      final found = await _check([
+        '### 1. One',
+        'step: $_story S1',
+        '### 2. Two',
+        'step: $_story S1',
+        keyLine,
+      ]);
+
+      expect(found.single.message, message, reason: keyLine);
+      expect(
+        found.single.toJson(),
+        containsPair(keyLine.substring(0, keyLine.length - 1), ''),
+        reason: keyLine,
+      );
+    }
+  });
+
+  test('a then: loop is journey_then_loop on each line', () async {
+    final found = await _check([
+      '### 1. One',
+      'step: $_story S1',
+      'then: 2',
+      '### 2. Two',
+      'step: $_story S1',
+      'then: 1',
+    ]);
+    expect(found.map((f) => f.kind), everyElement(FindingKind.journeyThenLoop));
+    expect(found.map((f) => f.line), [
+      _firstStepLine + _entryLines + 3,
+      _firstStepLine + _entryLines + 7,
+    ]);
+    expect(found.map((f) => f.message), [
+      'step 1 goes on to step 2, which closes a loop',
+      'step 2 goes on to step 1, which closes a loop',
+    ]);
+    expect(found.map((f) => f.toJson()['then']), ['2', '1']);
+  });
+
   test('a step: that does not read as '
       '<story identity> S<N> is journey_step_unresolved', () async {
     // A lettered scenario number leaves `step.target` null as `login` does.
@@ -180,6 +263,20 @@ void main() {
       expect(found.single.line, _firstStepLine + 2);
       expect(found.single.toJson(), containsPair('step', step));
     }
+  });
+
+  test('an unresolved step: link keeps its text as written', () async {
+    const written = '[$_story S9](../login/email_login.md#scenario-9)';
+    final found = _of(
+      await _check(['### 1. Sign in', 'step: $written']),
+      FindingKind.journeyStepUnresolved,
+    );
+    expect(found, hasLength(1));
+    expect(
+      found.single.message,
+      'step: $written names no scenario a story holds',
+    );
+    expect(found.single.toJson(), containsPair('step', written));
   });
 
   test('an approved journey is checked as a draft one is', () async {

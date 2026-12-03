@@ -1,3 +1,4 @@
+import 'package:markdown/markdown.dart' show Document, Element, ExtensionSet;
 import 'package:specstone_core/src/doc_model/doc_items.dart'
     show headingItemTextOf;
 import 'package:specstone_core/src/doc_model/models/destination_kind.dart';
@@ -911,6 +912,43 @@ ScenarioRef? readStepTargetValue(String value) {
   final number = _readNumberPart(value.substring(space + 1));
   if (number == null) return null;
   return ScenarioRef(number, storyName: storyName);
+}
+
+/// A journey `step:` line's text read as a value and, for a link, its target.
+final class StepLine {
+  const new({required this.value, this.destination, this.text});
+
+  /// The `<story Name> S<N>` text: a link's text, else the line as written.
+  final String value;
+
+  /// The link's destination; null when the line is no whole inline link.
+  final String? destination;
+
+  /// The link's text as written, between the first `[` and the first `](`;
+  /// null when the line is no whole inline link.
+  final String? text;
+}
+
+/// Reads [written], the text after `step:`, as one whole inline link or as
+/// plain text.
+///
+/// The `markdown` inline parser decides what a link is, as it does for every
+/// other link reader; [StepLine.destination] is its `href`.
+StepLine readStepLine(String written) {
+  if (!written.startsWith('[')) return StepLine(value: written);
+  final nodes = Document(extensionSet: ExtensionSet.gitHubFlavored)
+      .parseInline(written);
+  if (nodes case [Element(tag: 'a', :final attributes) && final link]) {
+    if (attributes['href'] case final href?) {
+      final close = written.indexOf('](');
+      return StepLine(
+        value: link.textContent,
+        destination: href,
+        text: close < 0 ? null : written.substring(1, close),
+      );
+    }
+  }
+  return StepLine(value: written);
 }
 
 /// Reads `S<N>` [text], whole; any text past the ID reads as null.

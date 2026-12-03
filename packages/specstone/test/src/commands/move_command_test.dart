@@ -6,6 +6,8 @@ import 'dart:io';
 
 import 'package:test/test.dart';
 
+import '../../../../specstone_core/test/helpers/check_fixture.dart'
+    show fingerprintFor;
 import '../../../../specstone_core/test/helpers/grouped_fixture.dart';
 import '../../../../specstone_core/test/helpers/nested_fixture.dart';
 import '../../../../specstone_core/test/helpers/record_fixture.dart';
@@ -28,6 +30,36 @@ void main() {
       startsWith('moved $addItemFolder/ to $movedFolder/\n'),
     );
     expect(out.toString(), contains('rewrote $shopApi\n'));
+  });
+
+  test("a story move rewrites a step link's text and path", () async {
+    const journey = 'prds/journeys/shopping/JOURNEY.md';
+    const anchor = '#scenario-1--happy-add-an-item';
+    const oldPath =
+        '../../features/f02_shop/f01_cart/us01_add_item/USER_STORY.md';
+    const newPath =
+        '../../features/f02_shop/f02_pay/us03_add_item/USER_STORY.md';
+    final fingerprint = fingerprintFor(
+      '### Scenario 1 — [happy] Add an item\n- **Given** a shopper\n'
+      '- **When** the shopper acts\n- **Then** the shopper sees the result',
+    );
+    final root = await writeNestedProject(
+      extra: {
+        'docs/$journey':
+            '---\nconfirmed:\n  - shop/cart/add_item#S1 $fingerprint\n---\n\n'
+            '# Shopping\n\n## Goal\nBuy.\n\n## Flow\n\n## Steps\n\n'
+            '### 1. Add\n\n'
+            'step: [shop/cart/add_item S1]($oldPath$anchor)\n',
+      },
+    );
+    final (:runner, :out, :err) = writeRunner(root);
+    expect(await runner.run(['move', addItem, '--under', 'shop/pay']), 0);
+    final text = readDoc(root, journey);
+    expect(text, contains('step: [shop/pay/add_item S1]($newPath$anchor)\n'));
+    expect(text, contains('  - shop/pay/add_item#S1 $fingerprint\n'));
+    final check = writeRunner(root);
+    await check.runner.run(['check']);
+    expect(check.out.toString(), isNot(contains('$journey:')));
   });
 
   // D13
