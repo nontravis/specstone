@@ -116,7 +116,7 @@ otherwise.
 - **Spec**: how to build it. Its doc types come from the packs the project picks, such as a tech stack and API docs
   for software, or positioning and channels for marketing.
 - **Pack**: a versioned set of doc types and the rules each one follows. `specstone migrate` moves a project to a new
-  pack version and keeps its history.
+  pack version and keeps its history. Ask your agent to use the [`specstone-migrate`](packages/specstone_core/assets/agent/specstone-migrate/SKILL.md) skill to run it.
 - **Pattern**: a checklist a pack ships for a common kind of feature, such as [`crud`](packages/specstone_core/packs/software-tech/patterns/crud.yaml), [`auth`](packages/specstone_core/packs/software-tech/patterns/auth.yaml), or [`payment`](packages/specstone_core/packs/software-tech/patterns/payment.yaml) in
   `software-tech`, or [`product_launch`](packages/specstone_core/packs/marketing/patterns/product_launch.yaml) in `marketing`. A feature lists the patterns it follows, so its stories cover
   each item or its out-of-scope names the item it skips; `check` flags a pattern or item that does not exist. List
@@ -138,6 +138,8 @@ name, and `specstone migrate --add <pack>` adds one later:
 | [`personal-branding`](packages/specstone_core/packs/personal-branding/) | a person's brand on top of `marketing`: story, offer, proof, voice |
 | [`agent-skills`](packages/specstone_core/packs/agent-skills/) | projects that build agent skills and agents |
 
+After you install a new Specstone release, ask your agent to use the [`specstone-migrate`](packages/specstone_core/assets/agent/specstone-migrate/SKILL.md) skill to bring the project up to it.
+
 Your industry needs a doc type no pack has? Ask your agent to use the [`specstone-customize-doc-types`](packages/specstone_core/assets/agent/specstone-customize-doc-types/SKILL.md) skill. A project
 stores only its changes on top of a shipped pack, so upgrades keep working. Personal packs live in
 `~/.specstone/packs`. To share a pack or ship it with Specstone, see [Packs](CONTRIBUTING.md#packs) in
@@ -158,6 +160,7 @@ CONTRIBUTING.
 | [`specstone-plan-sdd`](packages/specstone_core/assets/agent/specstone-plan-sdd/SKILL.md) | plan approved docs |
 | [`specstone-sync-sdd`](packages/specstone_core/assets/agent/specstone-sync-sdd/SKILL.md) | bring the spec in line after code changes |
 | [`specstone-customize-doc-types`](packages/specstone_core/assets/agent/specstone-customize-doc-types/SKILL.md) | add or change doc types for your project |
+| [`specstone-migrate`](packages/specstone_core/assets/agent/specstone-migrate/SKILL.md) | move a project to the installed CLI's version, then fill what the check lists |
 | [`specstone-bootstrap-prd`](packages/specstone_core/assets/agent/specstone-bootstrap-prd/SKILL.md) | bring PRD docs up to a new pack version |
 | [`specstone-bootstrap-spec`](packages/specstone_core/assets/agent/specstone-bootstrap-spec/SKILL.md) | bring spec docs up to a new pack version |
 

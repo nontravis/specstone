@@ -46,6 +46,7 @@ void main() {
   group('sync engineer', _syncEngineerTests);
   group('bootstrap routing', _bootstrapRoutingTests);
   group('json paths', _jsonPathsTests);
+  group('migrate', _migrateTests);
 }
 
 // MARK: - Fixtures and readers
@@ -57,6 +58,7 @@ const _skillNames = [
   'customize-doc-types',
   'expert-sdd',
   'init',
+  'migrate',
   'plan-sdd',
   'read-sdd',
   'sync-sdd',
@@ -87,6 +89,7 @@ const _requiredReferences = <String>[
   _reReviewReference,
   _buildFirstAuditReference,
   _fixLoopReference,
+  _migrateWorktree,
 ];
 
 /// The goal-move reference of bootstrap-prd, under the plugin folder.
@@ -1075,7 +1078,7 @@ void _referencesResolveTests() {
   });
 
   test(
-    'the source walk sees the fourteen sources and leaves AGENT.md out',
+    'the source walk sees every skill and agent source, not AGENT.md',
     () async {
       final seen = agentSourceFiles(agentAssetsRoot()).map(shippedPathOf);
       expect(
@@ -1102,7 +1105,7 @@ void _referencesResolveTests() {
     },
   );
 
-  test('the ten skills and four agents are all there', () {
+  test('every shipped skill and agent folder is there', () {
     expect(
       _skillFolders().map(_baseNameOf),
       unorderedEquals([for (final name in _skillNames) 'specstone-$name']),
@@ -3635,6 +3638,7 @@ void _groundingTests() {
       'specstone-plan-sdd/SKILL.md',
       _planAgent,
       _customizeSkill,
+      _migrateSkill,
     ]) {
       final text = _pluginText(file);
       final lines = text.split('\n');
@@ -4540,5 +4544,380 @@ void _jsonPathsTests() {
       }
     }
     expect(problems, isEmpty);
+  });
+}
+
+// MARK: - migrate
+
+const _migrateSkill = 'specstone-migrate/SKILL.md';
+const _migrateWorktree = 'specstone-migrate/references/worktree.md';
+
+String _migrateRouteSection() =>
+    _sectionOf(_pluginText(_migrateSkill), '## 3. Route and ask once');
+
+/// Command words a migrate span may not open with; the skill runs only
+/// `specstone` and `git`.
+const _migrateBannedCommands = {
+  'dart',
+  'curl',
+  'wget',
+  'brew',
+  'npm',
+  'cp',
+  'mv',
+  'rm',
+  'sh',
+  'bash',
+  'pwsh',
+  'powershell',
+  'irm',
+  'iwr',
+};
+
+List<String> _migrateFiles() => [
+  for (final file in [_migrateSkill, _migrateWorktree])
+    if (File.fromUri(agentAssetsRoot().uri.resolve(file)).existsSync()) file,
+];
+
+/// Each non-blank line inside a fenced block of [markdown], trimmed.
+List<String> _fencedLines(String markdown) => [
+  for (final block in _fencedBlock.allMatches(markdown))
+    for (final line in block[0]!.split('\n').skip(1))
+      if (line.trim().isNotEmpty && !line.trim().startsWith('```')) line.trim(),
+];
+
+void _migrateTests() {
+  test('migrate runs only specstone and git commands', () {
+    for (final file in _migrateFiles()) {
+      final text = _pluginText(file);
+      for (final line in _fencedLines(text)) {
+        expect(
+          line.startsWith('specstone ') || line.startsWith('git '),
+          isTrue,
+          reason: '$file: $line',
+        );
+      }
+      for (final span in _inlineSpans(text)) {
+        final words = span.split(' ');
+        expect(
+          words.length > 1 && _migrateBannedCommands.contains(words.first),
+          isFalse,
+          reason: '$file: $span',
+        );
+      }
+    }
+    final gate = _sectionOf(
+      _pluginText(_migrateSkill),
+      '## 1. Gate on the project',
+    );
+    expect(
+      RegExp('specstone [a-z-]+').firstMatch(gate)?.group(0),
+      'specstone folder',
+    );
+  });
+
+  test('migrate stops on a binary that cannot take the project', () {
+    final text = _pluginText(_migrateSkill);
+    expect(
+      _hasSentenceWith(text, [
+        'agent_files_newer',
+        'pack_pin_newer',
+        'pack_pin_below_floor',
+        'run:',
+        'stop',
+      ]),
+      isTrue,
+    );
+    for (final sentence in _sentencesOf(text)) {
+      if (sentence.contains('specstone upgrade')) {
+        expect(sentence, contains('never'));
+      }
+    }
+  });
+
+  test('migrate stops when there is nothing to migrate', () {
+    expect(
+      _hasSentenceWith(_pluginText(_migrateSkill), [
+        '`nothing to migrate`',
+        'stop',
+      ]),
+      isTrue,
+    );
+  });
+
+  test('migrate stops on a git state it cannot run from', () {
+    final text = _pluginText(_migrateSkill);
+    expect(_hasSentenceWith(text, ['git_work_tree_required', 'stop']), isTrue);
+    expect(_hasSentenceWith(text, ['detached', 'stop']), isTrue);
+    expect(_hasSentenceWith(text, ['merge', 'rebase', 'stop']), isTrue);
+  });
+
+  test('migrate retries a trust refusal after the Owner runs it', () {
+    final sentences = _sentencesOf(_pluginText(_migrateSkill));
+    final trust = sentences.where(
+      (sentence) =>
+          sentence.contains('`run: specstone trust`') &&
+          sentence.contains('Owner') &&
+          sentence.contains('retr'),
+    );
+    expect(trust, hasLength(1));
+    for (final sentence in sentences) {
+      if (sentence == trust.single) continue;
+      expect(
+        _inlineSpans(sentence).where((span) => span == 'specstone trust'),
+        isEmpty,
+        reason: sentence,
+      );
+    }
+  });
+
+  test('migrate stops on any other dry-run refusal', () {
+    final sentences = _sentencesOf(
+      _sectionOf(_pluginText(_migrateSkill), '## 2. Check git, then dry-run'),
+    );
+    int firstWith(List<String> words) =>
+        sentences.indexWhere((sentence) => words.every(sentence.contains));
+    final other = firstWith(['other', 'refus', 'run:', 'stop']);
+    expect(other, isNonNegative);
+    for (final earlier in [
+      ['pack_pin_below_floor'],
+      ['`nothing to migrate`'],
+      ['git_work_tree_required'],
+    ]) {
+      expect(firstWith(earlier), inInclusiveRange(0, other - 1));
+    }
+  });
+
+  test('migrate resumes a pending run in place, never in a worktree', () {
+    final sentences = _sentencesOf(_migrateRouteSection());
+    final pending = sentences.indexWhere(
+      (sentence) => ['pending', 'never', 'worktree'].every(sentence.contains),
+    );
+    final worktreeFile = sentences.indexWhere(
+      (sentence) => sentence.contains('references/worktree.md'),
+    );
+    expect(pending, isNonNegative);
+    expect(worktreeFile, greaterThan(pending));
+  });
+
+  test('migrate asks and applies through expert-sdd, with no plan copy', () {
+    final section = _migrateRouteSection();
+    expect(section, contains('follow the `specstone-expert-sdd` skill'));
+    expect(section, contains('Owner confirmation'));
+    for (final file in _migrateFiles()) {
+      expect(_oneLine(_pluginText(file)), isNot(contains('--yes --plan')));
+    }
+  });
+
+  test('migrate runs a dirty tree in a new worktree from HEAD', () {
+    final text = _pluginText(_migrateWorktree);
+    expect(
+      _inlineSpans(text).where(
+        (span) =>
+            span.startsWith('git worktree add -b') && span.endsWith('HEAD'),
+      ),
+      isNotEmpty,
+    );
+    expect(_hasSentenceWith(text, ['outside', 'repository']), isTrue);
+    final run = _sectionOf(text, '## Run in a worktree');
+    expect(run, contains('git status --porcelain --untracked-files=all'));
+    expect(run, contains('`git rev-parse --show-prefix`'));
+    expect(_hasSentenceWith(text, ['hash', 'dry run', 'worktree']), isTrue);
+  });
+
+  test('migrate asks the Owner once for the whole run', () {
+    final section = _migrateRouteSection();
+    expect(_hasSentenceWith(section, ['branch', 'merges into']), isTrue);
+    expect(
+      _hasSentenceWith(section, ['worktree', 'branch', 'deleted']),
+      isTrue,
+    );
+    expect(RegExp(r'\bonce\b|one ok').hasMatch(section), isTrue);
+  });
+
+  test('migrate merges the worktree back with a plain merge', () {
+    final text = _pluginText(_migrateWorktree);
+    final spans = _inlineSpans(text);
+    expect(
+      spans.where(
+        (span) => span.startsWith('git merge ') && span != 'git merge --abort',
+      ),
+      isNotEmpty,
+    );
+    for (final span in spans) {
+      expect(span, isNot(contains('--squash')));
+      expect(span, isNot(contains('git rebase')));
+    }
+    for (final sentence in _sentencesOf(text)) {
+      if (sentence.contains('squash') || sentence.contains('rebase')) {
+        expect(sentence, contains('never'));
+      }
+    }
+  });
+
+  test('migrate stops before a merge that touches uncommitted files', () {
+    final text = _pluginText(_migrateWorktree);
+    final spans = _inlineSpans(_sectionOf(text, '## Merge back'));
+    final merge = spans.indexOf('git merge <branch>');
+    expect(merge, isNonNegative);
+    for (final read in [
+      'git diff --name-only --no-renames HEAD...<branch>',
+      'git status --porcelain --untracked-files=all',
+    ]) {
+      expect(spans.indexOf(read), inInclusiveRange(0, merge - 1), reason: read);
+    }
+    expect(
+      _hasSentenceWith(text, ['uncommitted', 'stop', 'commit', 'stash']),
+      isTrue,
+    );
+    for (final span in spans) {
+      for (final banned in [
+        'git stash',
+        'git commit',
+        'git checkout',
+        'git restore',
+        'git reset',
+        'git clean',
+      ]) {
+        expect(span.startsWith(banned), isFalse, reason: span);
+      }
+    }
+  });
+
+  test('migrate aborts a conflicting merge and keeps its worktree', () {
+    final text = _pluginText(_migrateWorktree);
+    final spans = _inlineSpans(text);
+    final merge = spans.indexOf('git merge <branch>');
+    final conflicts = spans.indexOf('git diff --name-only --diff-filter=U');
+    final abort = spans.indexOf('git merge --abort');
+    expect(merge, isNonNegative);
+    expect(conflicts, greaterThan(merge));
+    expect(abort, greaterThan(conflicts));
+    expect(
+      _hasSentenceWith(text, ['conflict', 'keep', 'worktree', 'stop']),
+      isTrue,
+    );
+    expect(
+      _hasSentenceWith(_sectionOf(text, '## Merge back'), [
+        'non-zero',
+        'no conflicting file',
+        'keep',
+        'stop',
+      ]),
+      isTrue,
+    );
+  });
+
+  test('migrate runs git only to read, add a worktree, merge, and delete', () {
+    const verbs = {
+      'status',
+      'diff',
+      'rev-parse',
+      'symbolic-ref',
+      'worktree',
+      'merge',
+      'branch',
+    };
+    for (final file in _migrateFiles()) {
+      final text = _pluginText(file);
+      for (final call in [..._inlineSpans(text), ..._fencedLines(text)]) {
+        if (!call.startsWith('git ')) continue;
+        expect(verbs, contains(call.split(' ')[1]), reason: '$file: $call');
+      }
+    }
+  });
+
+  test(
+    'migrate copies ignored skill and agent copies into the main checkout',
+    () {
+      final text = _pluginText(_migrateWorktree);
+      final spans = _inlineSpans(text);
+      final merge = spans.indexOf('git merge <branch>');
+      final ignored = spans.indexOf(
+        'git status --porcelain --ignored --untracked-files=all',
+      );
+      final remove = spans.indexOf('git worktree remove <folder>', merge);
+      expect(merge, isNonNegative);
+      expect(ignored, greaterThan(merge));
+      expect(remove, greaterThan(ignored));
+      expect(
+        _hasSentenceWith(text, [
+          '`specstone`',
+          'main checkout',
+          "host's file write",
+        ]),
+        isTrue,
+      );
+      expect(
+        _hasSentenceWith(text, ['other ignored', 'Owner', 'specstone migrate']),
+        isTrue,
+      );
+    },
+  );
+
+  test('migrate removes the worktree, then deletes its branch with -d', () {
+    final spans = _inlineSpans(_pluginText(_migrateWorktree));
+    final merge = spans.indexOf('git merge <branch>');
+    final remove = spans.indexOf('git worktree remove <folder>', merge);
+    final delete = spans.indexWhere(
+      (span) => span.startsWith('git branch -d'),
+      merge,
+    );
+    expect(merge, isNonNegative);
+    expect(remove, greaterThan(merge));
+    expect(delete, greaterThan(remove));
+    expect(spans.where((span) => span.contains('git branch -D')), isEmpty);
+  });
+
+  test('migrate always hands the landed project to both bootstrap skills', () {
+    final section = _sectionOf(
+      _pluginText(_migrateSkill),
+      '## 4. After it lands',
+    );
+    final prd = section.indexOf('follow the `specstone-bootstrap-prd` skill');
+    final spec = section.indexOf('follow the `specstone-bootstrap-spec` skill');
+    expect(prd, isNonNegative);
+    expect(spec, greaterThan(prd));
+    expect(_hasSentenceWith(section, ['cop', 'wrote']), isTrue);
+    expect(section, isNot(contains('specstone check')));
+    expect(_hasSentenceWith(section, ['no finding', 'done']), isFalse);
+  });
+
+  test('migrate ends by telling the Owner to reload the host', () {
+    final paragraphs = _pluginText(_migrateSkill).split('\n\n');
+    final start = paragraphs.indexWhere(
+      (paragraph) => paragraph.trimLeft().startsWith('## 4. After it lands'),
+    );
+    expect(start, isNonNegative);
+    final section = [
+      for (final paragraph in paragraphs.skip(start + 1))
+        if (paragraph.trimLeft().startsWith('## ')) null else paragraph,
+    ].takeWhile((paragraph) => paragraph != null);
+    final last = section.lastWhere((paragraph) => paragraph!.trim().isNotEmpty);
+    expect(last, contains('reload'));
+    expect(last, contains('Owner'));
+  });
+
+  test('migrate cleans up a worktree whose run is not applied', () {
+    final run = _sectionOf(
+      _pluginText(_migrateWorktree),
+      '## Run in a worktree',
+    );
+    expect(
+      _hasSentenceWith(run, [
+        'decline',
+        'refus',
+        'git worktree remove <folder>',
+        'git branch -d <branch>',
+      ]),
+      isTrue,
+    );
+  });
+
+  test('migrate names no Specstone version', () {
+    expect(
+      RegExp(r'\bv?\d+\.\d+(?:\.\d+)?\b').hasMatch(_pluginText(_migrateSkill)),
+      isFalse,
+    );
   });
 }
