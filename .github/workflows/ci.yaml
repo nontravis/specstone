@@ -101,6 +101,17 @@ jobs:
           dart run tool/test_shard.dart ${{ matrix.suite }} ${{ matrix.shards }} ${{ matrix.shard }}
           ${{ matrix.os == 'ubuntu-latest' && '--heaviest-first' || '' }}
           > "$RUNNER_TEMP/shard-files.txt"
+      # The sampler logs the runner's load beside the tests, so a stall of the
+      # whole runner shows its cause in runner-samples.csv. Its hidden window
+      # is its own console, which the Ctrl+C event below never reaches.
+      - name: Start the runner sampler (Windows)
+        if: matrix.os == 'windows-latest'
+        shell: pwsh
+        run: >-
+          try { (Start-Process pwsh -PassThru -WindowStyle Hidden -ArgumentList
+          '-NoProfile', '-File', "$env:GITHUB_WORKSPACE/tool/sample_windows_runner.ps1",
+          '-Out', "$env:GITHUB_WORKSPACE/runner-samples.csv").Id
+          | Out-File "$env:RUNNER_TEMP/sampler.pid" } catch { }; exit 0
       - name: Test specstone_core (macOS)
         if: matrix.suite == 'core' && matrix.os == 'macos-latest'
         working-directory: packages/specstone_core
@@ -137,13 +148,21 @@ jobs:
         run: >-
           dart test --exclude-tags 'timing,baseline' --file-reporter json:test-results.json
           @(Get-Content "$env:RUNNER_TEMP/shard-files.txt")
+      - name: Stop the runner sampler (Windows)
+        if: ${{ always() && matrix.os == 'windows-latest' }}
+        shell: pwsh
+        run: >-
+          try { Stop-Process -Id (Get-Content "$env:RUNNER_TEMP/sampler.pid") } catch { }; exit 0
       # The JSON file names every test with its start and end time, so a
-      # cancelled or timed-out run still shows which test it stood in.
+      # cancelled or timed-out run still shows which test it stood in; the
+      # samples give the runner's load at those times.
       - uses: actions/upload-artifact@v7
         if: ${{ always() && matrix.os == 'windows-latest' }}
         with:
           name: test-results-windows-latest-${{ matrix.suite }}-${{ matrix.shard }}
-          path: packages/${{ matrix.suite == 'core' && 'specstone_core' || 'specstone' }}/test-results.json
+          path: |
+            packages/${{ matrix.suite == 'core' && 'specstone_core' || 'specstone' }}/test-results.json
+            runner-samples.csv
       - uses: actions/upload-artifact@v7
         if: matrix.suite == 'cli' && matrix.os == 'ubuntu-latest'
         with:
