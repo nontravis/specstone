@@ -972,9 +972,12 @@ void main() {
         final environment = {
           'TMPDIR': Directory.systemTemp.resolveSymbolicLinksSync(),
         };
+        // `/tmp` is a temp folder by its prefix on every system, whereas a
+        // path under the system temp folder may spell it in a short form
+        // (`RUNNER~1` on Windows) that TMPDIR's resolved form never prefixes.
         final refused = await _shell(
           root,
-          'echo hi > ${root.parent.path}/outside.txt',
+          'echo hi > /tmp/outside.txt',
           environment: environment,
         );
         expect(refused.status, 2, reason: refused.err);
