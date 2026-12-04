@@ -36,6 +36,7 @@ import '../../helpers/write_fixture.dart';
 
 const _story = 'user_story:login/email_login';
 const _fr = 'fr:login/email_login/check_password';
+const _measurement = 'measurement:fewer_resets';
 const _askMode = 'approve mode is ask';
 const _noAudit = 'no audit report names it';
 
@@ -389,6 +390,97 @@ void main() {
       );
       expect(_isDraft(root, check.loginStory), isTrue, reason: line);
     }
+  });
+
+  test('holds a lead only when it holds an item', () async {
+    final root = await check.writeCheckProject(
+      extra: check.edit(check.loginFeature, [
+        ('# Login page\n\n', '# Login page\n\n```\na fenced line\n```\n\n'),
+      ]),
+    );
+    final held = await WriteSession.runAsync(
+      (s) async {
+        final lookup = SectionLookup.ofIndex(s.index);
+        return [
+          lookup.holds(_measurement, '_lead'),
+          lookup.holds(check.measurementDoc, '_lead'),
+          lookup.holds(_fr, '_lead'),
+          lookup.holds(check.loginFeature, '_lead'),
+        ];
+      },
+      templates: TemplateResolver(),
+      workingDirectory: root,
+      homeDirectory: testHome(),
+      busyTimeout: indexBusyTimeout,
+    );
+
+    expect(held, [true, true, false, false]);
+  });
+
+  test('lands a decision whose line names a lead that holds an item, in each section form', () async {
+    for (final line in [
+      'Decision: D1 -> $_measurement#_lead',
+      'Decision: D1 -> ${check.measurementDoc}#_lead.',
+      'Decision: D1 -> $_measurement (_lead)',
+      'Decision: D1 -> $_measurement (#_lead, scope)',
+    ]) {
+      final root = await _draftsProject();
+      final folder = await writeTree({'author.md': '$line\n'});
+
+      final answer = await _approveAuto(
+        root,
+        _call(root, noAudit: true, authors: ['${folder.path}/author.md']),
+      );
+
+      expect(
+        answer.text,
+        'mode: auto\napproved $_story\napproved $_fr\n',
+        reason: line,
+      );
+    }
+  });
+
+  test(
+    'asks every draft when a Decision line names a lead that holds no item',
+    () async {
+      final root = await _draftsProject();
+      final folder = await writeTree({
+        'author.md': 'Decision: D1 -> $_fr#_lead\n',
+      });
+
+      final answer = await _approveAuto(
+        root,
+        _call(root, noAudit: true, authors: ['${folder.path}/author.md']),
+      );
+
+      expect(
+        answer.text,
+        'mode: auto\n'
+        'ask $_story: not landed: D1 in author.md\n'
+        'ask $_fr: not landed: D1 in author.md\n',
+      );
+      expect(_isDraft(root, check.loginStory), isTrue);
+    },
+  );
+
+  test('asks every draft when a Decision line lists a lead with items and a key its doc lacks', () async {
+    final root = await _draftsProject();
+    final folder = await writeTree({
+      'author.md': 'Decision: D1 -> $_measurement (_lead, missing_key)\n',
+    });
+
+    final answer = await _approveAuto(
+      root,
+      _call(root, noAudit: true, authors: ['${folder.path}/author.md']),
+    );
+
+    expect(
+      answer.text,
+      'mode: auto\n'
+      'ask $_story: not landed: D1 in author.md\n'
+      'ask $_fr: not landed: D1 in author.md\n',
+    );
+    expect(_isDraft(root, check.loginStory), isTrue);
   });
 
   test('approves under no-audit by the check alone', () async {

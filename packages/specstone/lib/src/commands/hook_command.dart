@@ -153,6 +153,7 @@ class PreShellCommand extends SpecstoneCommand with HookFaults {
       'hook pre-shell expects one JSON object holding tool_input.command or '
       'command on stdin';
   static const _refusedStatus = 2;
+  static const _reportsFolder = 'reports';
 
   @override
   String get name => 'pre-shell';
@@ -183,9 +184,11 @@ class PreShellCommand extends SpecstoneCommand with HookFaults {
           )
           .firstOrNull;
       if (target == null) return 0;
-      final folder = canonicalPath(
+      final specstoneFolder = canonicalPath(
         '${root.path}${Platform.pathSeparator}.specstone',
       );
+      final folder = '$specstoneFolder${Platform.pathSeparator}$_reportsFolder';
+      _makeReports(root, folder);
       final written = _onOneLine(target.written);
       runner.err.writeln(
         'hook pre-shell refused a shell write to $written, '
@@ -195,6 +198,26 @@ class PreShellCommand extends SpecstoneCommand with HookFaults {
       return _refusedStatus;
     } on SpecstoneFault catch (fault) {
       return fail(fault, asJson: false);
+    }
+  }
+
+  /// Makes [reports] when `.specstone` and `reports` are real folders or
+  /// absent, as `specstone folder` requires; else leaves it.
+  ///
+  /// The refusal stands whether or not the folder it names could be made.
+  void _makeReports(Directory root, String reports) {
+    try {
+      requireSpecstoneFolder(root);
+      final type = FileSystemEntity.typeSync(reports, followLinks: false);
+      if (type != FileSystemEntityType.notFound &&
+          type != FileSystemEntityType.directory) {
+        return;
+      }
+      Directory(reports).createSync(recursive: true);
+    } on SpecstoneFault {
+      // A link or a file in the way: nothing is made through it.
+    } on FileSystemException {
+      // The refusal names the folder as is.
     }
   }
 

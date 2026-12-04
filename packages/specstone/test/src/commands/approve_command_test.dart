@@ -1245,6 +1245,32 @@ void main() {
     expect(_isApproved(root, check.loginStory), isTrue);
   });
 
+  // D2: an author report may name a lead that holds an item.
+  test('--auto --author approves a draft whose Decision line names a lead that holds an item', () async {
+    final root = await _draftsProject();
+    final author = File('${root.path}/author.md')
+      ..writeAsStringSync('Decision: D1 -> measurement:fewer_resets#_lead\n');
+    final (:runner, :out, :err) = writeRunner(
+      root,
+      console: FakeConsole(approveModeVariable: 'auto'),
+    );
+
+    final code = await runner.run([
+      'approve',
+      _story,
+      '--auto',
+      '--no-audit',
+      '--author',
+      author.path,
+      '--json',
+    ]);
+
+    expect(code, 0, reason: '$err');
+    final json = jsonDecode(out.toString()) as Map<String, Object?>;
+    expect(json['asked'], isEmpty);
+    expect(_isApproved(root, check.loginStory), isTrue);
+  });
+
   // D2: an author report names a section the project holds, else it lands nothing.
   test('--auto --author asks every draft when a Decision line names a key its doc lacks', () async {
     final root = await _draftsProject();

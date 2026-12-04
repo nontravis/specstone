@@ -14,7 +14,8 @@ final class SectionLookup {
   /// Holds a key when [index] resolves the doc address to exactly one doc that
   /// holds a section of that key or a field of its doc type with that id.
   ///
-  /// A doc address that faults or names 2 or more docs holds nothing. A
+  /// The lead key holds when the doc's lead holds an item. A doc address that
+  /// faults or names 2 or more docs holds nothing. A
   /// [codeTarget] keeps a name to that target's docs and the shared docs.
   factory ofIndex(DocIndex index, {String? codeTarget}) =>
       SectionLookup((docAddress, key) {
@@ -28,6 +29,9 @@ final class SectionLookup {
         }
         if (docs.length != 1) return false;
         final doc = docs.single;
+        if (key == leadKey) {
+          return index.contentOf(doc).itemFacts.leadItems.isNotEmpty;
+        }
         return index.contentOf(doc).sections.any((s) => s.key == key) ||
             (index.typeOf(doc)?.fields.any((f) => f.id == key) ?? false);
       });

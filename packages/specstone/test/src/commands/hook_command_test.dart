@@ -181,7 +181,7 @@ String _specstoneFolder(Directory root) =>
 String _refusal(String target, Directory root) =>
     'hook pre-shell refused a shell write to $target, a temp folder; '
     "save the output inside the project, by the command's --out or under "
-    '${_specstoneFolder(root)}\n';
+    '${_specstoneFolder(root)}${Platform.pathSeparator}reports\n';
 
 const _preShellExpected =
     'hook pre-shell expects one JSON object holding tool_input.command or '
@@ -524,6 +524,78 @@ void main() {
 
       _expectRefused(result, '/tmp/drafts.txt', root);
       expect(result.err.trimRight().split('\n'), hasLength(1));
+    });
+
+    test('the refusal names the reports folder under the folder specstone '
+        'folder prints', () async {
+      final (:runner, :out, :err) = writeRunner(root);
+      await runner.run(['folder']);
+      final folder = out.toString().trim();
+
+      final result = await _shell(
+        root,
+        'specstone approve --dry-run > /tmp/drafts.txt',
+      );
+
+      expect(result.status, 2);
+      expect(result.out, isEmpty);
+      expect(
+        result.err,
+        endsWith(' under $folder${Platform.pathSeparator}reports\n'),
+      );
+    });
+
+    test('a refusal makes the reports folder it names, and a pass makes '
+        'none', () async {
+      final reports = Directory(
+        '${_specstoneFolder(root)}${Platform.pathSeparator}reports',
+      );
+
+      _expectPass(await _shell(root, 'ls > docs/a.txt'));
+      expect(reports.existsSync(), isFalse);
+
+      _expectRefused(await _shell(root, 'ls > /tmp/b'), '/tmp/b', root);
+      expect(reports.existsSync(), isTrue);
+    });
+
+    test(
+      'a reports folder the hook cannot make leaves the refusal as it is',
+      () async {
+        final specstone = Directory(_specstoneFolder(root));
+        expect(Process.runSync('chmod', ['555', specstone.path]).exitCode, 0);
+        addTearDown(() => Process.runSync('chmod', ['755', specstone.path]));
+
+        _expectRefused(await _shell(root, 'ls > /tmp/b'), '/tmp/b', root);
+
+        expect(
+          Directory('${specstone.path}${Platform.pathSeparator}reports')
+              .existsSync(),
+          isFalse,
+        );
+      },
+      skip: unreadablePathSkipReason(),
+    );
+
+    test('a reports link leaves the refusal as it is and makes nothing '
+        'through the link', () async {
+      final holder = await Directory.systemTemp.createTemp('specstone_link_');
+      addTearDown(() => holder.delete(recursive: true));
+      final target = Directory(
+        '${holder.resolveSymbolicLinksSync()}${Platform.pathSeparator}out',
+      );
+      final link = Link(
+        '${_specstoneFolder(root)}${Platform.pathSeparator}reports',
+      );
+      try {
+        link.createSync(target.path);
+      } on FileSystemException {
+        markTestSkipped('symbolic links are unavailable here');
+        return;
+      }
+
+      _expectRefused(await _shell(root, 'ls > /tmp/b'), '/tmp/b', root);
+
+      expect(target.existsSync(), isFalse);
     });
 
     test('the refusal line names the first temp-folder target, as '
@@ -895,6 +967,28 @@ void main() {
           }
         });
       }
+
+      test('a write into the folder the refusal names runs', () async {
+        final environment = {
+          'TMPDIR': Directory.systemTemp.resolveSymbolicLinksSync(),
+        };
+        final refused = await _shell(
+          root,
+          'echo hi > ${root.parent.path}/outside.txt',
+          environment: environment,
+        );
+        expect(refused.status, 2, reason: refused.err);
+        final named = refused.err.trimRight().split(' under ').last;
+        expect(named, isNotEmpty);
+
+        _expectPass(
+          await _shell(
+            root,
+            'echo hi > $named${Platform.pathSeparator}out.txt',
+            environment: environment,
+          ),
+        );
+      });
 
       test('a variable or command substitution inside the path has no known '
           'place, so the prefix rule refuses it', () async {
