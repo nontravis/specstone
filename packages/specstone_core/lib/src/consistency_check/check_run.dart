@@ -6,6 +6,7 @@ import 'package:specstone_core/src/consistency_check/banned_words.dart';
 import 'package:specstone_core/src/consistency_check/bare_id_rules.dart';
 import 'package:specstone_core/src/consistency_check/bundle_size_rule.dart';
 import 'package:specstone_core/src/consistency_check/catalog_rules.dart';
+import 'package:specstone_core/src/consistency_check/change_shape_rules.dart';
 import 'package:specstone_core/src/consistency_check/check_context.dart';
 import 'package:specstone_core/src/consistency_check/check_report.dart';
 import 'package:specstone_core/src/consistency_check/check_scope.dart';
@@ -123,6 +124,7 @@ Future<CheckReport> runCheck(
         ..addAll(staleAgentBlocks(context))
         ..addAll(codeTarget == null ? droppedTypeLayers(context) : const [])
         ..addAll(undeclaredReachTypes(context))
+        ..addAll(changeShapeFindings(context))
         ..addAll(
           missingSingularDocs(context)
               .where((finding) => scope.contains(finding.path)),

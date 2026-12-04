@@ -4373,6 +4373,270 @@ void _planFlowTests() {
       contains('**`parts`** (the merge planner'),
     );
   });
+
+  _changeShapeMainWriterTests();
+  _changeShapePlannerTests();
+}
+
+/// The plan-engineer tests for grounding the Reach and proposing shapes.
+void _changeShapePlannerTests() {
+  final text = _pluginText(_planAgent);
+  final ground = _sectionOf(text, '## Ground');
+  final workflow = _sectionOf(text, '## Workflow');
+  final output = _sectionOf(text, '## Output Format');
+
+  test(
+    'plan-engineer reports a Change shape block for a file it had to find',
+    () {
+      final relayEnd = output.indexOf('Findings: <items, or none> ```');
+      final shapeAt = output.indexOf('Open questions: - <item> Change shape: ');
+      expect(relayEnd, isNonNegative);
+      expect(shapeAt, isNonNegative);
+      expect(shapeAt, lessThan(relayEnd));
+      expect(output, contains('`Change shape:`'));
+      expect(
+        _hasSentenceWith(output, ['opened', 'code file', 'shape']),
+        isTrue,
+      );
+    },
+  );
+
+  test("plan-engineer's last task lists files no fitting shape touches", () {
+    expect(workflow, contains('--no-renames'));
+    expect(workflow, contains('--untracked-files=all'));
+    expect(
+      _hasSentenceWith(workflow, ['`touches`', 'failed', 'Owner']),
+      isTrue,
+    );
+  });
+
+  test("plan-engineer's last task names each changed file by its project-root path", () {
+    expect(workflow, contains('--name-only -z --no-renames'));
+    expect(workflow, contains('--porcelain -z --no-renames'));
+    expect(
+      _hasSentenceWith(workflow, ['project-root path', "git root's path"]),
+      isTrue,
+    );
+    expect(
+      workflow,
+      contains('`git rev-parse --path-format=absolute --git-common-dir`'),
+    );
+    expect(
+      _hasSentenceWith(workflow, ['main checkout', 'never `--show-toplevel`']),
+      isTrue,
+    );
+  });
+
+  test(
+    'plan-engineer gives the Change shapes part-file line its form and place',
+    () {
+      expect(
+        _hasSentenceWith(workflow, ['`Change shapes: <name>, …`', 'follows']),
+        isTrue,
+      );
+      expect(
+        _hasSentenceWith(workflow, ['`Change shapes:`', 'stays in the plan']),
+        isTrue,
+      );
+      expect(
+        _hasSentenceWith(workflow, [
+          'merge planner',
+          'each named shape',
+          '`touches`',
+        ]),
+        isTrue,
+      );
+      expect(
+        _hasSentenceWith(output, [
+          '`Change shapes:`',
+          'part file',
+          '`Checked folders:`',
+        ]),
+        isTrue,
+      );
+    },
+  );
+
+  test("plan-engineer's last task writes a shape in the file's indentation and checks it", () {
+    expect(
+      _hasSentenceWith(workflow, [
+        'existing list indentation',
+        '`shapes:` key',
+      ]),
+      isTrue,
+    );
+    expect(
+      workflow,
+      contains('fixes any `change_shape_invalid` it reports before going on'),
+    );
+  });
+
+  test(
+    'plan-engineer skips Ground source 2 for a plan from fitting shapes',
+    () {
+      expect(
+        _hasSentenceWith(ground, [
+          'fitting shapes',
+          'skips this source',
+          '`implements`',
+        ]),
+        isTrue,
+      );
+      expect(
+        _hasSentenceWith(ground, [
+          "a Build-first note's decided lines, or the targets' statements",
+          '`name`',
+        ]),
+        isTrue,
+      );
+    },
+  );
+
+  test("plan-engineer's last task writes an okayed shape and nothing else", () {
+    expect(
+      _hasSentenceWith(workflow, [
+        '`.specstone/change_shapes.yaml`',
+        "Owner's ok",
+        'nothing else',
+      ]),
+      isTrue,
+    );
+  });
+
+  test("plan-engineer counts a fitting shape's touches path as known", () {
+    expect(
+      _hasSentenceWith(ground, ['`touches`', '`==> change shape:`']),
+      isTrue,
+    );
+  });
+
+  test(
+    'plan-engineer grounds each Reach doc of a note sent with no targets',
+    () {
+      expect(ground, contains('`## Reach`'));
+      expect(ground, contains('Never target the feature'));
+    },
+  );
+}
+
+/// The main-writer tests for planning from fitting change shapes.
+void _changeShapeMainWriterTests() {
+  final text = _pluginText(_planMainWriter);
+  final test1 = _sectionOf(text, '## 1. The test');
+  final write = _sectionOf(text, '## 4. Write from change shapes');
+  final block = _sectionOf(text, '## 5. A Change shape block');
+
+  test('main-writer condition 3 holds on a fitting change shape', () {
+    final condition3 =
+        RegExp(r'3\. (.*?)(?= Check the conditions)')
+            .firstMatch(test1)
+            ?.group(1) ??
+        '';
+    expect(condition3, contains('`==> change shape:`'));
+    expect(condition3, contains('fits'));
+  });
+
+  test('main-writer counts a printed shape only when it fits the change', () {
+    expect(_hasSentenceWith(test1, ['name', 'fit', 'not printed']), isTrue);
+  });
+
+  test('main-writer condition 1 names every doc a Build-first Reach lists', () {
+    expect(test1, contains('`## Reach`'));
+    expect(
+      test1,
+      contains('a feature through its stories, an FR through its story'),
+    );
+    expect(text, isNot(contains('change no story to name')));
+  });
+
+  test(
+    'main-writer writes each touches entry as a plan step, no code read',
+    () {
+      expect(write, contains('`touches`'));
+      expect(write, contains('`path`'));
+      expect(write, contains('`do`'));
+      expect(
+        _sentencesOf(write).any(
+          (s) =>
+              s.contains('code file') &&
+              (s.contains(' no ') || s.contains('never')),
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test(
+    'main-writer dispatches the planner for a file no fitting shape names',
+    () {
+      expect(
+        _hasSentenceWith(write, ['`touches`', 'stop', 'section 2']),
+        isTrue,
+      );
+    },
+  );
+
+  test('plan-sdd relays a Change shape block word for word', () {
+    expect(block, contains('`Change shape:`'));
+    expect(block, contains('word for word'));
+  });
+
+  test('plan-sdd asks the Owner once per Change shape block', () {
+    expect(_hasSentenceWith(block, ['ask the Owner once per block']), isTrue);
+  });
+
+  test("plan-sdd writes a block in the file's indentation, then checks it", () {
+    expect(
+      _hasSentenceWith(block, ['existing list indentation', '`shapes:` key']),
+      isTrue,
+    );
+    expect(
+      block,
+      contains('fix any `change_shape_invalid` it reports before going on'),
+    );
+  });
+
+  test('main-writer skips Ground source 2 for a plan from fitting shapes', () {
+    expect(
+      _hasSentenceWith(write, ['Ground source 2', 'no', '`implements` path']),
+      isTrue,
+    );
+  });
+
+  test("plan-sdd writes the shapes file only on the Owner's ok", () {
+    expect(
+      _hasSentenceWith(block, [
+        '`.specstone/change_shapes.yaml`',
+        'Owner',
+        'gives an ok',
+      ]),
+      isTrue,
+    );
+    expect(_hasSentenceWith(block, ['With no ok', 'write nothing']), isTrue);
+    expect(
+      _hasSentenceWith(block, [
+        '`.specstone/change_shapes.yaml`',
+        'Owner okays',
+        'write nothing else',
+      ]),
+      isTrue,
+    );
+  });
+
+  test('plan-sdd adds a shape to the file and keeps every other shape', () {
+    expect(
+      _hasSentenceWith(block, [
+        'list of shapes',
+        'replaces the entry with the same `name`',
+        'every other shape stays',
+      ]),
+      isTrue,
+    );
+  });
+
+  test('a plan written from change shapes takes the fresh plan check', () {
+    expect(write, contains('fresh-read.md'));
+  });
 }
 
 // MARK: - Bootstrap routing

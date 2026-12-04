@@ -212,6 +212,28 @@ class ContextCommand extends SpecstoneCommand {
       );
     }
 
+    /// Returns the change shapes of the project, read only for a saved
+    /// `implement` bundle.
+    ChangeShapes shapesOf(ReadSession session) =>
+        writesFile && mode == BundleMode.implement
+        ? ChangeShapes.read(session.project.projectRoot)
+        : const ChangeShapes(shapes: [], problems: []);
+
+    /// Returns the blocks of the shapes [bundle]'s code paths fit.
+    String shapeBlocksOf(ReadSession session, Bundle bundle) {
+      final shapes = shapesOf(session);
+      if (shapes.shapes.isEmpty) return '';
+      return changeShapeBlocks(
+        shapes,
+        bundleCodePaths(
+          session.index,
+          bundle,
+          targets: session.project.targets,
+          codeRootOf: session.project.codeRootOf,
+        ),
+      );
+    }
+
     if (code != null) {
       return runRead((session) {
         final given = targetOf(args);
@@ -232,22 +254,24 @@ class ContextCommand extends SpecstoneCommand {
             '${codePath.target.name}, not $given',
           );
         }
+        final bundle = pickCodeBundle(
+          session.index,
+          codePath,
+          mode,
+          noProject: noProject,
+          importedPaths: importedDocPaths(
+            session.project,
+            session.index,
+            environment: specstoneRunner.environment,
+          ),
+        );
         final answer = answerCodeContext(
           session.index,
-          pickCodeBundle(
-            session.index,
-            codePath,
-            mode,
-            noProject: noProject,
-            importedPaths: importedDocPaths(
-              session.project,
-              session.index,
-              environment: specstoneRunner.environment,
-            ),
-          ),
+          bundle,
           label: codePath.label,
           budget: budget,
           split: splits,
+          beforeList: shapeBlocksOf(session, bundle),
         );
         return answered(session, answer);
       }, asJson: asJson);
@@ -268,28 +292,36 @@ class ContextCommand extends SpecstoneCommand {
           codeTarget: codeTarget,
           importedPaths: importedPaths,
         );
-        if (pick.groups.length == 1) return answered(session, pick.answer);
+        if (pick.groups.length == 1) {
+          return answered(
+            session,
+            pick.answerWith(shapeBlocksOf(session, pick.bundle)),
+          );
+        }
         return answerGroupFiles(
           session.index,
           pick,
           project: session.project,
           outPath: out == null ? null : absoluteFrom(workingDirectory, out),
+          shapes: shapesOf(session),
         );
       }
+      final bundle = pickBundle(
+        session.index,
+        rest,
+        mode,
+        noProject: noProject,
+        summary: summary,
+        codeTarget: codeTarget,
+        importedPaths: importedPaths,
+      );
       final answer = answerContext(
         session.index,
-        pickBundle(
-          session.index,
-          rest,
-          mode,
-          noProject: noProject,
-          summary: summary,
-          codeTarget: codeTarget,
-          importedPaths: importedPaths,
-        ),
+        bundle,
         targets: rest,
         budget: budget,
         split: splits,
+        beforeList: shapeBlocksOf(session, bundle),
       );
       return answered(session, answer);
     }, asJson: asJson);

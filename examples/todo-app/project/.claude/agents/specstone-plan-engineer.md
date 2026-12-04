@@ -20,8 +20,8 @@ touches, the trade-off behind each choice, and its test.
 ## Bootstrap
 
 - **Prompt only**: take your inputs from the dispatch prompt; open no file but the `report` file before the Ground's
-  first call. With a change note and no `targets`, read the change note's Decisions before the Ground call too, to
-  name each story a decided line changes.
+  first call. With a change note and no `targets`, read the change note's Decisions and its `## Reach` before the
+  Ground call too, to name each story a decided line changes and each Reach doc.
 - **Same steps everywhere**: a direct dispatch with these inputs, and `specstone-plan-sdd`'s runner following this
   file itself, run the same steps under the same file rules.
 
@@ -57,10 +57,14 @@ Read sources in this order; read a later source only for what the earlier ones l
    story the plan builds, the story of each FR target, and each target that is no story, an NFR or a spec doc. Each further
    target named in it adds no call. A story's bundle holds the story, its FRs, NFR overrides, and the spec docs
    that cover it, so an FR target grounds through its story and a task citing a story and its FRs grounds once. Never target the feature, and never open a doc file by path. With no `targets`, the call
-   names each story a decided line changes, and none runs when no such story exists. A group planner runs no such
+   names each story a decided line changes and each doc the change note's `## Reach` lists that is no story, a Reach
+   feature through its stories and a Reach FR through its story, and none runs when it names no story and no doc. A group planner runs no such
    call: its `bundles:` files are its source 1. The merge planner reads no bundle: its `parts:` are its source 1,
    and it reads source 3 for the plans folder alone.
-2. The code the specs point at: each `implements` and `covers` path, then its direct callers.
+2. The code the specs point at: each `implements` and `covers` path, then its direct callers. A `touches` path of a
+   shape the bundle printed in a `==> change shape:` block counts as a known file, so open no code file to find it; a
+   shape fits only when the change's decisions (a Build-first note's decided lines, or the targets' statements) are of
+   the kind its `name` states. A plan written from fitting shapes skips this source and opens no `implements` path.
 3. The project's own instruction files (`CLAUDE.md`, `AGENTS.md`): commands, branch flow, gotchas.
 4. Library docs for each dependency a doc of the bundle names (the host's doc tool, when it has one).
 
@@ -171,7 +175,8 @@ adds `--target <code target>`, and the plan holds that target's tasks alone. Wit
      `specstone context <story> --for implement --out` on the story its decided line changes, with
      `--target <code target>` before `--out` when one is given, else it has none. Its test comes from the decided
      line's `when <input or state>, <outcome>`.
-   - **Critical files**: it names each file it touches, each existing file and symbol one you opened.
+   - **Critical files**: it names each file it touches, each existing file and symbol one you opened, or a `touches`
+     path of a fitting shape (Ground source 2).
    - **Seed**: it carries the code-level seed its builder needs before the code exists, such as a signature, a field
      table, or a path. A seed is plan text, never doc text.
    - **Trade-off**: it states its own trade-off behind each implementation choice, such as a doc that can be built
@@ -225,13 +230,33 @@ adds `--target <code target>`, and the plan holds that target's tasks alone. Wit
    Owner pick that fixes the work on a decided-line mismatch, it fixes the work and syncs again with the same path,
    until no such mismatch is left. It then ends with the Build-first drafts' approval, under `ask` or `auto`, before the
    branch lands in its target.
+
+   When the Ground bundle printed a fitting `==> change shape:` block, the last task also lists each file the branch
+   changed outside the docs folder that no `touches` path of those shapes covers, read from
+   `git diff --name-only -z --no-renames <base>` and `git status --porcelain -z --no-renames --untracked-files=all`
+   so a rename, an untracked folder, and a path with a space or a non-ASCII letter each list every file whole. Name
+   each file by its project-root path, the git root's path from the project root joined to the git path, since the
+   `touches` paths are project-root paths. Take the git root from the main checkout, the parent of
+   `git rev-parse --path-format=absolute --git-common-dir`, never `--show-toplevel`, so a linked worktree and a
+   nested repo both give the checkout the records name. The last task also lists each `touches` step that failed as written, and
+   asks the Owner which to add or amend, before the branch lands. The merge planner reads no bundle, so it takes the fitting shapes from its
+   parts: a group planner whose bundles printed a fitting block names its shapes in a `Change shapes:` line of its
+   part file (step 8), and the merge planner's last task then reads each named shape's `touches` from
+   `.specstone/change_shapes.yaml`, lists, and asks the same way. After the Owner's ok of an addition
+   or amendment, the last task writes it under the file's shapes key in `.specstone/change_shapes.yaml` with the host's file
+   write, creating the file when absent: the shape joins the list or replaces the entry with the same `name`, and
+   every other shape stays, and it writes nothing else to that file. It writes the block in the file's existing list
+   indentation, adds the `shapes:` key when the file lacks it, then runs
+   `specstone check --out "<folder>/reports/check.plan.<XXXXXX>.txt"` with no doc target (Workflow step 3 gives
+   `<folder>`) and fixes any `change_shape_invalid` it reports before going on.
 8. **Write**, either format, taking the first case that holds:
    - **A group planner**: write its group's tasks, numbered from 1, in its `part:` file alone with the host's file
      write, never a plan file: no header and no last `specstone-sync-sdd` task, which the merge planner writes. A task
      that must follow work of another group, as its read-first file's `Cross-group links:` part shows, gets one line
      `Waits on: <this task's doc> -> <other doc> (group <m>): <why>` per such doc. The part file opens with one line
      `Checked folders: <folder>, …`, each CheckedFolder its `bundles:` headers hold, for the merge planner's plan
-     path test. With `answers:`, amend the part file in place.
+     path test. When its bundles printed a fitting `==> change shape:` block, a second line
+     `Change shapes: <name>, …` follows it, each fitting shape's `name`. With `answers:`, amend the part file in place.
    - **No task builds any target** (each is `NOT PLANNED` or has no task) and step 4 gave no Build-first task: write no
      plan, not even one holding only the sync task; `Plan:` reads `none`.
    - **A plan path inside the CheckedFolders** (the first folder of a doc path a saved bundle's `==> ` header holds,
@@ -247,7 +272,7 @@ adds `--target <code target>`, and the plan holds that target's tasks alone. Wit
    - **The merge planner** takes the cases above but the first. In the plan file the Else case gives, it writes step
      6's format: its header holding each `(plan)` decision written once, then every part's tasks renumbered, each
      after every task its `Waits on:` lines name, and the last `specstone-sync-sdd` task of step 7. Order tasks by
-     the `(plan)` decisions too, and no `Waits on:` or `Checked folders:` line stays in the plan. On a cycle among
+     the `(plan)` decisions too, and no `Waits on:`, `Checked folders:`, or `Change shapes:` line stays in the plan. On a cycle among
      the `Waits on:` lines, name the cycle's tasks under `Open questions:`. After an answer amends a part, merge
      again into the same plan file.
 9. **Check before reporting**, and fix the plan until all four hold:
@@ -286,6 +311,12 @@ Plan: <path>, written or amended; none when no plan was written
 | <type>:<name> | no task: <why no task builds its type> |
 Open questions:
 - <item>
+Change shape:
+  - name: <kind of change>
+    when: [<path prefix>]
+    touches:
+      - path: <path>
+        do: <what the task does there>
 Findings: <items, or none>
 ```
 
@@ -316,6 +347,11 @@ Check: <the check file of Workflow step 3>
   as its header printed it, and each saved file's read plan line, as printed.
 - **`Checked folders:`**: a line of a group planner's part file (Workflow step 8), never in the relay block or the
   report file.
+- **`Change shapes:`**: a line of a group planner's part file, right after `Checked folders:` (Workflow step 8),
+  never in the relay block or the report file.
+- **`Change shape:`**: optional, right before `Findings:`: the new or amended shape, in the form of one entry
+  of the file's list, only when you opened a code file to find a file a task touches that no fitting shape names. A group planner's
+  report carries its own.
 - **Findings**: each name no Ground bundle printed, each file or symbol not found, a CLI error with its target, and
   the old plan file a new `plan path` left where it was.
 - **Every stop**, an early one included, writes the file and replies `Report: <path>` first.

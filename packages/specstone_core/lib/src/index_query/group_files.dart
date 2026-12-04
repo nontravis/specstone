@@ -1,5 +1,8 @@
 import 'package:specstone_core/src/index_query/bundle_file.dart';
 import 'package:specstone_core/src/index_query/bundle_render.dart';
+import 'package:specstone_core/src/index_query/change_shapes.dart';
+import 'package:specstone_core/src/index_query/code_bundle.dart'
+    show bundleCodePaths;
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/models/indexed_link.dart';
 import 'package:specstone_core/src/index_query/read_answer.dart';
@@ -19,7 +22,8 @@ const _tokensKey = 'tokens';
 /// Writes one file pair per group of [pick], each from the group's own
 /// targets, and prints each group's index under its group and `targets:` lines.
 ///
-/// - Each read-first file ends with its `Cross-group links:` part.
+/// - Each read-first file ends with its `Cross-group links:` part, and holds
+///   the blocks of the [shapes] its group's code paths fit before its doc list.
 /// - Every path is judged before any write, and the call prunes once.
 /// - The 200-line and 8 KiB index bound counts every group's lines together.
 ///
@@ -30,6 +34,7 @@ ReadAnswer answerGroupFiles(
   WorkGroupPick pick, {
   required DocsProject project,
   String? outPath,
+  ChangeShapes shapes = const ChangeShapes(shapes: [], problems: []),
 }) {
   final groups = pick.groups;
   final linked = _CrossGroupLinks(index.links(), groups);
@@ -40,6 +45,7 @@ ReadAnswer answerGroupFiles(
         pick,
         group,
         readFirstEnd: linked.partOf(group),
+        shapes: shapes,
         project: project,
         outPath: outPath,
       ),
@@ -74,15 +80,28 @@ SavedBundle _savedGroup(
   WorkGroupPick pick,
   WorkGroup group, {
   required String readFirstEnd,
+  required ChangeShapes shapes,
   required DocsProject project,
   required String? outPath,
 }) {
+  final bundle = pick.bundleOf(index, group);
   final answer = answerContext(
     index,
-    pick.bundleOf(index, group),
+    bundle,
     targets: group.targets,
     split: true,
     readFirstEnd: readFirstEnd,
+    beforeList: shapes.shapes.isEmpty
+        ? ''
+        : changeShapeBlocks(
+            shapes,
+            bundleCodePaths(
+              index,
+              bundle,
+              targets: project.targets,
+              codeRootOf: project.codeRootOf,
+            ),
+          ),
   );
   if (outPath != null) {
     return SavedBundle(

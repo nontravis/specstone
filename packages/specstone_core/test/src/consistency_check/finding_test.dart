@@ -166,6 +166,8 @@ void main() {
       'generated_block_stale',
       'doc_type_reach_undeclared',
       'doc_unreached',
+      'change_shape_path_missing',
+      'change_shape_invalid',
     ]);
     // document_writing/s05_errors.md's catalog, whose code F-04 does not import.
     const writeCodes = {
@@ -203,6 +205,8 @@ void main() {
         FindingKind.singularDocMissing,
         FindingKind.layerDocTypeDropped,
         FindingKind.docTypeReachUndeclared,
+        FindingKind.changeShapePathMissing,
+        FindingKind.changeShapeInvalid,
       ],
     );
   });
@@ -212,6 +216,8 @@ void main() {
     const owner = {
       FindingKind.approvalStale,
       FindingKind.bundleOverLimit,
+      FindingKind.changeShapeInvalid,
+      FindingKind.changeShapePathMissing,
       FindingKind.charsOverLimit,
       FindingKind.coversEntryEmpty,
       FindingKind.coversPathOutside,

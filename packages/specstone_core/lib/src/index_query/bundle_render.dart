@@ -254,6 +254,10 @@ String codeTargetLine(String? name) =>
 /// [readFirstEnd] ends a split read-first text, after its doc list, such as a
 /// work group's `Cross-group links:` part; its closing line and the fill count
 /// it.
+///
+/// [beforeList] prints in a split read-first text between its doc blocks and
+/// its closing line, such as the change shapes an `implement` bundle carries;
+/// its closing line and the fill count it.
 ContextAnswer answerContext(
   DocIndex index,
   Bundle bundle, {
@@ -261,8 +265,10 @@ ContextAnswer answerContext(
   int? budget,
   bool split = false,
   String readFirstEnd = '',
+  String beforeList = '',
 }) {
   assert(split || readFirstEnd.isEmpty, 'only a split read-first text ends');
+  assert(split || beforeList.isEmpty, 'only a split read-first text has it');
   return _answerContext(
     index,
     bundle,
@@ -271,6 +277,7 @@ ContextAnswer answerContext(
     budget: budget,
     split: split,
     readFirstEnd: readFirstEnd,
+    beforeList: beforeList,
   );
 }
 
@@ -285,14 +292,24 @@ ContextAnswer answerCodeContext(
   required String label,
   int? budget,
   bool split = false,
-}) => _answerContext(
-  index,
-  bundle,
-  code: label,
-  targets: const [],
-  budget: budget,
-  split: split,
-);
+  String beforeList = '',
+}) {
+  assert(split || beforeList.isEmpty, 'only a split read-first text has it');
+  return _answerContext(
+    index,
+    bundle,
+    code: label,
+    targets: const [],
+    budget: budget,
+    split: split,
+    beforeList: beforeList,
+  );
+}
+
+/// Returns [beforeList] with a blank line before it, so its first line never
+/// joins the last doc's; '' stays ''.
+String _setApart(String beforeList) =>
+    beforeList.isEmpty ? '' : '\n$beforeList';
 
 ContextAnswer _answerContext(
   DocIndex index,
@@ -302,6 +319,7 @@ ContextAnswer _answerContext(
   required int? budget,
   required bool split,
   String readFirstEnd = '',
+  String beforeList = '',
 }) {
   final byCode = code != null;
   final splits = split && bundle.mode != BundleMode.query;
@@ -398,7 +416,12 @@ ContextAnswer _answerContext(
     );
   }
   final placed = splits
-      ? _filledPieces(pieces, codeTargetLine: codeLine, end: readFirstEnd)
+      ? _filledPieces(
+          pieces,
+          codeTargetLine: codeLine,
+          end: readFirstEnd,
+          beforeList: _setApart(beforeList),
+        )
       : pieces;
   final readFirst = _textOf(
     index,
@@ -411,6 +434,7 @@ ContextAnswer _answerContext(
     codeTargetLine: codeLine,
     countsWholeFile: splits,
     end: readFirstEnd,
+    beforeList: _setApart(beforeList),
   );
   final refs = splits
       ? _textOf(
@@ -1108,14 +1132,18 @@ String _shownOf(List<_Piece> pieces) =>
 /// part, tier by tier and in print order within a tier, while the whole text
 /// stays within the budget; a part that does not fit goes to the refs text,
 /// and the next one is still tried. A part of no tier keeps its text. The
-/// text's [codeTargetLine] and [end] count in its size.
+/// text's [codeTargetLine], [beforeList], and [end] count in its size.
 List<_Piece> _filledPieces(
   List<_Piece> pieces, {
   required String codeTargetLine,
   String end = '',
+  String beforeList = '',
 }) {
   var size = _ReadFirstSize(
-    fixedRunes: runeCountOf(codeTargetLine) + runeCountOf(end),
+    fixedRunes:
+        runeCountOf(codeTargetLine) +
+        runeCountOf(beforeList) +
+        runeCountOf(end),
   );
   for (final piece in pieces) {
     if (piece.tier == _mustTier) size = size.plus(piece);
@@ -1212,6 +1240,8 @@ String _listLineOf(_Piece piece) => switch (piece.listName) {
 /// - [codeTargetLine]: opens the text and shifts its entries one line down.
 /// - [countsWholeFile]: the closing line and `tokens` count the whole text, as
 ///   a split file's header does; else the blocks alone.
+/// - [beforeList]: prints between the blocks and the closing line, counted with
+///   the whole text.
 /// - [end]: closes the text after its list, counted with the whole text.
 BundleText _textOf(
   DocIndex index,
@@ -1222,6 +1252,7 @@ BundleText _textOf(
   required bool countsWholeFile,
   bool isRefs = false,
   String end = '',
+  String beforeList = '',
 }) {
   final shown = _shownOf(pieces);
   final starts = _blockStarts([
@@ -1239,13 +1270,16 @@ BundleText _textOf(
       ? wholeFileTokensOf(
           runeCountOf(codeTargetLine) +
               runeCountOf(blocks) +
+              runeCountOf(beforeList) +
               runeCountOf(listed) +
               runeCountOf(end),
           docs,
         )
       : tokenSizeOf(shown);
   return BundleText(
-    text: '$codeTargetLine$blocks${closingLineOf(docs, tokens)}$listed$end',
+    text:
+        '$codeTargetLine$blocks$beforeList'
+        '${closingLineOf(docs, tokens)}$listed$end',
     entries: entries,
     tokens: tokens,
   );

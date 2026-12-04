@@ -74,8 +74,15 @@ export 'src/index_query/bundle_file.dart'
     show answerBundleFile, bareBundleFile, bundleFileName;
 export 'src/index_query/bundle_render.dart'
     show ContextAnswer, answerCodeContext, answerContext;
+export 'src/index_query/change_shapes.dart'
+    show ChangeShapes, changeShapeBlocks;
 export 'src/index_query/code_bundle.dart'
-    show CodePath, pickCodeBundle, projectRootMatch, resolveCodePath;
+    show
+        CodePath,
+        bundleCodePaths,
+        pickCodeBundle,
+        projectRootMatch,
+        resolveCodePath;
 export 'src/index_query/doc_index.dart' show DocIndex;
 export 'src/index_query/feature_catalog.dart'
     show

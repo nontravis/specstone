@@ -237,6 +237,13 @@ bool hasNamingLineShape(String line) {
       text.endsWith(_arrowClose);
 }
 
+/// Returns whether [text] can sit between a naming line's arrows: one line
+/// that holds no closing ` <==` of its own.
+bool fitsNamingLine(String text) =>
+    !text.contains('\n') &&
+    !text.contains('\r') &&
+    !text.contains(' $_arrowClose');
+
 /// The path and base of a naming line whose tails are gone.
 final class _NameAndPath {
   const new({required this.path, required this.base});

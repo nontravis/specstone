@@ -190,7 +190,9 @@ enum FindingKind {
   layerDocTypeDropped('layer_doc_type_dropped'),
   generatedBlockStale('generated_block_stale'),
   docTypeReachUndeclared('doc_type_reach_undeclared'),
-  docUnreached('doc_unreached');
+  docUnreached('doc_unreached'),
+  changeShapePathMissing('change_shape_path_missing'),
+  changeShapeInvalid('change_shape_invalid');
 
   new(this.wire);
 
@@ -201,6 +203,8 @@ enum FindingKind {
   WaitsFor get waitsFor => switch (this) {
     approvalStale ||
     bundleOverLimit ||
+    changeShapeInvalid ||
+    changeShapePathMissing ||
     charsOverLimit ||
     coversEntryEmpty ||
     coversPathOutside ||
@@ -219,7 +223,9 @@ enum FindingKind {
       this == agentBlockStale ||
       this == singularDocMissing ||
       this == layerDocTypeDropped ||
-      this == docTypeReachUndeclared;
+      this == docTypeReachUndeclared ||
+      this == changeShapePathMissing ||
+      this == changeShapeInvalid;
 }
 
 List<String> _unheld(

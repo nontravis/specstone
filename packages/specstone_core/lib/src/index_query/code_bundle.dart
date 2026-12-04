@@ -7,7 +7,7 @@ import 'package:specstone_core/src/consistency_check/code_link_rules.dart'
 import 'package:specstone_core/src/index_query/bundle.dart';
 import 'package:specstone_core/src/index_query/bundle_join.dart';
 import 'package:specstone_core/src/index_query/code_root_files.dart'
-    show normalCodeEntry;
+    show isOutsideCodeEntry, normalCodeEntry;
 import 'package:specstone_core/src/index_query/doc_index.dart';
 import 'package:specstone_core/src/index_query/index_fault.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart';
@@ -372,6 +372,77 @@ List<String> _coveredPaths(
         for (final entry in doc.valuesOf(field.id)) ?reachablePathOf(entry),
   ],
 );
+
+/// Returns the project-root paths [bundle] names in code, `/`-separated: each
+/// story's and FR's record entry code paths and each doc's `covers` entries.
+///
+/// A `covers` code-root path joins its doc's target's code root; [targets]
+/// gives the target a doc without one falls to when the project has just one. A
+/// record entry path joins the code root of the bundle's code target. A `root:
+/// project` entry stays as written. A record entry's test paths are left out.
+Set<String> bundleCodePaths(
+  DocIndex index,
+  Bundle bundle, {
+  required List<CodeTarget> targets,
+  required Directory Function(CodeTarget target) codeRootOf,
+}) {
+  final paths = <String>{};
+  for (final docPath in {...bundle.docPaths, ...bundle.linkedDocs.keys}) {
+    final doc = index.at(docPath);
+    if (doc == null) continue;
+    String? rootOf(CodeTarget? target) => target == null
+        ? null
+        : _pathFrom(index.projectRoot.path, codeRootOf(target).path);
+    String? fromRoot(String entry, String? root) {
+      final path = normalCodeEntry(entry);
+      if (root == null || path.isEmpty || isOutsideCodeEntry(path)) return null;
+      return root == '.' ? path : '$root/$path';
+    }
+
+    if (doc.docTypeId == storyType || doc.docTypeId == frType) {
+      final recordRoot = rootOf(_recordTargetOf(bundle, targets));
+      for (final entry in _implementedPaths(index, doc, bundle.codeTarget)) {
+        if (fromRoot(entry, recordRoot) case final path?) paths.add(path);
+      }
+    }
+    final docRoot = rootOf(_ownerOf(doc, targets));
+    for (final entry in _coveredPaths(index, doc, fromProject: false)) {
+      if (fromRoot(entry, docRoot) case final path?) paths.add(path);
+    }
+    paths.addAll(_coveredPaths(index, doc, fromProject: true));
+  }
+  return paths;
+}
+
+/// Returns the target [doc] belongs to among [targets]: the one it names, or
+/// the project's only one; null when none.
+CodeTarget? _ownerOf(IndexedDoc doc, List<CodeTarget> targets) =>
+    switch (doc.target) {
+      final name? => targets.where((target) => target.name == name).firstOrNull,
+      null => targets.length == 1 ? targets.single : null,
+    };
+
+/// Returns the target [bundle]'s record entries were read for: the code target
+/// it names, or the project's only one; null when none.
+CodeTarget? _recordTargetOf(Bundle bundle, List<CodeTarget> targets) =>
+    switch (bundle.codeTarget) {
+      final name? => targets.where((target) => target.name == name).firstOrNull,
+      null => targets.length == 1 ? targets.single : null,
+    };
+
+/// Returns the paths [doc]'s record entry in [codeTarget] names in code, as
+/// [_tracedPaths] reads them, leaving its test paths out.
+List<String> _implementedPaths(
+  DocIndex index,
+  IndexedDoc doc,
+  String? codeTarget,
+) {
+  final entries = index.set.recordDocType == null
+      ? doc.valuesOf(_implementsField)
+      : index.recordEntryOf(doc, codeTarget: codeTarget)?.codePaths ??
+            const <String>[];
+  return [for (final entry in entries) _entryPathOf(entry)];
+}
 
 List<IndexedDoc> _tracedDocs(DocIndex index, CodePath code, String path) => [
   for (final doc in _docsOf(index, code))

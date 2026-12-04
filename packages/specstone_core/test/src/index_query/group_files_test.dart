@@ -8,6 +8,7 @@ import 'package:crypto/crypto.dart';
 import 'package:specstone_core/src/index_query/bundle.dart';
 import 'package:specstone_core/src/index_query/bundle_file.dart';
 import 'package:specstone_core/src/index_query/bundle_render.dart';
+import 'package:specstone_core/src/index_query/change_shapes.dart';
 import 'package:specstone_core/src/index_query/group_files.dart';
 import 'package:specstone_core/src/index_query/indexed_doc.dart'
     show tokenSizeOf;
@@ -60,6 +61,7 @@ ReadAnswer _groupFiles(
   BundleMode mode = BundleMode.implement,
   String? codeTarget,
   String? outPath,
+  ChangeShapes? shapes,
 }) => answerGroupFiles(
   session.index,
   pickWorkGroups(
@@ -71,6 +73,7 @@ ReadAnswer _groupFiles(
   ),
   project: session.project,
   outPath: outPath,
+  shapes: shapes ?? const ChangeShapes(shapes: [], problems: []),
 );
 
 /// Returns the bare read-first file of group [group] of [targets].
@@ -299,5 +302,33 @@ void main() {
     expect(utf8.encode(name).length, lessThanOrEqualTo(250));
     expect(name, endsWith('-$hash.implement.jaspr.g2.txt'));
     expect(name, startsWith('$first+b'));
+  });
+
+  test("a shape fits one group's code paths only: that group's file holds it, set apart by a blank line, and the other holds none", () async {
+    final records = nestedRecords();
+    final project = await writeNestedProject(
+      extra: {
+        ..._largeStories(),
+        for (final MapEntry(:key, :value) in records.entries)
+          key: key == payRecord
+              ? value.replaceAll('app/lib/shop.dart', 'app/lib/pay.dart')
+              : value,
+        'app/lib/pay.dart': 'class Pay {}\n',
+        changeShapesPath:
+            'shapes:\n  - name: cart code\n    when:\n      - app/lib/shop.dart\n'
+            '    touches:\n      - path: app/lib/shop.dart\n        do: edit it\n',
+      },
+    );
+    final session = _sessionOf(project);
+
+    _groupFiles(session, _largeTargets, shapes: ChangeShapes.read(project));
+
+    final first = _readFirstOf(project, _largeTargets, 1).readAsStringSync();
+    final second = _readFirstOf(project, _largeTargets, 2).readAsStringSync();
+    const header = '==> change shape: cart code <==\n';
+    expect(first, contains('\n\n$header'));
+    expect(first.indexOf(header), lessThan(first.indexOf('==> bundle: ')));
+    expect(first, endsWith('\n\nCross-group links: none\n'));
+    expect(second, isNot(contains('==> change shape:')));
   });
 }

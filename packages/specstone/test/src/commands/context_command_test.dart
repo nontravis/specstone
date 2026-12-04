@@ -17,6 +17,7 @@ import 'package:sqlite3/sqlite3.dart';
 import 'package:test/test.dart';
 
 import '../../../../specstone_core/test/helpers/check_fixture.dart' as check;
+import '../../../../specstone_core/test/helpers/nested_fixture.dart';
 import '../../../../specstone_core/test/helpers/posix_modes.dart';
 import '../../../../specstone_core/test/helpers/shipped_pins.dart'
     show shippedPinsConfig;
@@ -3357,6 +3358,231 @@ void main() {
       },
     );
   });
+
+  group('context change shapes', () {
+    const target = 'login/email_login';
+    const shapesFile = '.specstone/change_shapes.yaml';
+
+    /// Returns a change shapes file of one shape per entry of [whens].
+    String shapesOf(Map<String, String> whens) => [
+      'shapes:',
+      for (final MapEntry(:key, :value) in whens.entries) ...[
+        '  - name: $key',
+        '    when:',
+        '      - $value',
+        '    touches:',
+        '      - path: $value',
+        '        do: edit it',
+      ],
+      '',
+    ].join('\n');
+
+    Future<Directory> projectWith(
+      Map<String, String> whens, {
+      Map<String, String> extra = const {},
+    }) => check.writeCheckProject(
+      extra: {if (whens.isNotEmpty) shapesFile: shapesOf(whens), ...extra},
+    );
+
+    /// Runs `context [args]` in [project] and returns what it printed.
+    Future<String> run(Directory project, List<String> args) async {
+      final r = readRunner(project);
+      expect(
+        await r.runner.run(['context', ...args]),
+        0,
+        reason: r.err.toString(),
+      );
+      return r.out.toString();
+    }
+
+    String read(Directory project, String name) =>
+        File('${project.path}/$name').readAsStringSync();
+
+    const header = '==> change shape: ';
+    int count(String text, String part) => part.allMatches(text).length;
+
+    /// The line indexes of the first change shape header and of the closing
+    /// line of [text].
+    (int, int) headerAndClosing(String text) {
+      final lines = const LineSplitter().convert(text);
+      return (
+        lines.indexWhere((line) => line.startsWith(header)),
+        lines.indexWhere((line) => line.startsWith('==> bundle: ')),
+      );
+    }
+
+    test(
+      'implement --out holds each fitting shape once, before the doc list',
+      () async {
+        final project = await projectWith(
+          {'login code': 'app/lib/', 'tests only': 'app/spec/'},
+          extra: check.edit(check.loginRecord, [
+            (
+              "tests:\n  - 'email_login/check_password:app/lib/login.dart'\n",
+              "tests:\n  - 'email_login/check_password:app/lib/login.dart'\n"
+                  "  - 'email_login/check_password:app/spec/login_spec.dart'\n",
+            ),
+          ]),
+        );
+
+        await run(project, [target, '--for', 'implement', '--out', 'out.txt']);
+
+        final text = read(project, 'out.txt');
+        expect(count(text, header), 1);
+        expect(
+          text,
+          contains(
+            '$header'
+            'login code <==\n',
+          ),
+        );
+        expect(text, isNot(contains('tests only')));
+        final (at, closing) = headerAndClosing(text);
+        final lines = const LineSplitter().convert(text);
+        expect(at, greaterThan(0));
+        expect(closing, greaterThan(at));
+        expect(
+          lines.sublist(0, at).where((l) => l.startsWith('==> ')),
+          isNotEmpty,
+          reason: 'a doc block comes first',
+        );
+        expect(lines.last, startsWith('- '));
+        final refs = File('${project.path}/out.refs.txt');
+        expect(refs.existsSync(), isTrue);
+        expect(refs.readAsStringSync(), isNot(contains(header)));
+      },
+    );
+
+    test('a shape whose when prefix no bundle code path starts with is not printed', () async {
+      final project = await projectWith({'elsewhere': 'app/other/'});
+
+      await run(project, [target, '--for', 'implement', '--out', 'out.txt']);
+
+      expect(read(project, 'out.txt'), isNot(contains(header)));
+    });
+
+    test(
+      "--groups with one or many groups puts the shape in each group's file",
+      () async {
+        final one = await projectWith({'login code': 'app/lib/'});
+        await run(one, [
+          target,
+          '--for',
+          'implement',
+          '--out',
+          'out.txt',
+          '--groups',
+        ]);
+        final single = read(one, 'out.txt');
+        expect(count(single, header), 1);
+        final (at, closing) = headerAndClosing(single);
+        expect(closing, greaterThan(at));
+        expect(at, greaterThan(0));
+
+        String padded(String title, int tokens) =>
+            '# $title\n\n## Use Case\n${'Pad words. ' * (tokens * 4 ~/ 11)}\n';
+        final many = await check.writeCheckProject(
+          extra: {
+            ...nestedFiles(),
+            ...nestedRecords(),
+            'docs/$cartAdd': padded('Agent adds an item', 20000),
+            'docs/$cartDrop': padded('Agent drops an item', 20000),
+            'docs/$payCard': padded('Agent pays by card', 20000),
+            shapesFile: shapesOf({'shop code': 'app/lib/shop.dart'}),
+          },
+        );
+        await run(many, [
+          'shop/pay/card',
+          'shop/cart/add_item',
+          'shop/cart/drop_item',
+          '--for',
+          'implement',
+          '--out',
+          'out.txt',
+          '--groups',
+        ]);
+        for (final name in ['out.g1.txt', 'out.g2.txt']) {
+          final text = read(many, name);
+          expect(count(text, header), 1, reason: name);
+          final (shapeAt, closingAt) = headerAndClosing(text);
+          final lines = const LineSplitter().convert(text);
+          expect(closingAt, greaterThan(shapeAt), reason: name);
+          expect(shapeAt, greaterThan(0), reason: name);
+          expect(
+            lines.lastIndexWhere((l) => l.startsWith('Cross-group links:')),
+            greaterThan(closingAt),
+            reason: name,
+          );
+        }
+      },
+    );
+
+    test(
+      '--code implement --out holds the shapes its code paths fit',
+      () async {
+        final project = await projectWith({
+          'login code': 'app/lib/',
+          'elsewhere': 'app/other/',
+        });
+
+        await run(project, [
+          '--code',
+          'app/lib/login.dart',
+          '--for',
+          'implement',
+          '--out',
+          'out.txt',
+        ]);
+
+        final text = read(project, 'out.txt');
+        expect(count(text, header), 1);
+        expect(text, contains('${header}login code <==\n'));
+      },
+    );
+
+    test(
+      'query, design, and an unsaved implement bundle print no shape',
+      () async {
+        final project = await projectWith({'login code': 'app/lib/'});
+
+        await run(project, [target, '--for', 'query', '--out', 'query.txt']);
+        await run(project, [target, '--for', 'design', '--out', 'design.txt']);
+        final unsaved = await run(project, [target, '--for', 'implement']);
+
+        expect(read(project, 'query.txt'), isNot(contains(header)));
+        expect(read(project, 'design.txt'), isNot(contains(header)));
+        expect(unsaved, isNot(contains(header)));
+      },
+    );
+
+    test(
+      'an absent change shapes file leaves the saved bundle unchanged',
+      () async {
+        final project = await projectWith(const {});
+        await run(project, [
+          target,
+          '--for',
+          'implement',
+          '--out',
+          'before.txt',
+        ]);
+
+        File('${project.path}/$shapesFile')
+            .writeAsStringSync(shapesOf({'elsewhere': 'app/other/'}));
+        await run(project, [
+          target,
+          '--for',
+          'implement',
+          '--out',
+          'after.txt',
+        ]);
+
+        expect(read(project, 'before.txt'), isNot(contains(header)));
+        expect(read(project, 'after.txt'), read(project, 'before.txt'));
+      },
+    );
+  });
+
   test('a #S1 target bundles the whole story', () async {
     final project = await writeReadProject();
     final whole = readRunner(project);

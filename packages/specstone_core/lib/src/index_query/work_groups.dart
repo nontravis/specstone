@@ -74,11 +74,16 @@ final class WorkGroupPick {
 
   /// [bundle]'s split answer: what the call writes when it gives one group,
   /// rendered when first read.
-  late final ContextAnswer answer = answerContext(
+  late final ContextAnswer answer = answerWith('');
+
+  /// Returns [answer] with [beforeList] printed between its doc blocks and its
+  /// closing line.
+  ContextAnswer answerWith(String beforeList) => answerContext(
     index,
     bundle,
     targets: targets,
     split: true,
+    beforeList: beforeList,
   );
 
   /// Whether the call passed `--no-project`.
