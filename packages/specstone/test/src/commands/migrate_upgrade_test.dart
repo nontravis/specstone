@@ -2091,6 +2091,98 @@ agent_file_roots:
         expect(hashOf(first.out), isNot(hashOf(second.out)));
       });
 
+      String offerLine(String group) =>
+          '  offers $group; to decline, add $group to agent_file_groups, '
+          'delete its specstone- entries, and run the dry run again\n';
+
+      test('migrate dry run prints the offer line of an unlisted group and '
+          'its plan hash applies the run', () async {
+        const listed = ['claude_code', 'shared', 'cursor_agents'];
+        final root = await _project(
+          files: {
+            '.specstone/config.yaml':
+                '${shippedPinsConfig(shippedPinsDefaultPacks, listed)}'
+                '  acme: 1.0.0\n',
+          },
+        );
+        final home = await _home(version: '1.0.0', migrations: '');
+
+        final dry = await _run(root, home, ['migrate', '--dry-run']);
+
+        expect(dry.status, 0, reason: dry.err);
+        expect(
+          dry.out,
+          allOf(
+            startsWith('pack upgrade: pins unchanged, agent files only\n'),
+            matches(
+              RegExp(
+                r'  agent files: \d+ files\n'
+                '${RegExp.escape(offerLine('codex_agents'))}',
+              ),
+            ),
+          ),
+        );
+        final hash = RegExp(
+          r'^plan ([0-9a-f]+)$',
+          multiLine: true,
+        ).firstMatch(dry.out)!.group(1)!;
+
+        final applied = await _run(root, home, [
+          'migrate',
+          '--yes',
+          '--plan',
+          hash,
+        ]);
+
+        expect(applied.status, 0, reason: applied.err);
+        expect(
+          _read(root, '.specstone/config.yaml'),
+          contains('  - codex_agents\n'),
+        );
+      });
+
+      test('a group listed as its offer line says, with no specstone- entry, '
+          'takes no offer line and no write', () async {
+        const entry = '.codex/agents/specstone-sdd-engineer.toml';
+        const config = '  acme: 1.0.0\n';
+        String configOf(List<String> groups) =>
+            '${shippedPinsConfig(shippedPinsDefaultPacks, groups)}$config';
+        final root = await _project(
+          files: {
+            '.specstone/config.yaml': configOf([
+              'claude_code',
+              'cursor_agents',
+            ]),
+            entry: 'hand edit\n',
+          },
+        );
+        final home = await _home(version: '1.0.0', migrations: '');
+
+        final first = await _run(root, home, ['migrate', '--dry-run']);
+        expect(first.status, 0, reason: first.err);
+        expect(first.out, contains(offerLine('codex_agents')));
+        File('${root.path}/.specstone/config.yaml').writeAsStringSync(
+          configOf(['claude_code', 'cursor_agents', 'codex_agents']),
+        );
+        File('${root.path}/$entry').deleteSync();
+        commitAll(root, 'decline codex_agents');
+
+        final second = await _run(root, home, [
+          'migrate',
+          '--dry-run',
+          '--json',
+        ]);
+
+        expect(second.status, 0, reason: second.err);
+        final plan = jsonDecode(second.out) as Map<String, Object?>;
+        expect(plan['plan'], contains(offerLine('shared')));
+        expect(plan['plan'], isNot(contains(offerLine('codex_agents'))));
+        expect(
+          (plan['agentFiles']! as List<Object?>).cast<String>(),
+          isNot(contains(startsWith('.codex/'))),
+        );
+      });
+
       test('a malformed file refuses before '
           'anything prints', () async {
         final root = await agentProject({

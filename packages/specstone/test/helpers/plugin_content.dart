@@ -15,26 +15,7 @@ import 'package_root.dart';
 
 final _specstoneCall = RegExp(r'\bspecstone\s+(\S+)');
 
-/// The roles a saved `check` file names, as the shipped agent text allows.
-const checkRoles = [
-  'gate',
-  'author',
-  'audit',
-  'sync',
-  'bootstrap',
-  'plan',
-  'update',
-  'done',
-];
-
-/// `--out`, then a path under the reports folder of a `check` role file, both
-/// quotes present or both absent.
-final _savedCheckFile = RegExp(
-  '--out\\s+("?)<folder>/reports/check\\.(?:${checkRoles.join('|')}|<role>)'
-  r'\.<XXXXXX>\.txt\1(?!\S)',
-);
 final _skillName = RegExp(r'^([a-z0-9-]+):[a-z0-9-]+$');
-final _nonLatinLetter = RegExp(r'[^\P{L}\p{Script=Latin}]', unicode: true);
 final _claudeVariable = RegExp(r'\$\{CLAUDE_\w*\}?');
 final _relativeMarkdownPath = RegExp(
   r'^(?:\.\.|\.|references|\.agents|\.claude|specstone-[\w-]+)(?:/[\w.-]+)+\.md$',
@@ -254,35 +235,6 @@ List<String> unknownCliNames(
   }
   return problems.toList()..sort();
 }
-
-/// Returns every `specstone check` call in a body of [files] as `path: call`,
-/// sorted, a call wrapped over lines on one line.
-///
-/// Reads the code spans and code block lines [unknownCliNames] reads, bodies
-/// only.
-List<String> checkCalls(List<ContentFile> files) {
-  final calls = <String>{};
-  for (final file in _markdownFiles(files)) {
-    for (final scanned in _codeTexts(file.body)) {
-      for (final call in _specstoneCall.allMatches(scanned)) {
-        if (call.group(1) != 'check') continue;
-        final text = _callTextOf(scanned, call).replaceAll(RegExp(r'\s+'), ' ');
-        calls.add('${file.path}: $text');
-      }
-    }
-  }
-  return calls.toList()..sort();
-}
-
-/// Returns each call of [checkCalls] that lacks
-/// `--out <folder>/reports/check.<role>.<XXXXXX>.txt`.
-///
-/// `<role>` is one of [checkRoles] or the placeholder of a shared reference;
-/// the path may be double-quoted.
-List<String> checkCallsWithoutSavedFile(List<ContentFile> files) => [
-  for (final call in checkCalls(files))
-    if (!_savedCheckFile.hasMatch(call)) call,
-];
 
 /// Returns one problem per host-tied text in the body of a file of [files],
 /// sorted.
@@ -605,24 +557,6 @@ List<String> oversizedSkillFiles(List<ContentFile> files, {int limit = 1500}) {
     final tokens = _textOf(file).runes.length ~/ 4;
     if (tokens > limit) {
       problems.add('${file.path}: $tokens est. tokens, over $limit');
-    }
-  }
-  return problems..sort();
-}
-
-/// Returns `<file>:<line>` for each line of a file under [root] that holds a
-/// letter outside the Latin script, sorted.
-///
-/// The plugin is written in English; the agent speaks the Owner's language, so
-/// a label in another script presumes one Owner's language.
-List<String> nonLatinLetterLines(Directory root) {
-  final problems = <String>[];
-  for (final file in trackedFiles(root)) {
-    final lines = file.readAsLinesSync();
-    for (var index = 0; index < lines.length; index++) {
-      if (_nonLatinLetter.hasMatch(lines[index])) {
-        problems.add('${_relativePath(root, file)}:${index + 1}');
-      }
     }
   }
   return problems..sort();

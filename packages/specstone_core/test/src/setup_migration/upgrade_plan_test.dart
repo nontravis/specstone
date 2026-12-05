@@ -2148,6 +2148,28 @@ void _agentFilesTests() {
       );
     });
 
+    test('each unlisted group the run writes takes its offer line right after the agent files line, in group order', () async {
+      final project = await writeTree({
+        '.specstone/config.yaml':
+            '${shippedPinsConfig(shippedPinsDefaultPacks, const [])}$_stamp',
+      });
+
+      final lines = _planAt(project).toText().split('\n');
+
+      final at = lines.indexWhere((line) => line.startsWith('  agent files: '));
+      expect(at, isNonNegative);
+      expect(lines.sublist(at + 1, at + 5), [
+        for (final name in const [
+          'claude_code',
+          'shared',
+          'codex_agents',
+          'cursor_agents',
+        ])
+          '  offers $name; to decline, add $name to agent_file_groups, delete its specstone- entries, and run the dry run again',
+      ]);
+      expect(lines[at + 5], startsWith('  .specstone/config.yaml:'));
+    });
+
     test('a refused group is left out of the config rewrite', () async {
       final project = await writeTree({
         '.specstone/config.yaml':

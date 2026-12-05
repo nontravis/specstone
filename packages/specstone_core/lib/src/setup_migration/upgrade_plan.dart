@@ -1032,6 +1032,7 @@ RunPlan _upgradeRunOf(
       ?formatLayoutLine(laidOutPaths),
       ?stamps.planLine,
       if (agentFiles.line.isNotEmpty) agentFiles.line,
+      ...agentFiles.offerLines,
       ?mentionsLine(mentions),
       for (final line in added) '$projectConfigPath: $line',
       for (final line in removed) '$projectConfigPath: $line',

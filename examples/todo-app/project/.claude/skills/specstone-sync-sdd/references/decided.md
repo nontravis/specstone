@@ -26,8 +26,12 @@ whole run, sent once per sync run before the group engineers.
 - Run the reader step of `../../specstone-brainstorming-sdd/references/author.md` `## 2. Find the readers` once for
   each id, across the whole project with no scope narrowing, before your first write; each reader on one `Readers:`
   line.
-- Ground each doc a decided line or a reader reaches: one `specstone context <doc> … --for design --out` per
-  `specstone-read-sdd`, before your first write, so each write has its `@<hash>`.
+- Ground before your first write, so each write has its `@<hash>`: one `specstone context <doc> … --for design --out`
+  per `specstone-read-sdd`, naming each story, FR, and spec doc a decided line or a found reader changes, and no
+  feature doc; a story's bundle prints its ancestor feature docs, which meets the feature-summary bullet of the
+  reader step (`## 2. Find the readers`); its spec sections come from the reader step's search. A line that adds a
+  story takes one more call of its own, `specstone context <feature> --summary --for design --out` on that story's
+  feature, since the CLI takes `--summary` only in a call of its own.
 - Write each id's PRD and spec drafts from the line, by `specstone-expert-sdd`'s rules:
   `specstone set <doc>#<section key>@<hash>` for a section, and `specstone new <type>` for a story or FR no doc
   holds yet, as a draft.

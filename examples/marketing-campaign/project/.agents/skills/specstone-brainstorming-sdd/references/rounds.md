@@ -38,6 +38,22 @@ a writer's report rides in the same message.
   FRs, with no resume and no check after.
   Each new FR joins the drafts list by that writer's report, so it is approved with the others.
 
+## 3. Ask the Owner before the change note
+
+Applies to the questions you hold before the change note is written, whichever brainstorm skill keeps the
+conversation; it supersedes that skill's one question per message. The builder-check round is section 2,
+and keeps its one message.
+
+- **Table:** two or more open questions whose answers do not depend on each other go in one message as one table,
+  one row per question with your recommended answer. The Owner gives one reply; a reply that takes the
+  recommendations settles every row.
+- **Dependent:** a question that depends on another's answer waits for the next message.
+- **Unasked:** a point that changes no behavior a user, caller, or other feature sees gets no question.
+  - A code-level point goes under `Left to the builder`, as `design.md` section 3 item 9 gives.
+  - A process point (a README row, which docs a sync takes) you settle yourself and list under `Calls made` when
+    you settle it, before the builder check too.
+- The plan skill's run question is still asked.
+
 ## 4. Take an Owner change after the check
 
 An Owner change asked for at the approval ask or in an answer:

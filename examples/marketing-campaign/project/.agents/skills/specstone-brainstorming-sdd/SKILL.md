@@ -47,10 +47,11 @@ by dialogue. No Specstone skill qualifies. Of two such skills take the one the p
 
 - **A skill qualifies:** run it on step 1's grounding; it keeps the conversation. Write the change note at
   its write step; invoke nothing at its hand-off to a plan or build skill. Specstone's rules win.
-- **None qualifies:** ask one question per message until scope, behavior, edge cases, and exclusions are clear; offer
-  two or three approaches with trade-offs, recommending one; then write the change note.
+- **None qualifies:** ask until scope, behavior, edge cases, and exclusions are clear; offer two or three approaches
+  with trade-offs, recommending one.
 
-Write no PRD or spec doc and dispatch no writer until the Owner picks an approach.
+Ask by `references/rounds.md` section 3. Write no PRD or spec doc and dispatch no writer until the Owner picks an
+approach.
 
 ## 3. Write the change note
 

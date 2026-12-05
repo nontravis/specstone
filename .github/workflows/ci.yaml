@@ -90,6 +90,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # Experiment against the Windows stalls: the tests' temp files go to the
+      # runner's temp drive (D:), beside the workspace, not to C:. Job-level
+      # env cannot read the runner context, so GITHUB_ENV sets it for every
+      # later step of the leg.
+      - name: Put temp files on the runner's temp drive (Windows)
+        if: matrix.os == 'windows-latest'
+        run: |
+          echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
+          echo "TMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       - uses: dart-lang/setup-dart@v1
         with:
           sdk: 3.13.5

@@ -19,8 +19,15 @@ The main checkout holds changes the run must not touch, so the migration runs in
 
 Once the apply in `<folder>` is done, work from the main checkout:
 
-1. List the files the merge would touch with `git diff --name-only --no-renames HEAD...<branch>`, which names both
-   paths of each rename. List the files the main checkout holds with `git status --porcelain --untracked-files=all`.
+1. Save each list you compare to a file under the reports folder, never a temp folder. `<specstone-folder>` is the
+   path `specstone folder` printed in the main checkout (`SKILL.md` section 1), written whole. A list's file is
+   `<specstone-folder>/reports/migrate.<list>.<XXXXXX>.txt`: `<list>` is `merge`, `held`, or `ignored`, and `XXXXXX` is
+   six `a-z0-9` characters, picked again while that file exists; `specstone folder` made the `reports` folder. Save a
+   list by redirecting the `git` command that prints it, the target in a span of its own, as
+   `> "<specstone-folder>/reports/migrate.merge.<XXXXXX>.txt"`.
+   List the files the merge would touch with `git diff --name-only --no-renames HEAD...<branch>`, which names both
+   paths of each rename, saved as `merge`. List the files the main checkout holds with
+   `git status --porcelain --untracked-files=all`, saved as `held`.
    Read a quoted path without its quotes and escapes, and both paths of an `R old -> new` entry. When a file the main
    checkout holds uncommitted is in both lists, name each such file to the Owner and stop until the Owner commits or
    stashes it, since you never stash, commit, or discard it yourself.
@@ -36,8 +43,9 @@ Once the apply in `<folder>` is done, work from the main checkout:
 
 After a merge that succeeded:
 
-1. From inside `<folder>`, run `git status --porcelain --ignored --untracked-files=all`; it lists each ignored path as
-   `!! <path>`. A fresh worktree holds no ignored file of its own, so each such path is a file the run wrote. Copy
+1. From inside `<folder>`, run `git status --porcelain --ignored --untracked-files=all`, saved as `ignored` to the
+   main checkout's reports folder, never to `<folder>`, so the worktree's own status stays clean; it lists each ignored
+   path as `!! <path>`. A fresh worktree holds no ignored file of its own, so each such path is a file the run wrote. Copy
    each one whose file or folder name starts `specstone` to the same path in the main checkout with the host's file
    read and the host's file write, so a host folder git ignores still gets it. Copy no other ignored file, such as a
    shared `CLAUDE.md` or `AGENTS.md`: name each such file to the Owner, and say that `specstone migrate` in the

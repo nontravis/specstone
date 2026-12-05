@@ -1,6 +1,6 @@
 ---
 name: specstone-migrate
-description: Use when the Owner asks to migrate a Specstone project to the installed CLI, or a CLI line says the project's agent files or packs lag behind it and names `specstone migrate`. Takes the project from any git state to a landed run, then hands the docs to the bootstrap skills.
+description: Use when the Owner asks to migrate a Specstone project to the installed CLI, or a CLI line says the project's agent files or packs lag behind it and names `specstone migrate`. Takes the project from any git state to a landed run, then, unless the plan changed agent files only, hands the docs to the bootstrap skills.
 ---
 
 # Migrate the project to the installed CLI
@@ -57,9 +57,10 @@ and its branch are deleted after the merge. That one ok covers the apply, the me
 
 ## 4. After it lands
 
-From the main checkout, once the run lands, and on the worktree path once its clean-up is done, follow the
-`specstone-bootstrap-prd` skill, then follow the `specstone-bootstrap-spec` skill. Read each from the copy the
-migration just wrote, never from the text the host loaded at the session's start. Their own gates decide each round,
-none included.
+From the main checkout, once the run lands, and on the worktree path once its clean-up is done: when the plan the
+Owner okayed opened with `pack upgrade: pins unchanged, agent files only`, follow neither bootstrap skill. Any other
+plan: follow the `specstone-bootstrap-prd` skill, then follow the `specstone-bootstrap-spec` skill. Read each from the
+copy the migration just wrote, never from the text the host loaded at the session's start. Their own gates decide each
+round, none included.
 
-Last, tell the Owner to reload the host, so the next session loads the new skill and agent copies.
+On either path, last, tell the Owner to reload the host, so the next session loads the new skill and agent copies.

@@ -633,6 +633,10 @@ void main() {
         if (path.startsWith('.codex/')) path: null,
     };
 
+    String declineOf(String name) =>
+        'the $name agent files are not offered yet; to decline them, '
+        'add $name to agent_file_groups and delete its specstone- entries';
+
     test('an unlisted group is one finding at its first folder', () async {
       expect(codexFiles, isNotEmpty);
 
@@ -641,11 +645,18 @@ void main() {
       expect(found, hasLength(1));
       expect(found.single.path, '.codex/agents/');
       expect(found.single.line, 1);
-      expect(
-        found.single.message,
-        'the codex_agents agent files are not offered yet',
-      );
+      expect(found.single.message, declineOf('codex_agents'));
+      expect(found.single.run, ['specstone migrate']);
       expect(found.single.waitsFor, WaitsFor.owner);
+    });
+
+    test('an unoffered group finding names the decline route when the group holds its entries', () async {
+      final found = await groupFindingsOf(listed);
+
+      expect(found, hasLength(1));
+      expect(found.single.path, '.codex/agents/');
+      expect(found.single.message, declineOf('codex_agents'));
+      expect(found.single.run, ['specstone migrate']);
     });
 
     test("an unlisted group's own stale files give no other finding", () async {
@@ -670,7 +681,7 @@ void main() {
             ('.codex/agents/', 'codex_agents'),
             ('.cursor/agents/', 'cursor_agents'),
           ])
-            path: 'the $name agent files are not offered yet',
+            path: declineOf(name),
         },
       );
       expect(found, hasLength(4));
@@ -724,10 +735,7 @@ void main() {
 
       expect(
         found.single.message,
-        _newer(
-          'the codex_agents agent files are not offered yet',
-          versionAbove(specstoneVersion),
-        ),
+        _newer(declineOf('codex_agents'), versionAbove(specstoneVersion)),
       );
       expect(found.single.run, [_upgrade]);
     });

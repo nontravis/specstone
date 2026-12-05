@@ -200,6 +200,12 @@ SpecstoneHookFile? _hookFileOfGroup(AgentFolderGroup group) => switch (group) {
   AgentFolderGroup.shared || AgentFolderGroup.cursorAgents => null,
 };
 
+/// Whether [path], from the project root, lies in a folder of [group] or is
+/// the hook file [group] takes part with.
+bool groupHoldsRootPath(AgentFolderGroup group, String path) =>
+    group.folders.any((folder) => path.startsWith('${folder.path}/')) ||
+    path == _hookFileOfGroup(group)?.path;
+
 final class _Planner {
   new(this._root, {required this.unoffered, required bool leavesUnoffered})
     : _leavesUnoffered = leavesUnoffered,

@@ -38,8 +38,8 @@ fault, opened by its plan line, and goes to the planner as below.
 
 Before any planner round, ask the Owner once, in one message, on every decided-line finding. For each one, the Owner
 edits that decided line in the change note, or names there the doc it supersedes. Write the Owner's edit into the note
-when it comes in the chat. Run both decided-line tests of `../../specstone-brainstorming-sdd/references/design.md`
-section 3 on each edited line. When every such finding is settled and every edited line passes both tests, replace the
+when it comes in the chat. Run the decided-line tests of `../../specstone-brainstorming-sdd/references/design.md`
+section 3 on each edited line. When every such finding is settled and every edited line passes each test, replace the
 note's `Owner ok:` line with `Owner ok: <YYYY-MM-DD>`, the date of the Owner's answer, and send as below.
 
 When any decided-line finding stays unsettled, some settled and some not included, or an edited line fails a

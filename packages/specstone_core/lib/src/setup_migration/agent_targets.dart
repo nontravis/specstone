@@ -28,7 +28,11 @@ import 'package:specstone_core/src/setup_migration/models/skill_file_drift.dart'
 import 'package:specstone_core/src/setup_migration/project_root.dart'
     show relativeFolderPath;
 import 'package:specstone_core/src/setup_migration/skill_agent_files.dart'
-    show planSkillAndAgentFiles, skillAndAgentFileDrifts, unofferedGroupsOf;
+    show
+        groupHoldsRootPath,
+        planSkillAndAgentFiles,
+        skillAndAgentFileDrifts,
+        unofferedGroupsOf;
 import 'package:specstone_core/src/setup_migration/tree_move.dart'
     show treeMovesOf;
 import 'package:specstone_core/src/templates/code_point_order.dart';
@@ -400,6 +404,24 @@ final class AgentWritePlan {
   String get line =>
       listed.isEmpty ? '' : '$_agentsLinePrefix${listed.length} files';
 
+  /// The plan's offer line of each added group the run writes a file for, in
+  /// [addedGroups] order.
+  ///
+  /// A group listed with nothing written would send the Owner to a key edit
+  /// that leaves the files, so it takes no line.
+  List<String> get offerLines {
+    final written = [
+      ...rootWrites.map((write) => write.path),
+      ...trash.where((path) => !topTrash.contains(path)),
+    ];
+    return [
+      for (final name in addedGroups)
+        if (AgentFolderGroup.ofConfigName(name) case final group?
+            when written.any((path) => groupHoldsRootPath(group, path)))
+          _offerLineOf(name),
+    ];
+  }
+
   /// Whether the run writes or trashes no file and lists no new top or group.
   bool get isEmpty =>
       rootWrites.isEmpty &&
@@ -408,6 +430,10 @@ final class AgentWritePlan {
       addedRoots.isEmpty &&
       addedGroups.isEmpty;
 }
+
+String _offerLineOf(String group) =>
+    'offers $group; to decline, add $group to agent_file_groups, delete its '
+    'specstone- entries, and run the dry run again';
 
 /// Plans the agent file writes of [inputs].
 ///

@@ -153,10 +153,14 @@ Iterable<Finding> staleAgentBlocks(CheckContext context) sync* {
     yield findingOf(path, 1, _skillTextOf(kind, path));
   }
   for (final group in unofferedGroupsOf(inputs)) {
+    final name = group.configName;
     yield findingOf(
       '${group.folders.first.path}/',
       1,
-      _command('the ${group.configName} agent files are not offered yet'),
+      _command(
+        'the $name agent files are not offered yet; to decline them, '
+        'add $name to agent_file_groups and delete its specstone- entries',
+      ),
     );
   }
 }

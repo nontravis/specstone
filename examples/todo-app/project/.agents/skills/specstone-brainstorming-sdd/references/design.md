@@ -37,25 +37,26 @@ Sections, in order:
    every vision and not only the ones the change advances: what the decisions must not break, or
    `none bears on this change`.
 6. **Approaches**: the one picked, and why each other lost.
-7. **Decisions**: `D1`, `D2`, ..., one per thing decided, in the Owner's words where they gave them, scope words
-   (`only`, `not`, `never`, `after`) verbatim, naming the text it supersedes. A decision only the plan holds, such as
-   a run order, reads `D<n> (plan): <text>`; you write that mark, never a writer. A PRD or spec doc must hold every
-   other decision. Try `(decided)` on every settled decision, bar a `(plan)` one, whoever settled it (an Owner
-   answer, your own call, or a source map), by both decided-line tests. A decided line reads
-   `D<n> (decided): <text>`, a mark you write only when it passes both decided-line tests:
+7. **Decisions**: `D1`, `D2`, ..., one per thing decided, in the Owner's words where given, scope words (`only`,
+   `not`, `never`, `after`) verbatim, naming the text it supersedes. A decision only the plan holds reads
+   `D<n> (plan): <text>`, a mark you write, never a writer. A PRD or spec doc must hold every other decision: try
+   `(decided)` on each, whoever settled it (an Owner answer, your call, or a source map);
+   `D<n> (decided): <text>` holds only when it passes each decided-line test:
    - it states one observable behavior as `when <input or state>, <outcome>`, specific enough that a writer writes
      its FR with no question ("make it faster" or "clearer" does not)
    - a fact a caller's work breaks on names its exact values
+   - an outcome resting on an outside command (`git`, the Specstone CLI, a tool the work runs) is stated for each
+     other way it ends: refusal or non-zero exit, conflict, a path out of reach (ignored, untracked, outside the
+     project), a stop part way, a working folder not the project root; one clause names a way that cannot occur
 8. **Reach**: the docs the writer starts from, each `<type>:<name>`. With two or more `targets:`, each per-target
    spec doc names its code target, and one with none is an open question. The writer's one `context` call names these
    docs.
 9. **Left to the builder**: each code-level point (a class name, the file split): no decision, no open question.
 10. **Open questions**: each gap a PRD or spec doc must state that neither the answers nor the saved files settle.
-11. **Calls made**: empty until the builder check; each question the runner settles itself goes
-    there.
+11. **Calls made**: each point or question the runner settles, entered once settled, by `rounds.md` section 3.
 
-- Decide a point the answers leave open when a PRD or spec doc must state it (a refusal, a name rule); any other
-  point goes under Left to the builder.
+- Decide a point the answers leave open when a PRD or spec doc must state it (a refusal, a name rule); place any other
+  by `rounds.md` section 3.
 - A change from a source adds a Source map after Reach, by `source.md`.
 - Ask the Owner each open question. No draft is written while one is open.
 - Before you report: no placeholder, no contradiction between sections or with a decision, each decision specific
