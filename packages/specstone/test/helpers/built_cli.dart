@@ -174,12 +174,21 @@ Future<void> _buildInto(Directory cache, Directory bundle) async {
 }
 
 /// Deletes bundles of other source states unused for [_unusedBundleAge].
+///
+/// Other test processes share [cache]: a folder another builder renamed or
+/// another pruner deleted after the listing is skipped, never deleted twice.
 void _pruneUnused(Directory cache, {required Directory keep}) {
   for (final folder in cache.listSync().whereType<Directory>()) {
     if (folder.path == keep.path) continue;
     final stamp = File.fromUri(folder.uri.resolve(_usedStampName));
-    final used = stamp.existsSync() ? stamp : folder;
-    final age = DateTime.now().difference(used.statSync().modified);
-    if (age > _unusedBundleAge) folder.deleteSync(recursive: true);
+    final used = (stamp.existsSync() ? stamp : folder).statSync();
+    // A missing path stats as notFound with a 1970 time, so it looks old.
+    if (used.type == FileSystemEntityType.notFound) continue;
+    if (DateTime.now().difference(used.modified) <= _unusedBundleAge) continue;
+    try {
+      folder.deleteSync(recursive: true);
+    } on PathNotFoundException {
+      // Another process pruned it between the stat and the delete.
+    }
   }
 }
