@@ -159,7 +159,8 @@ Iterable<Finding> staleAgentBlocks(CheckContext context) sync* {
       1,
       _command(
         'the $name agent files are not offered yet; to decline them, '
-        'add $name to agent_file_groups and delete its specstone- entries',
+        'add $name to agent_file_groups, delete its specstone- entries, '
+        'and commit',
       ),
     );
   }

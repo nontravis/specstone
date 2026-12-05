@@ -2165,7 +2165,7 @@ void _agentFilesTests() {
           'codex_agents',
           'cursor_agents',
         ])
-          '  offers $name; to decline, add $name to agent_file_groups, delete its specstone- entries, and run the dry run again',
+          '  offers $name; to decline, add $name to agent_file_groups, delete its specstone- entries, commit, and run the dry run again',
       ]);
       expect(lines[at + 5], startsWith('  .specstone/config.yaml:'));
     });

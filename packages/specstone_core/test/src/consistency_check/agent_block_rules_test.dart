@@ -635,7 +635,7 @@ void main() {
 
     String declineOf(String name) =>
         'the $name agent files are not offered yet; to decline them, '
-        'add $name to agent_file_groups and delete its specstone- entries';
+        'add $name to agent_file_groups, delete its specstone- entries, and commit';
 
     test('an unlisted group is one finding at its first folder', () async {
       expect(codexFiles, isNotEmpty);

@@ -433,7 +433,7 @@ final class AgentWritePlan {
 
 String _offerLineOf(String group) =>
     'offers $group; to decline, add $group to agent_file_groups, delete its '
-    'specstone- entries, and run the dry run again';
+    'specstone- entries, commit, and run the dry run again';
 
 /// Plans the agent file writes of [inputs].
 ///

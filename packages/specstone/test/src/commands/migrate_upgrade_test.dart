@@ -2093,7 +2093,7 @@ agent_file_roots:
 
       String offerLine(String group) =>
           '  offers $group; to decline, add $group to agent_file_groups, '
-          'delete its specstone- entries, and run the dry run again\n';
+          'delete its specstone- entries, commit, and run the dry run again\n';
 
       test('migrate dry run prints the offer line of an unlisted group and '
           'its plan hash applies the run', () async {
