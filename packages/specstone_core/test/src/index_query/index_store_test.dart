@@ -2148,17 +2148,85 @@ void main() {
       },
     );
     test(
-      'a .specstone/.gitignore link to a missing path inside the project is '
-      'not refused and the file reads the six lines',
+      'a .specstone/.gitignore link to a missing path inside the project '
+      'keeps the link and the target holds the six lines',
+      skip: linkSkip,
+      () async {
+        final r = await root();
+        final link = Link('${r.path}/.specstone/.gitignore')
+          ..createSync('${r.path}/.specstone/ignore-target');
+
+        ensureIgnoredBeforeWrite('${r.path}/.specstone/reports/x.txt');
+
+        expect(link.existsSync(), isTrue, reason: 'the link stays a link');
+        expect(file(r, '.specstone/ignore-target').readAsStringSync(), six);
+      },
+    );
+    test(
+      'a .specstone/.gitignore link to an existing target holding some lines '
+      'appends the missing ones there, keeps its own in place, and the link '
+      'stays',
+      skip: linkSkip,
+      () async {
+        final r = await root();
+        final target = file(r, '.specstone/ignore-target')
+          ..writeAsStringSync('*.tmp\nbuild/\n');
+        final link = Link('${r.path}/.specstone/.gitignore')
+          ..createSync(target.path);
+
+        ensureIgnoredBeforeWrite('${r.path}/.specstone/reports/x.txt');
+
+        expect(link.existsSync(), isTrue, reason: 'the link stays a link');
+        expect(
+          target.readAsStringSync(),
+          '*.tmp\nbuild/\nindex.sqlite*\ntrash/\nbundles/\nreports/\n'
+          'approved/\n',
+        );
+      },
+    );
+    test(
+      'a .specstone/.gitignore link to a read-only target lacking a line is '
+      'a FileSystemException, and index_not_writable through the write gate',
+      skip: linkSkip ?? unreadablePathSkipReason(),
+      () async {
+        final r = await root();
+        final target = file(r, '.specstone/ignore-target')
+          ..writeAsStringSync('*.tmp\n');
+        Process.runSync('chmod', ['444', target.path]);
+        addTearDown(() => Process.runSync('chmod', ['644', target.path]));
+        final link = Link('${r.path}/.specstone/.gitignore')
+          ..createSync(target.path);
+
+        expect(
+          () => ensureSpecstoneGitignore(Directory('${r.path}/.specstone')),
+          throwsA(
+            isA<FileSystemException>().having(
+              (e) => e.path,
+              'path',
+              target.resolveSymbolicLinksSync(),
+            ),
+          ),
+        );
+        expect(
+          () => ensureIgnoredBeforeWrite('${r.path}/.specstone/reports/x.txt'),
+          throwsA(notWritable),
+        );
+        expect(target.readAsStringSync(), '*.tmp\n');
+        expect(link.existsSync(), isTrue);
+      },
+    );
+    test(
+      'a .specstone/.gitignore link to a missing path in a missing folder is '
+      'index_not_writable on open, exit 73, and makes no folder or index',
       skip: linkSkip,
       () async {
         final r = await root();
         Link('${r.path}/.specstone/.gitignore')
-            .createSync('${r.path}/.specstone/ignore-target');
+            .createSync('${r.path}/.specstone/none/x');
 
-        ensureIgnoredBeforeWrite('${r.path}/.specstone/reports/x.txt');
-
-        expect(file(r, '.specstone/.gitignore').readAsStringSync(), six);
+        expect(() => IndexStore.open(r), throwsA(notWritable));
+        expect(Directory('${r.path}/.specstone/none').existsSync(), isFalse);
+        expect(file(r, '.specstone/index.sqlite').existsSync(), isFalse);
       },
     );
   });

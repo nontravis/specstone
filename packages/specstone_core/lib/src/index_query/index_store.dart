@@ -1514,13 +1514,18 @@ IndexFault? _faultOf(SqliteException e) => switch (e.resultCode) {
 /// Appends each missing line of [specstoneGitignoreLines] to `.gitignore` in
 /// [specstoneFolder], keeping every line it holds in place.
 ///
+/// A `.gitignore` that is a link is written at the real path it leads to, so
+/// the link stays; a target not made yet is made there.
+///
 /// Throws [FileSystemException] when a line is missing and the file is
 /// read-only: a rename would replace it whatever its mode, and `RenderFault`
 /// `output_not_writable` when the file leads outside the project or into
 /// `.git`.
 void ensureSpecstoneGitignore(Directory specstoneFolder) {
-  final target = File.fromUri(specstoneFolder.uri.resolve('.gitignore'));
-  requireWritableTarget(target.path, projectRoot: specstoneFolder.parent);
+  final named = File.fromUri(specstoneFolder.uri.resolve('.gitignore'));
+  final target = File(
+    requireWritableTarget(named.path, projectRoot: specstoneFolder.parent),
+  );
   final text = target.existsSync() ? target.readAsStringSync() : '';
   final present = const LineSplitter().convert(text).toSet();
   final missing = [

@@ -172,6 +172,29 @@ String? writeRefusalOf(
   required Directory projectRoot,
   Directory? docsRoot,
   bool mayLeaveProject = false,
+}) => switch (_judgeWrite(
+  path,
+  projectRoot: projectRoot,
+  docsRoot: docsRoot,
+  mayLeaveProject: mayLeaveProject,
+)) {
+  _WriteRefused(:final reason) => reason,
+  _WriteAllowed() => null,
+};
+
+/// The verdict of [_judgeWrite].
+sealed class _WriteVerdict;
+
+/// [real] is the canonical path the write may go on at.
+final class _WriteAllowed(final String real) implements _WriteVerdict;
+
+final class _WriteRefused(final String reason) implements _WriteVerdict;
+
+_WriteVerdict _judgeWrite(
+  String path, {
+  required Directory projectRoot,
+  Directory? docsRoot,
+  bool mayLeaveProject = false,
 }) {
   final String real;
   final List<String> roots;
@@ -182,7 +205,9 @@ String? writeRefusalOf(
         if (root.existsSync()) root.resolveSymbolicLinksSync(),
     ];
   } on FileSystemException catch (error) {
-    return '$_unresolved: ${error.osError?.message ?? error.message}';
+    return _WriteRefused(
+      '$_unresolved: ${error.osError?.message ?? error.message}',
+    );
   }
   final separator = Platform.pathSeparator;
   final inside = [
@@ -190,8 +215,14 @@ String? writeRefusalOf(
       if (real.startsWith('$root$separator'))
         real.substring(root.length + 1).split(separator),
   ];
-  if (inside.isEmpty) return mayLeaveProject ? null : _leavesProject;
-  return inside.any((below) => below.any(isGitEntry)) ? _underGit : null;
+  if (inside.isEmpty) {
+    return mayLeaveProject
+        ? _WriteAllowed(real)
+        : _WriteRefused(_leavesProject);
+  }
+  return inside.any((below) => below.any(isGitEntry))
+      ? _WriteRefused(_underGit)
+      : _WriteAllowed(real);
 }
 
 /// Returns the warning line for [path], which a run leaves as it is because it
@@ -212,13 +243,15 @@ String skippedLineOf(String path, [String? reason]) {
 /// Throws [RenderFault] `output_not_writable` unless [trust], when given, holds
 /// the roots trusted and [writeRefusalOf] finds [path] writable, as
 /// [mayLeaveProject] tells it; the fault's `file` is [path] from the project
-/// root.
+/// root. Returns the real path it judged.
 ///
 /// Call it before every write, create, rename, or delete a command makes in a
 /// project outside the journal, which checks its own steps. Pass the [trust]
 /// of an opened project: its roots may lead out of the project by a committed
-/// `docs` link, and only the Owner's record lets a write follow.
-void requireWritableTarget(
+/// `docs` link, and only the Owner's record lets a write follow. A caller that
+/// writes through a link writes at the returned path, so the write goes where
+/// the gate judged.
+String requireWritableTarget(
   String path, {
   required Directory projectRoot,
   Directory? docsRoot,
@@ -226,20 +259,26 @@ void requireWritableTarget(
   bool mayLeaveProject = false,
 }) {
   final untrusted = trust?.refusal;
-  final reason =
-      untrusted ??
-      writeRefusalOf(
-        path,
-        projectRoot: projectRoot,
-        docsRoot: docsRoot,
-        mayLeaveProject: mayLeaveProject,
-      );
-  if (reason == null) return;
-  throw _writeFault(
-    pathFromProjectRoot(path, projectRoot, docsRoot),
-    reason,
-    run: untrusted == null ? const [] : const [trustCommand],
+  if (untrusted != null) {
+    throw _writeFault(
+      pathFromProjectRoot(path, projectRoot, docsRoot),
+      untrusted,
+      run: const [trustCommand],
+    );
+  }
+  final verdict = _judgeWrite(
+    path,
+    projectRoot: projectRoot,
+    docsRoot: docsRoot,
+    mayLeaveProject: mayLeaveProject,
   );
+  return switch (verdict) {
+    _WriteAllowed(:final real) => real,
+    _WriteRefused(:final reason) => throw _writeFault(
+      pathFromProjectRoot(path, projectRoot, docsRoot),
+      reason,
+    ),
+  };
 }
 
 /// Throws [RenderFault] `output_not_writable` when a segment of [path] names a
