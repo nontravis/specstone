@@ -1,0 +1,9 @@
+packs:
+  prd-core: 1.35.0
+  software-tech: 1.28.0
+agent_file_groups:
+  - claude_code
+  - shared
+  - codex_agents
+  - cursor_agents
+agent_files_version: 2.4.0-dev.6

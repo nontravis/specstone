@@ -70,6 +70,7 @@ benchmarks/
 # ---------------------------------------------------------------------------
 .claude/
 !examples/*/project/.claude/
+!skill-evals/*/fixtures/*/project/.claude/
 /.agents/
 /.codex/
 /.cursor/
@@ -79,11 +80,18 @@ CLAUDE.local.md
 .claude.local.md
 AGENTS.md
 !examples/*/project/AGENTS.md
+!skill-evals/*/fixtures/*/project/AGENTS.md
 .mcp.local.json
 .superpowers/
 .playwright-mcp/
 /.config/
 /docs
+
+# ---------------------------------------------------------------------------
+# Skill eval harnesses: graded runs stay on the local machine; fixtures, tools, and results are tracked.
+# ---------------------------------------------------------------------------
+skill-evals/*/runs/
+__pycache__/
 
 # ---------------------------------------------------------------------------
 # Specstone per-checkout index (SQLite in WAL mode, rebuilt on demand)
