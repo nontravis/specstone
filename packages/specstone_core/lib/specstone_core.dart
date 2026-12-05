@@ -96,7 +96,8 @@ export 'src/index_query/get_docs.dart' show answerGet;
 export 'src/index_query/group_files.dart' show answerGroupFiles;
 export 'src/index_query/index_fault.dart'
     show IndexFault, IndexFaultCode, IndexFaults, NameMiss;
-export 'src/index_query/index_store.dart' show indexBusyTimeout;
+export 'src/index_query/index_store.dart'
+    show ensureIgnoredBeforeWrite, indexBusyTimeout, specstoneGitignoreLines;
 export 'src/index_query/list_docs.dart' show ListFilters, answerList;
 export 'src/index_query/models/indexed_doc.dart';
 export 'src/index_query/out_file.dart'

@@ -11,8 +11,6 @@ import 'package:specstone_core/src/document_writing/approval.dart'
     show withApprovalHash;
 import 'package:specstone_core/src/document_writing/move_journal.dart'
     show CommitStep;
-import 'package:specstone_core/src/index_query/index_store.dart'
-    show specstoneGitignoreLines;
 import 'package:specstone_core/src/setup_migration/agent_files.dart'
     show agentMdText, importBlock;
 import 'package:specstone_core/src/templates/shipped_pack_files.dart'

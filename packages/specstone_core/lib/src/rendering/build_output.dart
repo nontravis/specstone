@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:specstone_core/src/atomic_write.dart';
 import 'package:specstone_core/src/canonical_path.dart';
 import 'package:specstone_core/src/doc_model/records_root.dart';
+import 'package:specstone_core/src/index_query/index_store.dart'
+    show ensureIgnoredBeforeWrite;
 import 'package:specstone_core/src/rendering/docs_project.dart';
 import 'package:specstone_core/src/rendering/render_fault.dart';
 
@@ -84,7 +86,8 @@ void requireOutputOutsideDocRoots(
 ///
 /// Throws `output_not_writable` carrying [displayPath] when a folder cannot be
 /// created or the file cannot be written, and for a [within] output that
-/// leads outside the project.
+/// leads outside the project; `index_not_writable` when `.specstone/.gitignore`
+/// cannot take a missing line.
 void writeBuildOutput(
   File output,
   List<int> bytes, {
@@ -92,6 +95,7 @@ void writeBuildOutput(
   DocsProject? within,
 }) {
   within?.requireWritablePath(output.path);
+  ensureIgnoredBeforeWrite(output.path);
   try {
     output.parent.createSync(recursive: true);
     writeFileAtomic(output, bytes);

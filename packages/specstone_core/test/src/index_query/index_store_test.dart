@@ -2014,6 +2014,154 @@ void main() {
       expect(wordsOf(store, frPath), isEmpty);
     });
   });
+  group('ensureIgnoredBeforeWrite', () {
+    const six =
+        'index.sqlite*\nbuild/\ntrash/\nbundles/\nreports/\napproved/\n';
+    final linkSkip = Platform.isWindows
+        ? 'links need privileges on Windows'
+        : null;
+    final notWritable = isA<IndexFault>()
+        .having((f) => f.code, 'code', IndexFaultCode.indexNotWritable)
+        .having((f) => f.exitStatus, 'exit', 73);
+    final outputRefused = isA<RenderFault>()
+        .having((f) => f.code, 'code', RenderFaultCode.outputNotWritable)
+        .having((f) => f.exitStatus, 'exit', 73);
+
+    for (final folder in ['build', 'trash', 'bundles', 'reports', 'approved']) {
+      test(
+        'a write below .specstone/$folder/ first gives .specstone/.gitignore '
+        'its six lines',
+        () async {
+          final r = await root();
+
+          ensureIgnoredBeforeWrite('${r.path}/.specstone/$folder/a/b.txt');
+
+          expect(file(r, '.specstone/.gitignore').readAsStringSync(), six);
+          expect(
+            Directory('${r.path}/.specstone/$folder').existsSync(),
+            isFalse,
+          );
+          expect(
+            '${specstoneGitignoreLines.join('\n')}\n',
+            six,
+            reason: 'the expected text is the lines',
+          );
+        },
+      );
+    }
+    test('a path outside the folders the ignore file names writes no ignore '
+        'file', () async {
+      final r = await root();
+      final other = await writeTree({});
+
+      ensureIgnoredBeforeWrite('${r.path}/out.txt');
+      ensureIgnoredBeforeWrite('${r.path}/.specstone/templates/x.yaml');
+      ensureIgnoredBeforeWrite('${other.path}/.specstone/reports/x.txt');
+
+      expect(file(r, '.specstone/.gitignore').existsSync(), isFalse);
+      expect(file(other, '.specstone/.gitignore').existsSync(), isFalse);
+    });
+    test('a write in a nested project gives only the nested '
+        '.specstone/.gitignore the lines', () async {
+      final r = await writeTree({
+        '.specstone/config.yaml': '',
+        'inner/.specstone/config.yaml': '',
+      });
+
+      ensureIgnoredBeforeWrite('${r.path}/inner/.specstone/reports/x.txt');
+
+      expect(file(r, 'inner/.specstone/.gitignore').readAsStringSync(), six);
+      expect(file(r, '.specstone/.gitignore').existsSync(), isFalse);
+    });
+    test(
+      'a read-only .specstone/.gitignore lacking a line is index_not_writable '
+      'naming it',
+      skip: unreadablePathSkipReason(),
+      () async {
+        final r = await root();
+        final ignore = file(r, '.specstone/.gitignore')
+          ..writeAsStringSync('*.tmp\n');
+        Process.runSync('chmod', ['444', ignore.path]);
+        addTearDown(() => Process.runSync('chmod', ['644', ignore.path]));
+
+        expect(
+          () => ensureIgnoredBeforeWrite('${r.path}/.specstone/reports/x.txt'),
+          throwsA(
+            notWritable.having(
+              (f) => f.message,
+              'message',
+              'cannot write .specstone/.gitignore; make it writable',
+            ),
+          ),
+        );
+        expect(ignore.readAsStringSync(), '*.tmp\n');
+      },
+    );
+    test(
+      'a .specstone/.gitignore that leads outside the project, cannot be '
+      'resolved, or dangles outside is output_not_writable and writes nothing',
+      skip: linkSkip,
+      () async {
+        final outside = await writeTree({'target.txt': 'keep'});
+
+        final toFile = await root();
+        Link('${toFile.path}/.specstone/.gitignore')
+            .createSync('${outside.path}/target.txt');
+        expect(
+          () => ensureIgnoredBeforeWrite(
+            '${toFile.path}/.specstone/reports/x.txt',
+          ),
+          throwsA(outputRefused),
+          reason: 'E04',
+        );
+        expect(File('${outside.path}/target.txt').readAsStringSync(), 'keep');
+
+        final toSelf = await root();
+        Link('${toSelf.path}/.specstone/.gitignore').createSync('.gitignore');
+        expect(
+          () => ensureIgnoredBeforeWrite(
+            '${toSelf.path}/.specstone/reports/x.txt',
+          ),
+          throwsA(
+            outputRefused.having(
+              (f) => f.message,
+              'message',
+              startsWith(
+                'cannot write .specstone/.gitignore: it cannot be resolved: ',
+              ),
+            ),
+          ),
+          reason: 'E05',
+        );
+
+        final toMissing = await root();
+        Link('${toMissing.path}/.specstone/.gitignore')
+            .createSync('${outside.path}/missing.txt');
+        expect(
+          () => ensureIgnoredBeforeWrite(
+            '${toMissing.path}/.specstone/reports/x.txt',
+          ),
+          throwsA(outputRefused),
+          reason: 'E06',
+        );
+        expect(File('${outside.path}/missing.txt').existsSync(), isFalse);
+      },
+    );
+    test(
+      'a .specstone/.gitignore link to a missing path inside the project is '
+      'not refused and the file reads the six lines',
+      skip: linkSkip,
+      () async {
+        final r = await root();
+        Link('${r.path}/.specstone/.gitignore')
+            .createSync('${r.path}/.specstone/ignore-target');
+
+        ensureIgnoredBeforeWrite('${r.path}/.specstone/reports/x.txt');
+
+        expect(file(r, '.specstone/.gitignore').readAsStringSync(), six);
+      },
+    );
+  });
 }
 
 /// How long the lock stays held after the writer signals it is about to write.

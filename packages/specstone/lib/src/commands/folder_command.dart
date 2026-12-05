@@ -54,6 +54,9 @@ class FolderCommand extends SpecstoneCommand {
 
 /// Returns the canonical `.specstone` path of the project above [start],
 /// after making its `reports/` folder and pruning `bundles/` and `reports/`.
+///
+/// The call first ensures `.specstone/.gitignore`, and refuses
+/// `index_not_writable` when it cannot.
 String _specstoneFolder(Directory start) {
   final root = matchProjectRoot(start)?.root;
   if (root == null) {
@@ -68,6 +71,10 @@ String _specstoneFolder(Directory start) {
     '${root.path}${Platform.pathSeparator}.specstone',
   );
   final reports = Directory('$folder${Platform.pathSeparator}reports');
+  if (FileSystemEntity.typeSync(reports.path, followLinks: false) !=
+      FileSystemEntityType.directory) {
+    ensureIgnoredBeforeWrite(reports.path);
+  }
   try {
     reports.createSync(recursive: true);
   } on FileSystemException catch (error) {

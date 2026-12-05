@@ -204,7 +204,9 @@ class PreShellCommand extends SpecstoneCommand with HookFaults {
   /// Makes [reports] when `.specstone` and `reports` are real folders or
   /// absent, as `specstone folder` requires; else leaves it.
   ///
-  /// The refusal stands whether or not the folder it names could be made.
+  /// The ensure of `.specstone/.gitignore` runs first, and a failed ensure
+  /// leaves `reports/` unmade. The refusal stands whether or not the folder it
+  /// names could be made.
   void _makeReports(Directory root, String reports) {
     try {
       requireSpecstoneFolder(root);
@@ -212,6 +214,9 @@ class PreShellCommand extends SpecstoneCommand with HookFaults {
       if (type != FileSystemEntityType.notFound &&
           type != FileSystemEntityType.directory) {
         return;
+      }
+      if (type == FileSystemEntityType.notFound) {
+        ensureIgnoredBeforeWrite(reports);
       }
       Directory(reports).createSync(recursive: true);
     } on SpecstoneFault {

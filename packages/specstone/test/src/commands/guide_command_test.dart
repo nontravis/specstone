@@ -1572,6 +1572,23 @@ items:
       expect(header[3], file.resolveSymbolicLinksSync());
     });
 
+    test('guide --out in a project with no index gives .specstone/.gitignore '
+        'its six lines and makes no index file', () async {
+      final folder = await project();
+      final runner = await runnerIn(folder);
+
+      expect(await runner.run(['guide', 'fr', '--out']), 0);
+      expect(
+        File('${folder.path}/.specstone/.gitignore').readAsStringSync(),
+        '${specstoneGitignoreLines.join('\n')}\n',
+      );
+      expect(reportOf(folder, 'guide.fr.txt'), isNotEmpty);
+      expect(
+        File('${folder.path}/.specstone/index.sqlite').existsSync(),
+        isFalse,
+      );
+    });
+
     test('guide --pattern --out writes guide-pattern.all.txt', () async {
       final folder = await project();
       final runner = await runnerIn(folder);

@@ -558,6 +558,25 @@ void main() {
       expect(reports.existsSync(), isTrue);
     });
 
+    test('a refusal gives .specstone/.gitignore its six lines before it '
+        'makes reports/, and a pass writes none', () async {
+      final folder = _specstoneFolder(root);
+      final ignore = File('$folder${Platform.pathSeparator}.gitignore');
+
+      _expectPass(await _shell(root, 'ls > docs/a.txt'));
+      expect(ignore.existsSync(), isFalse);
+
+      _expectRefused(await _shell(root, 'ls > /tmp/b'), '/tmp/b', root);
+      expect(
+        ignore.readAsStringSync(),
+        '${specstoneGitignoreLines.join('\n')}\n',
+      );
+      expect(
+        Directory('$folder${Platform.pathSeparator}reports').existsSync(),
+        isTrue,
+      );
+    });
+
     test(
       'a reports folder the hook cannot make leaves the refusal as it is',
       () async {
@@ -575,6 +594,23 @@ void main() {
       },
       skip: unreadablePathSkipReason(),
     );
+
+    test('a read-only .specstone/.gitignore lacking a line keeps the refusal '
+        'and makes no reports folder', () async {
+      final folder = _specstoneFolder(root);
+      final ignore = File('$folder${Platform.pathSeparator}.gitignore')
+        ..writeAsStringSync('*.tmp\n');
+      expect(Process.runSync('chmod', ['444', ignore.path]).exitCode, 0);
+      addTearDown(() => Process.runSync('chmod', ['644', ignore.path]));
+
+      _expectRefused(await _shell(root, 'ls > /tmp/b'), '/tmp/b', root);
+
+      expect(ignore.readAsStringSync(), '*.tmp\n');
+      expect(
+        Directory('$folder${Platform.pathSeparator}reports').existsSync(),
+        isFalse,
+      );
+    }, skip: unreadablePathSkipReason());
 
     test('a reports link leaves the refusal as it is and makes nothing '
         'through the link', () async {

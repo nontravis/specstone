@@ -1,6 +1,12 @@
+@Tags(['integration'])
+library;
+
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:specstone_core/src/index_query/index_fault.dart';
+import 'package:specstone_core/src/index_query/index_store.dart'
+    show specstoneGitignoreLines;
 import 'package:specstone_core/src/rendering/build_output.dart';
 import 'package:specstone_core/src/rendering/docs_project.dart';
 import 'package:specstone_core/src/rendering/render_fault.dart';
@@ -8,6 +14,7 @@ import 'package:specstone_core/src/templates/template_resolver.dart';
 import 'package:test/test.dart';
 
 import '../../helpers/fixture_doc_types.dart';
+import '../../helpers/posix_modes.dart';
 
 const _featureDir = 'docs/prds/features/f05_rendering';
 const _feature = '# F-05\n\n## Feature name\n- **Human:** Rendering\n';
@@ -181,6 +188,64 @@ void main() {
         ),
       );
     });
+
+    test('a write below .specstone/ gives .specstone/.gitignore its lines '
+        'before the file', () async {
+      final root = await Directory.systemTemp.createTemp('specstone_out_');
+      addTearDown(() => root.delete(recursive: true));
+      File('${root.path}/.specstone/config.yaml')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('');
+      final output = File('${root.path}/.specstone/reports/r.txt');
+
+      writeBuildOutput(output, utf8.encode('r'), displayPath: 'x');
+
+      expect(output.readAsStringSync(), 'r');
+      expect(
+        File('${root.path}/.specstone/.gitignore').readAsStringSync(),
+        '${specstoneGitignoreLines.join('\n')}\n',
+      );
+    });
+
+    test(
+      'a read-only .specstone/.gitignore lacking a line refuses a write below '
+      '.specstone/ and writes nothing',
+      skip: unreadablePathSkipReason(),
+      () async {
+        final root = await Directory.systemTemp.createTemp('specstone_out_');
+        addTearDown(() => root.delete(recursive: true));
+        File('${root.path}/.specstone/config.yaml')
+          ..createSync(recursive: true)
+          ..writeAsStringSync('');
+        final ignore = File('${root.path}/.specstone/.gitignore')
+          ..writeAsStringSync('*.tmp\n');
+        Process.runSync('chmod', ['444', ignore.path]);
+        addTearDown(() => Process.runSync('chmod', ['644', ignore.path]));
+
+        expect(
+          () => writeBuildOutput(
+            File('${root.path}/.specstone/reports/r.txt'),
+            utf8.encode('r'),
+            displayPath: '.specstone/reports/r.txt',
+          ),
+          throwsA(
+            isA<IndexFault>()
+                .having((f) => f.code, 'code', IndexFaultCode.indexNotWritable)
+                .having((f) => f.exitStatus, 'exit', 73)
+                .having(
+                  (f) => f.message,
+                  'message',
+                  'cannot write .specstone/.gitignore; make it writable',
+                ),
+          ),
+        );
+        expect(
+          Directory('${root.path}/.specstone/reports').existsSync(),
+          isFalse,
+        );
+        expect(ignore.readAsStringSync(), '*.tmp\n');
+      },
+    );
   });
 
   group('requireOutputOutsideDocRoots', () {

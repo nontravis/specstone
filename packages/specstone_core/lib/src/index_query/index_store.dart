@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:specstone_core/src/atomic_write.dart';
+import 'package:specstone_core/src/canonical_path.dart'
+    show withNativeSeparators;
 import 'package:specstone_core/src/consistency_check/mermaid_parser.dart'
     show mermaidParserHash;
 import 'package:specstone_core/src/document_writing/journal_bounds.dart'
@@ -1531,4 +1533,41 @@ void ensureSpecstoneGitignore(Directory specstoneFolder) {
   }
   final separator = text.isEmpty || text.endsWith('\n') ? '' : '\n';
   writeFileAtomic(target, utf8.encode('$text$separator${missing.join()}'));
+}
+
+/// The folders below `.specstone/` that [specstoneGitignoreLines] names.
+final List<String> _generatedFolders = [
+  for (final line in specstoneGitignoreLines)
+    if (line.endsWith('/')) line.substring(0, line.length - 1),
+];
+
+/// Gives the `.specstone/.gitignore` that covers [path] its lines, when [path]
+/// lies in or at a generated folder of a project.
+///
+/// Throws `index_not_writable` when the file cannot take a missing line.
+void ensureIgnoredBeforeWrite(String path) {
+  final segments = withNativeSeparators(path).split(Platform.pathSeparator);
+  for (var i = segments.length - 2; i >= 0; i--) {
+    if (segments[i] != '.specstone' ||
+        !_generatedFolders.contains(segments[i + 1])) {
+      continue;
+    }
+    final specstone = Directory(
+      segments.sublist(0, i + 1).join(Platform.pathSeparator),
+    );
+    if (!File('${specstone.path}${Platform.pathSeparator}config.yaml')
+        .existsSync()) {
+      return;
+    }
+    try {
+      ensureSpecstoneGitignore(specstone);
+    } on FileSystemException catch (e) {
+      throw IndexFault(
+        IndexFaultCode.indexNotWritable,
+        'cannot write .specstone/.gitignore; make it writable',
+        cause: 'path: ${e.path ?? specstone.path}',
+      );
+    }
+    return;
+  }
 }

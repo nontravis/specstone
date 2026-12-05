@@ -4,8 +4,11 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:specstone_core/specstone_core.dart'
+    show specstoneGitignoreLines;
 import 'package:test/test.dart';
 
+import '../../../../specstone_core/test/helpers/posix_modes.dart';
 import '../../../../specstone_core/test/helpers/relative_link.dart';
 import '../../../../specstone_core/test/helpers/shipped_pins.dart';
 import '../../helpers/built_cli.dart';
@@ -110,6 +113,68 @@ void main() {
       expect(result.stdout, isEmpty);
       expect(result.stderr, contains('cannot make'));
     });
+
+    test('run from a subfolder of a project with no ignore file, folder '
+        'gives the root .specstone/.gitignore its six lines before it makes '
+        'reports/', () async {
+      final root = await writeTree(_project());
+
+      final result = await run('${root.path}/app/lib');
+
+      expect(result.exitCode, 0, reason: '${result.stderr}');
+      expect(
+        File('${root.path}/.specstone/.gitignore').readAsStringSync(),
+        '${specstoneGitignoreLines.join('\n')}\n',
+      );
+      expect(Directory('${root.path}/.specstone/reports').existsSync(), isTrue);
+      expect(Directory('${root.path}/app/.specstone').existsSync(), isFalse);
+    });
+
+    test('a .specstone/.gitignore that cannot take a missing line is '
+        'index_not_writable, exit 73, with nothing on stdout', () async {
+      final root = await writeTree({
+        ..._project(),
+        '.specstone/.gitignore': '*.tmp\n',
+      });
+      final ignore = File('${root.path}/.specstone/.gitignore');
+      expect(Process.runSync('chmod', ['444', ignore.path]).exitCode, 0);
+      addTearDown(() => Process.runSync('chmod', ['644', ignore.path]));
+
+      final result = await run(root.path, ['--json']);
+
+      expect(result.exitCode, 73, reason: '${result.stderr}');
+      expect(result.stdout, isEmpty);
+      final error =
+          (jsonDecode(result.stderr as String) as Map)['error']! as Map;
+      expect(error['code'], 'index_not_writable');
+      expect(error['message'], contains('.specstone/.gitignore'));
+      expect(
+        Directory('${root.path}/.specstone/reports').existsSync(),
+        isFalse,
+      );
+      expect(ignore.readAsStringSync(), '*.tmp\n');
+    }, skip: unreadablePathSkipReason());
+
+    test(
+      'a present reports/ writes nothing, so a read-only '
+      '.specstone/.gitignore lacking a line leaves folder at exit 0',
+      () async {
+        final root = await writeTree({
+          ..._project(),
+          '.specstone/reports/keep.txt': 'x',
+          '.specstone/.gitignore': '*.tmp\n',
+        });
+        final ignore = File('${root.path}/.specstone/.gitignore');
+        expect(Process.runSync('chmod', ['444', ignore.path]).exitCode, 0);
+        addTearDown(() => Process.runSync('chmod', ['644', ignore.path]));
+
+        final result = await run(root.path);
+
+        expect(result.exitCode, 0, reason: '${result.stderr}');
+        expect(ignore.readAsStringSync(), '*.tmp\n');
+      },
+      skip: unreadablePathSkipReason(),
+    );
 
     test('--json prints the error envelope on stderr, '
         'nothing on stdout', () async {
@@ -220,7 +285,7 @@ void main() {
 
     test('it loads no templates and opens no index, so a '
         'config no read accepts still prints and the folder gains only '
-        'reports/', () async {
+        'reports/ and .gitignore', () async {
       final root = await writeTree({
         '.specstone/config.yaml': 'unknown_key: 1\n',
       });
@@ -233,7 +298,7 @@ void main() {
         for (final entity in Directory('${root.path}/.specstone').listSync())
           entity.uri.pathSegments.where((s) => s.isNotEmpty).last,
       };
-      expect(names, {'config.yaml', 'reports'});
+      expect(names, {'config.yaml', 'reports', '.gitignore'});
     });
 
     test('a .specstone regular file below a project lets the search go '
